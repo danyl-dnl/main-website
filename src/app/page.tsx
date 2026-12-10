@@ -357,70 +357,67 @@ void main() {
   }
 
   /* ================= CENTRAL FALLING LIGHT RAYS ================= */
+  vec3 beamCol = vec3(0.0);
+  float beamFront = 0.0;
   {
     float bx = (uv.x - 0.5) * ax;
-    if (uv.y > poolY - 0.02 && abs(bx) < 0.25) {
-      float vMask = smoothstep(poolY - 0.015, poolY + 0.028, uv.y);
+    float bxCol = bx - 0.00111; // centered at x=801 (column x=674..928)
+    float bxCore = bx - 0.03556; // brightest core at x=832
+    if (uv.y > poolY - 0.02 && abs(bxCol) < 0.18) {
+      float vMask = smoothstep(poolY - 0.016, poolY + 0.016, uv.y);
 
       // Dense, natural multi-frequency falling light rays with gentle vertical shimmer
       float yDrift = uv.y * 1.4 + uMotion * 0.12;
-      float r1 = pow(noise(vec2(bx * 75.0,  yDrift * 0.45)), 2.0);
-      float r2 = pow(noise(vec2(bx * 185.0 + 17.3, -yDrift * 0.55)), 2.8);
-      float r3 = pow(noise(vec2(bx * 380.0 + 43.1,  yDrift * 0.35)), 3.6);
-      float r4 = pow(noise(vec2(bx * 680.0 + 89.7, -yDrift * 0.50)), 4.2);
-      float r5 = pow(noise(vec2(bx * 1050.0 + 131.2, yDrift * 0.30)), 4.8);
+      float r1 = pow(noise(vec2(bxCol * 75.0,  yDrift * 0.45)), 2.0);
+      float r2 = pow(noise(vec2(bxCol * 185.0 + 17.3, -yDrift * 0.55)), 2.8);
+      float r3 = pow(noise(vec2(bxCol * 380.0 + 43.1,  yDrift * 0.35)), 3.6);
+      float r4 = pow(noise(vec2(bxCol * 680.0 + 89.7, -yDrift * 0.50)), 4.2);
+      float r5 = pow(noise(vec2(bxCol * 1050.0 + 131.2, yDrift * 0.30)), 4.8);
       float rays = r1 * 0.38 + r2 * 0.48 + r3 * 0.58 + r4 * 0.62 + r5 * 0.55;
 
-      // Envelope: bright tight spine + scattered volumetric curtain + soft outer atmospheric haze
-      float spine   = exp(-bx * bx / 0.00050);
-      float curtain = exp(-bx * bx / 0.0075);
-      float atmo    = exp(-bx * bx / 0.018) * 0.14;
-      float outerFade = 1.0 - smoothstep(0.09, 0.20, abs(bx));
+      // Envelope: brightest core at x=832 + column curtain spanning x=674..928
+      float spine   = exp(-bxCore * bxCore / 0.00045) + exp(-bxCore * bxCore / 0.0020) * 0.28;
+      float curtain = exp(-bxCol * bxCol / 0.012);
+      float atmo    = exp(-bxCol * bxCol / 0.022) * 0.10;
+      float edgeStreak = exp(-pow((abs(bxCol) - 0.132) / 0.009, 2.0)) * 0.22 * rays;
+      float outerFade = 1.0 - smoothstep(0.118, 0.144, abs(bxCol));
 
-      // Vertical intensity profile: strong at top, petal heart, and floor impact; gentler behind EXCEL
+      // Vertical intensity profile: strong at top, cloud fold, and floor impact
       float yTop  = smoothstep(0.62, 0.98, uv.y) * 0.55;
-      float yPool = exp(-max(uv.y - poolY, 0.0) / 0.12) * 0.52;
+      float yPool = exp(-max(uv.y - poolY, 0.0) / 0.12) * 0.48;
       float yBase = 0.34 + yTop + yPool;
 
-      // Static sculpted billowing smoke puffs at the bottom of the beam (around & above the floor hole)
-      float dyPool = max(uv.y - poolY, 0.0);
-      float smokeEnv = exp(-dyPool / 0.16) * smoothstep(poolY - 0.01, poolY + 0.03, uv.y);
-      vec2 smokeCoord = vec2(bx * 15.0, dyPool * 8.5);
+      // Faint inverted cloud inside the beam at 778, 620, 102, 132 (cx=829, cy=686)
+      float rfx = (bx - 0.03222) / 0.05667;
+      float rfy = (uv.y - 0.23778) / 0.07333;
+      float rfWidth = mix(0.62, 1.0, smoothstep(-1.0, 0.7, rfy));
+      float rfDist = length(vec2(rfx / rfWidth, rfy));
+      float smokeEnv = smoothstep(1.0, 0.35, rfDist) * step(abs(rfx), 1.05) * step(abs(rfy), 1.05);
+      vec2 smokeCoord = vec2(rfx * 2.2, rfy * 2.8);
       vec2 sw = vec2(fbm3(smokeCoord + 3.1), fbm3(smokeCoord + vec2(6.4, 2.2)));
       float smokeBillow = fbm(smokeCoord + sw * 1.85);
       float smokeDetail = fbm3(smokeCoord * 2.5 - sw * 1.3 + 9.5);
       float puff = smokeBillow * 0.68 + smokeDetail * 0.36;
-      float smoke = smoothstep(0.42, 0.70, puff) * smokeEnv * exp(-bx * bx / 0.0048) * 0.65;
-      float smokeRim = smoothstep(0.45, 0.58, puff) * (1.0 - smoothstep(0.58, 0.74, puff))
-                     * smokeEnv * exp(-bx * bx / 0.0042) * 0.42;
-
-      // Static smoke / dust particles right at the bottom of the beam
-      vec2 gp = vec2(bx * 52.0, dyPool * 38.0);
-      vec2 gid = floor(gp);
-      vec2 gf = fract(gp) - 0.5;
-      float h1 = hash12(gid);
-      float h2 = hash12(gid + 31.7);
-      vec2 pOff = (vec2(h1, h2) - 0.5) * 0.65;
-      float pDist = length(gf - pOff);
-      float pSize = mix(0.04, 0.11, fract(h1 * 13.7));
-      float pBright = step(0.62, h2) * smoothstep(pSize, pSize * 0.15, pDist);
-      float pEnv = exp(-dyPool / 0.22) * exp(-bx * bx / 0.009) * smoothstep(poolY, poolY + 0.025, uv.y);
-      float particles = pBright * pEnv * 0.65;
+      float smoke = smoothstep(0.22, 0.72, puff) * smokeEnv * 0.28;
+      float smokeRim = smoothstep(0.38, 0.56, puff) * (1.0 - smoothstep(0.56, 0.76, puff))
+                     * smokeEnv * 0.22;
 
       // Theme-matched colors: pale rose-white core -> magenta mid -> deep violet outer rays
       vec3 rayCore  = vec3(1.00, 0.88, 0.96);
       vec3 rayMid   = vec3(0.90, 0.32, 0.68);
       vec3 rayOuter = vec3(0.42, 0.15, 0.72);
-      float edgeMix = smoothstep(0.015, 0.13, abs(bx));
+      float edgeMix = smoothstep(0.02, 0.135, abs(bxCol));
       vec3 rayCol = mix(rayMid, rayOuter, edgeMix);
-      rayCol = mix(rayCol, rayCore, spine * 0.85);
+      rayCol = mix(rayCol, rayCore, clamp(spine * 0.85, 0.0, 1.0));
 
-      vec3 smokeCol = mix(vec3(0.48, 0.15, 0.62), vec3(1.00, 0.76, 0.92), smokeBillow * 0.85 + spine * 0.35);
+      vec3 smokeCol = mix(vec3(0.82, 0.34, 0.62), vec3(1.00, 0.78, 0.90), smokeBillow * 0.75 + spine * 0.25);
 
-      float beamStrength = (spine * 0.44 + (curtain * rays * 0.82 + atmo)) * yBase * outerFade;
-      col += (rayCol * beamStrength + smokeCol * (smoke + smokeRim) + rayCore * particles) * vMask * 0.82;
+      float beamStrength = (spine * 0.42 + ((curtain * rays * 0.85 + edgeStreak) + atmo)) * yBase * outerFade;
+      beamCol = (rayCol * beamStrength + smokeCol * (smoke + smokeRim)) * vMask * 0.82;
+      beamFront = smoothstep(0.144, 0.055, abs(bxCol));
     }
   }
+  col += beamCol * (1.0 - beamFront);
 
   /* ================= LEAF ================= */
   {
@@ -492,82 +489,7 @@ void main() {
     }
   }
 
-  /* ================= HANGING STRANDS (from inside petals to E and L) ================= */
-  {
-    // Match responsive width of EXCEL <Image>: 84vw mobile, 68vw sm, 48vw md+ (min 280px, max 720px)
-    float cssW = uRes.x / max(uDpr, 1.0);
-    float vwRatio = cssW < 640.0 ? 0.84 : (cssW < 768.0 ? 0.68 : 0.48);
-    float imgFrac = clamp(vwRatio * cssW, 280.0, 720.0) / max(cssW, 1.0);
-    float imgH = imgFrac * aspect * 0.34;
-
-    float widthFrac2 = mix(0.86, uLeafWidth, smoothstep(0.6, 1.4, aspect));
-    float S2 = max(widthFrac2 * aspect * 0.5 * 1.12, 0.16);
-    float lcy2 = 1.0 - (uLeafTop + uLeafBottom) * 0.5;
-
-    // Responsive top/bottom endpoints scaled to actual petal & EXCEL bounds
-    float strandTop = lcy2 - S2 * 0.08;
-    float strandBotE = 0.50 + imgH * 0.34;
-    float strandBotL = 0.50 - imgH * 0.32;
-
-    if (uv.y > strandBotL - 0.01 && uv.y < strandTop + 0.01) {
-      float sw = sin(uMotion * 0.55) * 0.0012;
-
-      // Single delicate strand to "E" (top-left start tip of E)
-      float tE = clamp((strandTop - uv.y) / max(strandTop - strandBotE, 0.01), 0.0, 1.0);
-      float fadeE = smoothstep(strandTop + 0.005, strandTop - 0.025, uv.y)
-                  * smoothstep(strandBotE - 0.006, strandBotE + 0.010, uv.y);
-      float ex = 0.5 - imgFrac * 0.388;
-      float s1wobble = 0.0009 * sin(uv.y * 16.0 + uMotion * 1.1 + 1.0)
-                     + 0.0005 * sin(uv.y * 34.0 + uMotion * 0.7);
-      float s1x = ex + sw * tE + s1wobble * sin(tE * 3.14159);
-      float s1d = abs(uv.x - s1x);
-      float s1core = smoothstep(0.0011, 0.00015, s1d) * fadeE;
-      float s1glow = exp(-s1d * s1d / 0.000005) * 0.32 * fadeE;
-      vec3 strandCol1 = mix(vec3(0.78, 0.28, 0.62), vec3(0.98, 0.75, 0.92), tE);
-
-      // Single delicate strand to "L" (rightmost end tip of L)
-      float tL = clamp((strandTop - uv.y) / max(strandTop - strandBotL, 0.01), 0.0, 1.0);
-      float fadeL = smoothstep(strandTop + 0.005, strandTop - 0.025, uv.y)
-                  * smoothstep(strandBotL - 0.006, strandBotL + 0.010, uv.y);
-      float lx = 0.5 + imgFrac * 0.385;
-      float s2wobble = 0.0009 * sin(uv.y * 19.0 + uMotion * 1.0 + 3.7)
-                     + 0.0005 * sin(uv.y * 38.0 - uMotion * 0.6 + 1.1);
-      float s2x = lx + sw * tL + s2wobble * sin(tL * 3.14159);
-      float s2d = abs(uv.x - s2x);
-      float s2core = smoothstep(0.0011, 0.00015, s2d) * fadeL;
-      float s2glow = exp(-s2d * s2d / 0.000005) * 0.32 * fadeL;
-      vec3 strandCol2 = mix(vec3(0.65, 0.24, 0.80), vec3(0.95, 0.72, 0.96), tL);
-
-      // Short broken strand on "E" (less than half height, snaps/fades before petals)
-      float bBotE = 0.50 + imgH * 0.25;
-      float bTopE = mix(bBotE, strandTop, 0.42);
-      float tbE = clamp((uv.y - bBotE) / max(bTopE - bBotE, 0.01), 0.0, 1.0);
-      float fadeBE = smoothstep(bBotE - 0.006, bBotE + 0.010, uv.y)
-                   * smoothstep(bTopE + 0.008, bTopE - 0.030, uv.y);
-      float exB = 0.5 - imgFrac * 0.315;
-      float sb1x = exB + sw * 0.6 * tbE + 0.0014 * sin(uv.y * 22.0 + uMotion * 1.2 + 2.1) * tbE;
-      float sb1d = abs(uv.x - sb1x);
-      float sb1core = smoothstep(0.0009, 0.00015, sb1d) * fadeBE;
-      float sb1glow = exp(-sb1d * sb1d / 0.000004) * 0.24 * fadeBE;
-
-      // Short broken strand on "L" (less than half height, snaps/fades before petals)
-      float bBotL = 0.50 + imgH * 0.04;
-      float bTopL = mix(bBotL, strandTop, 0.42);
-      float tbL = clamp((uv.y - bBotL) / max(bTopL - bBotL, 0.01), 0.0, 1.0);
-      float fadeBL = smoothstep(bBotL - 0.006, bBotL + 0.010, uv.y)
-                   * smoothstep(bTopL + 0.008, bTopL - 0.030, uv.y);
-      float lxB = 0.5 + imgFrac * 0.335;
-      float sb2x = lxB + sw * 0.6 * tbL + 0.0014 * sin(uv.y * 24.0 - uMotion * 1.1 + 4.3) * tbL;
-      float sb2d = abs(uv.x - sb2x);
-      float sb2core = smoothstep(0.0009, 0.00015, sb2d) * fadeBL;
-      float sb2glow = exp(-sb2d * sb2d / 0.000004) * 0.24 * fadeBL;
-
-      col += strandCol1 * (s1core * 0.95 + s1glow);
-      col += strandCol2 * (s2core * 0.95 + s2glow);
-      col += strandCol1 * (sb1core * 0.85 + sb1glow);
-      col += strandCol2 * (sb2core * 0.85 + sb2glow);
-    }
-  }
+  col += beamCol * beamFront;
 
   /* ================= LIGHT SCATTER ================= */
   vec2 bs = vec2((uv.x - 0.5) * ax, uv.y - poolY);
