@@ -38,6 +38,7 @@ const LETTERS: LetterSpec[] = [
     src: e1Img,
     core: { x: 77, y: 51, w: 401, h: 405 },
     target: { x: 508, y: 421, w: 135, h: 132 },
+    scaleX: 1.033,
     strings: [
       { id: "S1", x: 528, attachY: 439.4, cloudEdgeY: 330 },
       { id: "S2", x: 586, attachY: 431.4, cloudEdgeY: 330 },
@@ -49,13 +50,14 @@ const LETTERS: LetterSpec[] = [
     src: xImg,
     core: { x: 168, y: 182, w: 492, h: 373 },
     target: { x: 658, y: 444, w: 128, h: 124 },
-    scaleX: 0.85,
+    scaleX: 0.782,
   },
   {
     id: "C",
     src: cImg,
     core: { x: 58, y: 211, w: 363, h: 308 },
     target: { x: 785, y: 473, w: 104, h: 86 },
+    scaleX: 1.026,
     strings: [{ id: "S4", x: 852, attachY: 474.1, cloudEdgeY: 376 }],
   },
   {
@@ -63,7 +65,7 @@ const LETTERS: LetterSpec[] = [
     src: e2Img,
     core: { x: 85, y: 166, w: 351, h: 380 },
     target: { x: 900, y: 443, w: 103, h: 128 },
-    scaleX: 0.9,
+    scaleX: 0.871,
     strings: [
       { id: "S5", x: 914, attachY: 457.0, cloudEdgeY: 374 },
       { id: "S6", x: 985, attachY: 444.5, cloudEdgeY: 379 },
@@ -74,6 +76,7 @@ const LETTERS: LetterSpec[] = [
     src: lImg,
     core: { x: 4, y: 199, w: 349, h: 361 },
     target: { x: 1018, y: 498, w: 95, h: 92 },
+    scaleX: 1.068,
     strings: [
       { id: "S7", x: 1040, attachY: 499.3, cloudEdgeY: 366 },
       { id: "S8", x: 1069, attachY: 570.3, cloudEdgeY: 348 },
