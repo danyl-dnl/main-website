@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef } from "react";
-import Image from "next/image";
 import textImg from "./assets/text.png";
 import Navbar from "./navbar";
+import Crystals from "./crystals";
+import ExcelWordmark from "./excel-wordmark";
 
 const CONFIG = {
   horizon: 0.2295,
@@ -753,12 +754,8 @@ export default function Page() {
       />
       <Navbar />
       <div className="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full md:w-[min(100vw,177.7778vh)] md:h-[min(100vh,56.25vw)]">
-        <Image
-          src={textImg}
-          alt="EXCEL"
-          priority
-          className="w-[84vw] sm:w-[68vw] min-w-[280px] md:min-w-0 md:w-[41.375%] h-auto select-none pointer-events-none absolute left-1/2 top-1/2 md:left-[51%] md:top-[56%] -translate-x-1/2 -translate-y-1/2"
-        />
+        <Crystals />
+        <ExcelWordmark />
       </div>
     </main>
   );

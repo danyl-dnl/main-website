@@ -1,0 +1,168 @@
+import Image, { type StaticImageData } from "next/image";
+import c1Img from "./assets/crystals/C1.png";
+import c2Img from "./assets/crystals/C2.png";
+import c3Img from "./assets/crystals/C3.png";
+import c4Img from "./assets/crystals/C4.png";
+import c5Img from "./assets/crystals/C5.png";
+
+const STAGE_W = 1600;
+const PX_TO_CQW = 100 / STAGE_W; // 0.0625cqw per 1600x900 reference pixel
+
+interface CrystalSpec {
+  id: "C1" | "C2" | "C3" | "C4" | "C5";
+  src: StaticImageData;
+  cropX: number;
+  cropY: number;
+  cropW: number;
+  cropH: number;
+  cordX: number;
+  apexY: number;
+  swayDeg: string;
+  swayDur: string;
+  swayDelay: string;
+}
+
+const CRYSTALS: CrystalSpec[] = [
+  {
+    id: "C1",
+    src: c1Img,
+    cropX: 86,
+    cropY: 122,
+    cropW: 130,
+    cropH: 128,
+    cordX: 157,
+    apexY: 132,
+    swayDeg: "0.75deg",
+    swayDur: "9.4s",
+    swayDelay: "-1.2s",
+  },
+  {
+    id: "C2",
+    src: c2Img,
+    cropX: 296,
+    cropY: 196,
+    cropW: 58,
+    cropH: 56,
+    cordX: 329,
+    apexY: 204,
+    swayDeg: "0.95deg",
+    swayDur: "7.8s",
+    swayDelay: "-4.5s",
+  },
+  {
+    id: "C3",
+    src: c3Img,
+    cropX: 236,
+    cropY: 348,
+    cropW: 52,
+    cropH: 52,
+    cordX: 261,
+    apexY: 356,
+    swayDeg: "0.65deg",
+    swayDur: "10.6s",
+    swayDelay: "-2.8s",
+  },
+  {
+    id: "C4",
+    src: c4Img,
+    cropX: 1370,
+    cropY: 226,
+    cropW: 118,
+    cropH: 122,
+    cordX: 1435,
+    apexY: 236,
+    swayDeg: "0.70deg",
+    swayDur: "11.2s",
+    swayDelay: "-6.1s",
+  },
+  {
+    id: "C5",
+    src: c5Img,
+    cropX: 1270,
+    cropY: 370,
+    cropW: 60,
+    cropH: 58,
+    cordX: 1300,
+    apexY: 378,
+    swayDeg: "0.85deg",
+    swayDur: "8.5s",
+    swayDelay: "-3.4s",
+  },
+];
+
+/** Renders the five hanging polyhedron crystals (C1-C5) and top-edge cords below the navbar. */
+export default function Crystals() {
+  return (
+    <div
+      aria-hidden="true"
+      className="hidden md:block pointer-events-none select-none absolute inset-0 z-10"
+      style={{ containerType: "size" }}
+    >
+      <style>{`
+        @keyframes crystal-sway {
+          0%, 100% { transform: rotate(calc(var(--sway-deg, 0.8deg) * -1)); }
+          50% { transform: rotate(var(--sway-deg, 0.8deg)); }
+        }
+        .crystal-sway {
+          animation: crystal-sway var(--sway-dur, 9s) ease-in-out var(--sway-delay, 0s) infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .crystal-sway {
+            animation: none;
+            transform: none;
+          }
+        }
+      `}</style>
+      {CRYSTALS.map((c) => {
+        const bottomY = c.cropY + c.cropH;
+        return (
+          <div
+            key={c.id}
+            data-crystal-group={c.id}
+            className="crystal-sway absolute top-0 w-0"
+            style={
+              {
+                left: `${(c.cordX / STAGE_W) * 100}%`,
+                height: `${bottomY * PX_TO_CQW}cqw`,
+                transformOrigin: "top center",
+                mixBlendMode: "screen",
+                "--sway-deg": c.swayDeg,
+                "--sway-dur": c.swayDur,
+                "--sway-delay": c.swayDelay,
+              } as React.CSSProperties
+            }
+          >
+            {/* 1px hanging cord from top edge */}
+            <div
+              data-cord={c.id}
+              style={{
+                position: "absolute",
+                left: "-0.5px",
+                top: 0,
+                width: "1px",
+                height: `${(c.apexY + 2) * PX_TO_CQW}cqw`,
+                background:
+                  "linear-gradient(180deg, rgba(215, 190, 225, 0.22) 0%, rgba(232, 200, 232, 0.44) 85%, rgba(248, 218, 240, 0.56) 100%)",
+              }}
+            />
+            <Image
+              src={c.src}
+              alt=""
+              priority
+              data-crystal={c.id}
+              className="max-w-none select-none pointer-events-none"
+              style={{
+                position: "absolute",
+                left: `${(c.cropX - c.cordX) * PX_TO_CQW}cqw`,
+                top: `${c.cropY * PX_TO_CQW}cqw`,
+                width: `${c.cropW * PX_TO_CQW}cqw`,
+                height: `${c.cropH * PX_TO_CQW}cqw`,
+                mixBlendMode: "screen",
+              }}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
