@@ -4,161 +4,266 @@ import { useState } from "react";
 import Image from "next/image";
 import logoImg from "./assets/logo.png";
 
-const NAV_ITEMS = ["Home", "About", "Explore", "Contact"] as const;
+const NAV_ITEMS = [
+  { label: "Home", leftCqw: 24.125, widthCqw: 5.625 },
+  { label: "About", leftCqw: 30.375, widthCqw: 5.25 },
+  { label: "Explore", leftCqw: 36.46875, widthCqw: 5.875 },
+  { label: "Contact", leftCqw: 43.28125, widthCqw: 6.0 },
+] as const;
 
 export default function Navbar() {
   const [active, setActive] = useState<string>("Home");
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="fixed top-4 sm:top-7 left-1/2 -translate-x-1/2 z-50 w-[min(94vw,1280px)] pointer-events-none">
-      {/* Desktop Navbar (unchanged) */}
-      <nav
-        aria-label="Primary"
-        className="hidden md:flex relative items-center justify-between px-2 sm:px-4 h-16 sm:h-20"
+    <>
+      {/* Desktop Navbar: aligned to centered 16:9 stage */}
+      <header
+        className="hidden md:block fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[min(100vw,177.7778vh)] h-[min(100vh,56.25vw)] pointer-events-none"
+        style={{ containerType: "size" }}
       >
-        {/* Left: Logo */}
-        <a
-          href="#home"
-          onClick={() => setActive("Home")}
-          className="pointer-events-auto flex items-center shrink-0 focus:outline-none"
-        >
-          <Image
-            src={logoImg}
-            alt="EXCEL Logo"
-            priority
-            className="h-16 sm:h-20 w-auto object-contain select-none"
-          />
-        </a>
-
-        {/* Center: Faceted Obsidian & Metallic Hairline Nav */}
-        <div
-          className="pointer-events-auto flex items-center px-7 py-2.5 backdrop-blur-md"
+        <nav
+          aria-label="Primary"
+          className="pointer-events-auto absolute rounded-full backdrop-blur-[14px]"
           style={{
-            clipPath:
-              "polygon(12px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0% 50%)",
+            left: "14.375cqw",
+            top: "2.1875cqw",
+            width: "71.375cqw",
+            height: "3.875cqw",
             background:
-              "linear-gradient(90deg, rgba(10, 4, 14, 0.72) 0%, rgba(28, 10, 32, 0.58) 50%, rgba(10, 4, 14, 0.72) 100%)",
+              "linear-gradient(180deg, rgba(16, 10, 18, 0.52) 0%, rgba(7, 4, 10, 0.62) 100%)",
             boxShadow:
-              "inset 0 1px 0 rgba(245, 165, 205, 0.25), inset 0 -1px 0 rgba(160, 110, 220, 0.18), 0 10px 30px rgba(0, 0, 0, 0.6)",
+              "inset 0 0 0 1px rgba(255, 222, 238, 0.14), inset 0 1px 0 rgba(255, 236, 246, 0.08), 0 10px 30px rgba(0, 0, 0, 0.55)",
           }}
         >
-          <ul className="flex items-center gap-2 lg:gap-4">
-            {NAV_ITEMS.map((item, idx) => {
-              const isActive = active === item;
-              return (
-                <li key={item} className="flex items-center">
-                  <button
-                    type="button"
-                    onClick={() => setActive(item)}
-                    className={`relative px-4 py-1 text-[11px] lg:text-xs uppercase tracking-[0.22em] transition-colors duration-200 cursor-pointer ${
-                      isActive
-                        ? "text-white font-medium"
-                        : "text-white/55 hover:text-white/90"
-                    }`}
-                  >
-                    {item}
-                    {isActive && (
-                      <span
-                        aria-hidden
-                        className="absolute left-2 right-2 -bottom-1 h-[1px]"
-                        style={{
-                          background:
-                            "linear-gradient(90deg, transparent 0%, rgba(245, 140, 195, 0.95) 50%, transparent 100%)",
-                          boxShadow: "0 0 8px rgba(240, 105, 175, 0.85)",
-                        }}
-                      />
-                    )}
-                  </button>
-                  {idx < NAV_ITEMS.length - 1 && (
-                    <span
-                      aria-hidden
-                      className="text-[8px] text-pink-200/30 select-none mx-1"
-                    >
-                      ◆
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+          {/* Left: Four-point star (N2) + EXCEL wordmark (N3) */}
+          <a
+            href="#home"
+            onClick={() => setActive("Home")}
+            className="absolute inset-y-0 left-0 flex items-center focus:outline-none"
+            style={{ width: "18cqw" }}
+          >
+            <svg
+              viewBox="0 0 33 32"
+              aria-hidden="true"
+              className="absolute select-none"
+              style={{
+                left: "2.1875cqw",
+                top: "0.9375cqw",
+                width: "2.0625cqw",
+                height: "2cqw",
+                filter: "drop-shadow(0 0 6px rgba(255, 220, 240, 0.35))",
+              }}
+            >
+              <defs>
+                <linearGradient id="excel-star-grad" x1="15%" y1="10%" x2="85%" y2="90%">
+                  <stop offset="0%" stopColor="#ffffff" />
+                  <stop offset="58%" stopColor="#f3d4e5" />
+                  <stop offset="100%" stopColor="#a7789d" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M16.5 0C17.2 12.2 20.6 15.3 33 16C20.6 16.7 17.2 19.8 16.5 32C15.8 19.8 12.4 16.7 0 16C12.4 15.3 15.8 12.2 16.5 0Z"
+                fill="url(#excel-star-grad)"
+              />
+            </svg>
+            <span
+              className="absolute uppercase font-light leading-none select-none"
+              style={{
+                left: "5.75cqw",
+                top: "50%",
+                transform: "translateY(-50%)",
+                fontSize: "0.9375cqw",
+                letterSpacing: "0.42em",
+                color: "rgba(232, 228, 236, 0.86)",
+              }}
+            >
+              EXCEL
+            </span>
+          </a>
 
-        {/* Right spacer */}
-        <div className="w-14" />
-      </nav>
-
-      {/* Mobile: Unified Chamfered Obsidian Top Bar connecting Logo & Menu Toggle */}
-      <nav
-        aria-label="Mobile Primary"
-        className="pointer-events-auto md:hidden flex items-center justify-between px-5 py-2 backdrop-blur-md"
-        style={{
-          clipPath:
-            "polygon(14px 0%, calc(100% - 14px) 0%, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0% 50%)",
-          background:
-            "linear-gradient(90deg, rgba(12, 4, 16, 0.82) 0%, rgba(28, 10, 34, 0.70) 50%, rgba(12, 4, 16, 0.82) 100%)",
-          boxShadow:
-            "inset 0 1px 0 rgba(245, 165, 205, 0.28), inset 0 -1px 0 rgba(160, 110, 220, 0.20), 0 10px 28px rgba(0, 0, 0, 0.65)",
-        }}
-      >
-        <a
-          href="#home"
-          onClick={() => setActive("Home")}
-          className="flex items-center shrink-0 focus:outline-none"
-        >
-          <Image
-            src={logoImg}
-            alt="EXCEL Logo"
-            priority
-            className="h-11 w-auto object-contain select-none drop-shadow-[0_0_10px_rgba(235,95,160,0.4)]"
-          />
-        </a>
-        <button
-          type="button"
-          aria-label="Toggle navigation menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((prev) => !prev)}
-          className="w-9 h-9 flex flex-col items-center justify-center gap-1.5 border border-pink-200/25 bg-black/55 cursor-pointer"
-          style={{
-            clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
-          }}
-        >
-          <span className="w-3.5 h-[1px] bg-pink-100/85" />
-          <span className="w-2.5 h-[1px] bg-pink-200/70" />
-        </button>
-      </nav>
-
-      {/* Mobile dropdown */}
-      {menuOpen && (
-        <div
-          className="pointer-events-auto md:hidden mt-2 mx-2 p-3 border border-pink-200/15 backdrop-blur-md flex flex-col gap-1"
-          style={{
-            background: "rgba(10, 4, 14, 0.88)",
-            boxShadow: "0 14px 36px rgba(0, 0, 0, 0.75)",
-          }}
-        >
-          {NAV_ITEMS.map((item) => {
-            const isActive = active === item;
+          {/* Center links: Home pill (N4) + About / Explore / Contact (N5a-c) */}
+          {NAV_ITEMS.map(({ label, leftCqw, widthCqw }) => {
+            const isActive = active === label;
             return (
               <button
-                key={item}
+                key={label}
                 type="button"
-                onClick={() => {
-                  setActive(item);
-                  setMenuOpen(false);
+                onClick={() => setActive(label)}
+                className="absolute flex items-center justify-center rounded-full leading-none transition-all duration-200 cursor-pointer focus:outline-none"
+                style={{
+                  left: `${leftCqw}cqw`,
+                  top: "0.6875cqw",
+                  width: `${widthCqw}cqw`,
+                  height: "2.375cqw",
+                  fontSize: "0.9375cqw",
+                  fontWeight: isActive ? 400 : 300,
+                  color: isActive ? "#ffffff" : "rgba(238, 232, 240, 0.84)",
+                  background: isActive
+                    ? "linear-gradient(180deg, rgba(226, 98, 150, 0.44) 0%, rgba(162, 56, 110, 0.48) 55%, rgba(212, 88, 140, 0.56) 100%)"
+                    : "transparent",
+                  boxShadow: isActive
+                    ? "inset 0 0 0 1px rgba(255, 192, 222, 0.82), inset 0 0 10px rgba(255, 175, 210, 0.25), 0 0 18px rgba(242, 98, 162, 0.48), 0 0 6px rgba(255, 170, 212, 0.35)"
+                    : "none",
                 }}
-                className={`w-full text-left px-4 py-2.5 text-xs uppercase tracking-[0.2em] transition-colors cursor-pointer ${
-                  isActive
-                    ? "text-white font-medium border-l-2 border-pink-300/80 bg-pink-500/10"
-                    : "text-white/60 hover:text-white"
-                }`}
               >
-                {item}
+                <span className="leading-none">{label}</span>
               </button>
             );
           })}
-        </div>
-      )}
-    </header>
+
+          {/* Right: Round 3-line menu button (N6) */}
+          <button
+            type="button"
+            aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="absolute rounded-full flex flex-col items-center justify-center cursor-pointer transition-colors duration-200 hover:bg-white/5 focus:outline-none"
+            style={{
+              left: "67.4375cqw",
+              top: "0.6875cqw",
+              width: "2.25cqw",
+              height: "2.25cqw",
+              gap: "0.25cqw",
+              background: "rgba(255, 255, 255, 0.02)",
+              boxShadow: "inset 0 0 0 1px rgba(255, 224, 238, 0.18)",
+            }}
+          >
+            <span
+              className="block rounded-full"
+              style={{
+                width: "1cqw",
+                height: "0.09375cqw",
+                background: "rgba(238, 234, 242, 0.88)",
+              }}
+            />
+            <span
+              className="block rounded-full"
+              style={{
+                width: "1cqw",
+                height: "0.09375cqw",
+                background: "rgba(238, 234, 242, 0.88)",
+              }}
+            />
+            <span
+              className="block rounded-full"
+              style={{
+                width: "1cqw",
+                height: "0.09375cqw",
+                background: "rgba(238, 234, 242, 0.88)",
+              }}
+            />
+          </button>
+
+          {/* Desktop menu dropdown */}
+          {menuOpen && (
+            <div
+              className="absolute right-0 mt-2 w-48 rounded-2xl p-2 backdrop-blur-md flex flex-col gap-1"
+              style={{
+                top: "100%",
+                background: "rgba(12, 6, 16, 0.88)",
+                boxShadow:
+                  "inset 0 0 0 1px rgba(255, 220, 236, 0.16), 0 14px 36px rgba(0, 0, 0, 0.75)",
+              }}
+            >
+              {NAV_ITEMS.map(({ label }) => {
+                const isActive = active === label;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      setActive(label);
+                      setMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer ${
+                      isActive
+                        ? "text-white font-normal bg-pink-500/20"
+                        : "text-white/70 font-light hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </nav>
+      </header>
+
+      {/* Mobile Navbar (< md): Keep existing mobile menu working with logo.png */}
+      <header className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[94vw] pointer-events-none md:hidden">
+        <nav
+          aria-label="Mobile Primary"
+          className="pointer-events-auto flex items-center justify-between px-5 py-2 backdrop-blur-md"
+          style={{
+            clipPath:
+              "polygon(14px 0%, calc(100% - 14px) 0%, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0% 50%)",
+            background:
+              "linear-gradient(90deg, rgba(12, 4, 16, 0.82) 0%, rgba(28, 10, 34, 0.70) 50%, rgba(12, 4, 16, 0.82) 100%)",
+            boxShadow:
+              "inset 0 1px 0 rgba(245, 165, 205, 0.28), inset 0 -1px 0 rgba(160, 110, 220, 0.20), 0 10px 28px rgba(0, 0, 0, 0.65)",
+          }}
+        >
+          <a
+            href="#home"
+            onClick={() => setActive("Home")}
+            className="flex items-center shrink-0 focus:outline-none"
+          >
+            <Image
+              src={logoImg}
+              alt="EXCEL Logo"
+              priority
+              className="h-11 w-auto object-contain select-none drop-shadow-[0_0_10px_rgba(235,95,160,0.4)]"
+            />
+          </a>
+          <button
+            type="button"
+            aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="w-9 h-9 flex flex-col items-center justify-center gap-1.5 border border-pink-200/25 bg-black/55 cursor-pointer"
+            style={{
+              clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
+            }}
+          >
+            <span className="w-3.5 h-[1px] bg-pink-100/85" />
+            <span className="w-2.5 h-[1px] bg-pink-200/70" />
+          </button>
+        </nav>
+
+        {/* Mobile dropdown */}
+        {menuOpen && (
+          <div
+            className="pointer-events-auto mt-2 mx-2 p-3 border border-pink-200/15 backdrop-blur-md flex flex-col gap-1"
+            style={{
+              background: "rgba(10, 4, 14, 0.88)",
+              boxShadow: "0 14px 36px rgba(0, 0, 0, 0.75)",
+            }}
+          >
+            {NAV_ITEMS.map(({ label }) => {
+              const isActive = active === label;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    setActive(label);
+                    setMenuOpen(false);
+                  }}
+                  className={`w-full text-left px-4 py-2.5 text-xs uppercase tracking-[0.2em] transition-colors cursor-pointer ${
+                    isActive
+                      ? "text-white font-medium border-l-2 border-pink-300/80 bg-pink-500/10"
+                      : "text-white/60 hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </header>
+    </>
   );
 }

@@ -5,8 +5,8 @@ import textImg from "./assets/text.png";
 import Navbar from "./navbar";
 
 const CONFIG = {
-  horizon: 0.28,
-  cameraHeight: 0.085,
+  horizon: 0.2295,
+  cameraHeight: 0.100,
   exposure: 1.15,
   seed: 12.0,
   maxDpr: 1.5,
@@ -307,10 +307,10 @@ void main() {
     base += vec3(0.035, 0.008, 0.045) * exp(-r * 2.2);
 
     // Inner pool ring only (outer big ring removed)
-    float rings = ring(r, 0.135, 0.004) * 0.85;
+    float rings = ring(r, 0.141, 0.004) * 0.85;
     vec3 ringCol = mix(hue, vec3(1.0, 0.85, 0.95), 0.35);
 
-    float pool  = exp(-pow(r / 0.128, 4.0)) * 0.85
+    float pool  = exp(-pow(r / 0.133, 4.0)) * 0.85
                 + exp(-r * r / 0.0035) * 2.2
                 + exp(-r * r / 0.035) * 0.35;
     vec3 poolCol = mix(vec3(1.0, 0.45, 0.82), vec3(1.0, 0.96, 1.0), exp(-r * r / 0.006));
@@ -328,10 +328,11 @@ void main() {
     floorCol += mix(vec3(0.42, 0.12, 0.38), vec3(0.75, 0.28, 0.58), exp(-r * 3.0)) * floorSpill * 0.55;
 
     // Perspective-projected EXCEL shadow / reflection on the foreground floor
-    if (uHasText > 0.5 && p.y < -0.04 && p.y > -0.48) {
-      float ty = (-p.y - 0.05) / 0.34;
-      float txScale = mix(0.66, 0.80, smoothstep(0.5, 1.3, aspect));
-      float tx = p.x / (txScale + (-p.y) * 0.40) + 0.5;
+    if (uHasText > 0.5 && p.y < -0.04 && p.y > -0.52) {
+      float desktopMix = smoothstep(0.5, 1.3, aspect);
+      float ty = (-p.y - 0.062) / 0.440;
+      float txScale = mix(0.66, 0.475, desktopMix);
+      float tx = p.x / (txScale + (-p.y) * 0.20) + 0.5 + mix(0.0, 0.046, desktopMix);
       if (tx > 0.01 && tx < 0.99 && ty > 0.01 && ty < 0.99) {
         vec2 tuv = vec2(tx, ty);
         float a0 = texture(uTextTex, tuv).a;
@@ -346,7 +347,7 @@ void main() {
       }
     }
 
-    float horizonFade = smoothstep(0.0, 0.035, below);
+    float horizonFade = smoothstep(0.045, 0.075, below);
     float distFade    = exp(-max(z - 1.05, 0.0) * 1.3);
     float nearFade    = mix(0.5, 1.0, smoothstep(0.3, 0.8, z));
     floorCol *= horizonFade * mix(0.08, 1.0, distFade) * nearFade;
@@ -573,7 +574,7 @@ void main() {
               + exp(-(bs.x * bs.x / 0.006 + bs.y * bs.y / 0.0005)) * 0.5;
   col += vec3(0.85, 0.38, 0.8) * bloom;
 
-  float above = uv.y - uHorizon;
+  float above = uv.y - (uHorizon - 0.060);
   float haze = exp(-max(above, 0.0) / 0.03) * exp(-bs.x * bs.x / 0.5) * smoothstep(-0.03, 0.0, above);
   col += vec3(0.35, 0.12, 0.45) * haze * 0.12;
 
@@ -751,21 +752,14 @@ export default function Page() {
         }}
       />
       <Navbar />
-      <Image
-        src={textImg}
-        alt="EXCEL"
-        priority
-        className="w-[84vw] sm:w-[68vw] md:w-[48vw] max-w-[720px] min-w-[280px]"
-        style={{
-          position: "absolute",
-          top: "50%",
-          left: "50%",
-          transform: "translate(-50%, -50%)",
-          height: "auto",
-          userSelect: "none",
-          pointerEvents: "none",
-        }}
-      />
+      <div className="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full md:w-[min(100vw,177.7778vh)] md:h-[min(100vh,56.25vw)]">
+        <Image
+          src={textImg}
+          alt="EXCEL"
+          priority
+          className="w-[84vw] sm:w-[68vw] min-w-[280px] md:min-w-0 md:w-[41.375%] h-auto select-none pointer-events-none absolute left-1/2 top-1/2 md:left-[51%] md:top-[56%] -translate-x-1/2 -translate-y-1/2"
+        />
+      </div>
     </main>
   );
 }
