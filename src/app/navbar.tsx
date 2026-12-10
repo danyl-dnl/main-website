@@ -1,17 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const NAV_ITEMS = [
-  { label: "Home", leftCqw: 24.125, widthCqw: 5.625 },
-  { label: "About", leftCqw: 30.375, widthCqw: 5.25 },
-  { label: "Explore", leftCqw: 36.46875, widthCqw: 5.875 },
-  { label: "Contact", leftCqw: 43.28125, widthCqw: 6.0 },
+  { label: "Home", href: "#home", leftCqw: 24.125, widthCqw: 5.625 },
+  { label: "About", href: "#about", leftCqw: 30.375, widthCqw: 5.25 },
+  { label: "Explore", href: "#explore", leftCqw: 36.46875, widthCqw: 5.875 },
+  { label: "Contact", href: "#contact", leftCqw: 43.28125, widthCqw: 6.0 },
 ] as const;
 
 export default function Navbar() {
   const [active, setActive] = useState<string>("Home");
   const [menuOpen, setMenuOpen] = useState(false);
+  const desktopMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const syncActiveSection = () => {
+      const activeItem = NAV_ITEMS.find((item) => item.href === window.location.hash);
+      setActive(activeItem?.label ?? "Home");
+    };
+
+    syncActiveSection();
+    window.addEventListener("hashchange", syncActiveSection);
+    return () => window.removeEventListener("hashchange", syncActiveSection);
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      const desktop = window.matchMedia("(min-width: 48rem) and (orientation: landscape)").matches;
+      (desktop ? desktopMenuButtonRef.current : mobileMenuButtonRef.current)?.focus();
+    };
+
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
 
   return (
     <>
@@ -37,8 +64,9 @@ export default function Navbar() {
           {/* Left: Four-point star (N2) + EXCEL wordmark (N3) */}
           <a
             href="#home"
+            aria-current={active === "Home" ? "location" : undefined}
             onClick={() => setActive("Home")}
-            className="absolute inset-y-0 left-0 flex items-center focus:outline-none"
+            className="absolute inset-y-0 left-0 flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200"
             style={{ width: "18cqw" }}
           >
             <svg
@@ -81,14 +109,15 @@ export default function Navbar() {
           </a>
 
           {/* Center links: Home pill (N4) + About / Explore / Contact (N5a-c) */}
-          {NAV_ITEMS.map(({ label, leftCqw, widthCqw }) => {
+          {NAV_ITEMS.map(({ label, href, leftCqw, widthCqw }) => {
             const isActive = active === label;
             return (
-              <button
+              <a
                 key={label}
-                type="button"
+                href={href}
+                aria-current={isActive ? "location" : undefined}
                 onClick={() => setActive(label)}
-                className="absolute flex items-center justify-center rounded-full leading-none transition-all duration-200 cursor-pointer focus:outline-none"
+                className="absolute flex items-center justify-center rounded-full leading-none transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200"
                 style={{
                   left: `${leftCqw}cqw`,
                   top: "0.6875cqw",
@@ -106,7 +135,7 @@ export default function Navbar() {
                 }}
               >
                 <span className="leading-none">{label}</span>
-              </button>
+              </a>
             );
           })}
 
@@ -115,8 +144,10 @@ export default function Navbar() {
             type="button"
             aria-label="Toggle navigation menu"
             aria-expanded={menuOpen}
+            aria-controls="excel-desktop-menu"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="absolute rounded-full flex flex-col items-center justify-center cursor-pointer transition-colors duration-200 hover:bg-white/5 focus:outline-none"
+            ref={desktopMenuButtonRef}
+            className="absolute rounded-full flex flex-col items-center justify-center cursor-pointer transition-colors duration-200 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200"
             style={{
               left: "67.4375cqw",
               top: "0.6875cqw",
@@ -154,38 +185,41 @@ export default function Navbar() {
           </button>
 
           {/* Desktop menu dropdown */}
-          {menuOpen && (
-            <div
-              className="absolute right-0 mt-2 w-48 rounded-2xl p-2 backdrop-blur-md flex flex-col gap-1"
-              style={{
-                top: "100%",
-                background: "rgba(12, 6, 16, 0.88)",
-                boxShadow:
-                  "inset 0 0 0 1px rgba(255, 220, 236, 0.16), 0 14px 36px rgba(0, 0, 0, 0.75)",
-              }}
-            >
-              {NAV_ITEMS.map(({ label }) => {
-                const isActive = active === label;
-                return (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => {
-                      setActive(label);
-                      setMenuOpen(false);
-                    }}
-                    className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer ${
-                      isActive
-                        ? "text-white font-normal bg-pink-500/20"
-                        : "text-white/70 font-light hover:text-white hover:bg-white/5"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          <div
+            id="excel-desktop-menu"
+            aria-hidden={!menuOpen}
+            className={`absolute right-0 mt-2 w-48 rounded-2xl p-2 backdrop-blur-md flex-col gap-1 ${
+              menuOpen ? "flex" : "hidden"
+            }`}
+            style={{
+              top: "100%",
+              background: "rgba(12, 6, 16, 0.88)",
+              boxShadow:
+                "inset 0 0 0 1px rgba(255, 220, 236, 0.16), 0 14px 36px rgba(0, 0, 0, 0.75)",
+            }}
+          >
+            {NAV_ITEMS.map(({ label, href }) => {
+              const isActive = active === label;
+              return (
+                <a
+                  key={label}
+                  href={href}
+                  aria-current={isActive ? "location" : undefined}
+                  onClick={() => {
+                    setActive(label);
+                    setMenuOpen(false);
+                  }}
+                  className={`w-full text-left px-3 py-2 rounded-xl text-sm transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200 ${
+                    isActive
+                      ? "text-white font-normal bg-pink-500/20"
+                      : "text-white/70 font-light hover:text-white hover:bg-white/5"
+                  }`}
+                >
+                  {label}
+                </a>
+              );
+            })}
+          </div>
         </nav>
       </header>
 
@@ -203,8 +237,9 @@ export default function Navbar() {
         >
           <a
             href="#home"
+            aria-current={active === "Home" ? "location" : undefined}
             onClick={() => setActive("Home")}
-            className="flex items-center gap-3 pl-1 shrink-0 focus:outline-none"
+            className="flex items-center gap-3 pl-1 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200"
           >
             <svg
               viewBox="0 0 33 32"
@@ -237,8 +272,10 @@ export default function Navbar() {
             type="button"
             aria-label="Toggle navigation menu"
             aria-expanded={menuOpen}
+            aria-controls="excel-mobile-menu"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="w-9 h-9 rounded-full flex flex-col items-center justify-center gap-[4px] cursor-pointer transition-colors duration-200 hover:bg-white/5 focus:outline-none"
+            ref={mobileMenuButtonRef}
+            className="w-9 h-9 rounded-full flex flex-col items-center justify-center gap-[4px] cursor-pointer transition-colors duration-200 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200"
             style={{
               background: "rgba(255, 255, 255, 0.02)",
               boxShadow: "inset 0 0 0 1px rgba(255, 224, 238, 0.18)",
@@ -260,43 +297,46 @@ export default function Navbar() {
         </nav>
 
         {/* Mobile dropdown */}
-        {menuOpen && (
-          <div
-            className="pointer-events-auto mt-2 rounded-2xl p-2 backdrop-blur-md flex flex-col gap-1"
-            style={{
-              background: "rgba(12, 6, 16, 0.88)",
-              boxShadow:
-                "inset 0 0 0 1px rgba(255, 220, 236, 0.16), 0 14px 36px rgba(0, 0, 0, 0.75)",
-            }}
-          >
-            {NAV_ITEMS.map(({ label }) => {
-              const isActive = active === label;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => {
-                    setActive(label);
-                    setMenuOpen(false);
-                  }}
-                  className="w-full text-left px-4 py-2.5 rounded-full text-sm transition-all cursor-pointer"
-                  style={{
-                    fontWeight: isActive ? 400 : 300,
-                    color: isActive ? "#ffffff" : "rgba(238, 232, 240, 0.78)",
-                    background: isActive
-                      ? "linear-gradient(180deg, rgba(226, 98, 150, 0.44) 0%, rgba(162, 56, 110, 0.48) 55%, rgba(212, 88, 140, 0.56) 100%)"
-                      : "transparent",
-                    boxShadow: isActive
-                      ? "inset 0 0 0 1px rgba(255, 192, 222, 0.82), 0 0 14px rgba(242, 98, 162, 0.35)"
-                      : "none",
-                  }}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div
+          id="excel-mobile-menu"
+          aria-hidden={!menuOpen}
+          className={`pointer-events-auto mt-2 rounded-2xl p-2 backdrop-blur-md flex-col gap-1 ${
+            menuOpen ? "flex" : "hidden"
+          }`}
+          style={{
+            background: "rgba(12, 6, 16, 0.88)",
+            boxShadow:
+              "inset 0 0 0 1px rgba(255, 220, 236, 0.16), 0 14px 36px rgba(0, 0, 0, 0.75)",
+          }}
+        >
+          {NAV_ITEMS.map(({ label, href }) => {
+            const isActive = active === label;
+            return (
+              <a
+                key={label}
+                href={href}
+                aria-current={isActive ? "location" : undefined}
+                onClick={() => {
+                  setActive(label);
+                  setMenuOpen(false);
+                }}
+                className="w-full text-left px-4 py-2.5 rounded-full text-sm transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-200"
+                style={{
+                  fontWeight: isActive ? 400 : 300,
+                  color: isActive ? "#ffffff" : "rgba(238, 232, 240, 0.78)",
+                  background: isActive
+                    ? "linear-gradient(180deg, rgba(226, 98, 150, 0.44) 0%, rgba(162, 56, 110, 0.48) 55%, rgba(212, 88, 140, 0.56) 100%)"
+                    : "transparent",
+                  boxShadow: isActive
+                    ? "inset 0 0 0 1px rgba(255, 192, 222, 0.82), 0 0 14px rgba(242, 98, 162, 0.35)"
+                    : "none",
+                }}
+              >
+                {label}
+              </a>
+            );
+          })}
+        </div>
       </header>
     </>
   );

@@ -14,6 +14,27 @@ const CONFIG = {
   maxDpr: 1.5,
 };
 
+const PAGE_SECTIONS = [
+  {
+    id: "about",
+    label: "About",
+    title: "About EXCEL",
+    copy: "EXCEL brings technology, innovation, and creative thinking together in one festival.",
+  },
+  {
+    id: "explore",
+    label: "Explore",
+    title: "Explore the festival",
+    copy: "Discover the ideas, experiences, and opportunities at EXCEL Tech Fest.",
+  },
+  {
+    id: "contact",
+    label: "Contact",
+    title: "Contact EXCEL",
+    copy: "Get in touch with the EXCEL organizing team for festival and participation enquiries.",
+  },
+];
+
 const VERT = /* glsl */ `#version 300 es
 in vec2 aPos;
 void main() {
@@ -616,61 +637,101 @@ export default function Page() {
   }, []);
 
   return (
-    <main
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "#000",
-        overflow: "hidden",
-      }}
-    >
-      <style>{`
-        @media (min-width: 48rem) and (orientation: portrait) {
-          .portrait-tablet-desktop-header,
-          .portrait-tablet-desktop-crystals,
-          .portrait-tablet-desktop-strings {
-            display: none;
-          }
-
-          .portrait-tablet-mobile-header,
-          .portrait-tablet-mobile-crystals,
-          .portrait-tablet-mobile-strings {
-            display: block;
-          }
-
-          .portrait-tablet-stage {
-            width: 100vw;
-            height: 100vh;
-          }
-
-          .portrait-tablet-wordmark {
-            position: fixed;
-            top: 65%;
-            left: 50%;
-            width: 82vw;
-            height: auto;
-            min-width: 280px;
-            aspect-ratio: 605 / 169;
-            transform: translate(-50%, -50%);
-          }
-        }
-      `}</style>
-      <canvas
-        ref={canvasRef}
-        aria-hidden
+    <>
+      <main
         style={{
-          position: "absolute",
+          position: "fixed",
           inset: 0,
-          width: "100%",
-          height: "100%",
-          display: "block",
+          zIndex: 0,
+          background: "#000",
+          overflow: "hidden",
         }}
-      />
+      >
+        <style>{`
+          @media (min-width: 48rem) and (orientation: portrait) {
+            .portrait-tablet-desktop-header,
+            .portrait-tablet-desktop-crystals,
+            .portrait-tablet-desktop-strings {
+              display: none;
+            }
+
+            .portrait-tablet-mobile-header,
+            .portrait-tablet-mobile-crystals,
+            .portrait-tablet-mobile-strings {
+              display: block;
+            }
+
+            .portrait-tablet-stage {
+              width: 100vw;
+              height: 100vh;
+            }
+
+            .portrait-tablet-wordmark {
+              position: fixed;
+              top: 65%;
+              left: 50%;
+              width: 82vw;
+              height: auto;
+              min-width: 280px;
+              aspect-ratio: 605 / 169;
+              transform: translate(-50%, -50%);
+            }
+          }
+        `}</style>
+        <canvas
+          ref={canvasRef}
+          aria-hidden
+          style={{
+            position: "absolute",
+            inset: 0,
+            width: "100%",
+            height: "100%",
+            display: "block",
+          }}
+        />
+        <div className="portrait-tablet-stage pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full md:w-[min(100vw,177.7778vh)] md:h-[min(100vh,56.25vw)]">
+          <Crystals />
+          <ExcelWordmark />
+        </div>
+      </main>
       <Navbar />
-      <div className="portrait-tablet-stage pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full md:w-[min(100vw,177.7778vh)] md:h-[min(100vh,56.25vw)]">
-        <Crystals />
-        <ExcelWordmark />
-      </div>
-    </main>
+      <section
+        id="home"
+        aria-labelledby="home-heading"
+        tabIndex={-1}
+        className="relative z-10 h-screen"
+      >
+        <h1 id="home-heading" className="sr-only">
+          EXCEL Tech Fest
+        </h1>
+      </section>
+      {PAGE_SECTIONS.map(({ id, label, title, copy }) => (
+        <section
+          key={id}
+          id={id}
+          aria-labelledby={`${id}-heading`}
+          tabIndex={-1}
+          className="relative z-10 flex min-h-screen items-center justify-center px-6 py-24"
+          style={{
+            background: "linear-gradient(180deg, rgba(4, 1, 8, 0.72), rgba(8, 3, 12, 0.92))",
+          }}
+        >
+          <div
+            className="w-full max-w-3xl rounded-3xl border p-8 backdrop-blur-xl md:p-12"
+            style={{
+              background: "rgba(10, 5, 14, 0.84)",
+              borderColor: "rgba(255, 222, 238, 0.16)",
+              boxShadow: "0 24px 80px rgba(0, 0, 0, 0.38)",
+            }}
+          >
+            <p className="mb-4 text-xs uppercase tracking-[0.3em] text-pink-200/80">{label}</p>
+            <h2 id={`${id}-heading`} className="text-3xl font-light text-white md:text-5xl">
+              {title}
+            </h2>
+            <p className="mt-6 max-w-2xl text-base leading-8 text-white/70">{copy}</p>
+          </div>
+        </section>
+      ))}
+    </>
   );
 }
