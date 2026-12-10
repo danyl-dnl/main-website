@@ -74,7 +74,7 @@ export default function Navbar() {
                 top: "50%",
                 transform: "translateY(-50%)",
                 fontSize: "0.9375cqw",
-                letterSpacing: "0.42em",
+                letterSpacing: "0.34em",
                 color: "rgba(232, 228, 236, 0.86)",
               }}
             >
