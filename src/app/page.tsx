@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import textImg from "./assets/text.png";
+import cloudsImg from "./assets/clouds.png";
 import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
@@ -11,10 +12,6 @@ const CONFIG = {
   exposure: 1.15,
   seed: 12.0,
   maxDpr: 1.5,
-  leafTop: 0.17,
-  leafBottom: 0.41,
-  leafWidth: 0.54,
-  leafSeed: 4.0,
 };
 
 const VERT = /* glsl */ `#version 300 es
@@ -34,12 +31,12 @@ uniform float uDpr;
 uniform float uHorizon;
 uniform float uCamH;
 uniform float uExposure;
-uniform float uLeafTop;
-uniform float uLeafBottom;
-uniform float uLeafWidth;
-uniform float uLeafSeed;
+uniform float uCloudMotion;
+uniform float uCloudAnimate;
 uniform sampler2D uTextTex;
 uniform float uHasText;
+uniform sampler2D uCloudsTex;
+uniform float uHasClouds;
 
 out vec4 outColor;
 
@@ -112,119 +109,6 @@ vec3 palette(float h) {
   c = mix(c, RED,     smoothstep(0.62, 0.78, h));
   c = mix(c, EMBER,   smoothstep(0.93, 1.00, h) * 0.7);
   return c;
-}
-
-/* ---------- LEAF / SCATTERED TRANSLUCENT LEAVES ---------- */
-vec3 gHalo = vec3(0.0);
-
-vec4 petal(vec2 P, vec2 center, float tilt, float halfSpan, float thick, float arch,
-           float sd, vec3 colInner, vec3 colOuter, vec3 colRim, float lightBoost) {
-  sd += uLeafSeed;
-  float ph = uMotion * 0.65 + sd * 0.7;
-  // Gentle in-place floating / breathing without changing leaf position
-  float dynTilt = tilt + 0.028 * sin(ph);
-  float dynArch = arch + 0.018 * cos(ph * 0.85);
-
-  vec2 dP = P - center;
-  float ca = cos(dynTilt), sa = sin(dynTilt);
-  float u =  ca * dP.x + sa * dP.y;
-  float v = -sa * dP.x + ca * dP.y;
-
-  float xn = u / halfSpan;
-  if (abs(xn) > 1.25) return vec4(0.0);
-
-  // Asymmetric organic warp + gentle in-place floating undulation
-  float floatWave = sin(xn * 2.4 + ph * 1.15) * thick * 0.14
-                  + sin(xn * 4.5 - ph * 0.80) * thick * 0.05;
-  float warpY = (fbm3(vec2(xn * 1.8, 1.3) + sd + vec2(uMotion * 0.05, 0.0)) - 0.5) * thick * 0.65 + floatWave;
-  float x2 = xn * xn;
-  float vc = v - dynArch * x2 - warpY;
-  float s = vc / thick;
-  if (abs(s) > 1.9) return vec4(0.0);
-
-  // True botanical petal silhouette: full curved blade with a clean basic tapered tip
-  float tc = clamp(xn * 0.5 + 0.5, 0.0, 1.0);
-  float blade = sin(tc * 3.14159265);
-  float tipSharp = 0.24 * x2;
-  float upperCurve = pow(blade, 0.62 + tipSharp) * (0.90 + 0.20 * sin(tc * 3.14159265 * 2.0 + sd * 0.4));
-  float lowerCup   = pow(blade, 0.94 + tipSharp * 0.8) * 0.62;
-  float profile = vc >= 0.0 ? upperCurve : lowerCup;
-
-  // Gentle, soft petal-type edge curves (reduced sharpness)
-  float sideSign = vc >= 0.0 ? 1.0 : -1.0;
-  vec2 flow = vec2(uMotion * 0.06, uMotion * 0.04);
-  float wave = sin(xn * 6.5 + sd + uMotion * 0.4) * 0.065
-             + sin(xn * 13.0 + sd * 1.9 + sideSign * 0.8) * 0.022
-             + (fbm3(vec2(xn * 2.4 + sideSign * 0.9, s * 1.0) + sd + flow) - 0.5) * 0.14;
-  wave *= smoothstep(1.0, 0.14, abs(xn));
-
-  float d = abs(s) - profile * (1.0 + wave);
-  float endMask = 1.0 - smoothstep(0.93, 1.015, abs(xn));
-
-  float aa = max(fwidth(d), 0.012);
-  float mask = (1.0 - smoothstep(-aa, aa, d)) * endMask;
-
-  gHalo += colRim * exp(-max(d, 0.0) * 8.0) * endMask * 0.014;
-
-  if (mask <= 0.001) return vec4(0.0);
-
-  // Curved 3D bubble-folds & marbled organic inside-leaf texture (no straight parallel lines)
-  vec2 q = vec2(xn * 2.6, s * 2.1) + sd + flow * 0.45;
-  vec2 w = vec2(fbm3(q), fbm3(q + vec2(4.7, 1.9)));
-  float h0 = fbm3(q + w * 1.9);
-  float hx = fbm3(q + vec2(0.06, 0.0) + w * 1.9);
-  float hy = fbm3(q + vec2(0.0, 0.06) + w * 1.9);
-  vec3 pNorm = normalize(vec3((h0 - hx) * 10.5, (h0 - hy) * 10.5, 1.0));
-
-  // Soft curved bubble pockets & organic curved veins following the domain warp
-  float bubbleWave = pow(1.0 - abs(noise(q * 2.8 + w * 2.4) * 2.0 - 1.0), 1.6);
-  float veinCoord = atan(u, vc + thick * 2.0) + (w.x - 0.5) * 0.75;
-  float curvedVeins = pow(1.0 - abs(sin(veinCoord * 18.0 + w.y * 3.2)), 4.5) * (0.4 + 0.6 * h0);
-  float veins = curvedVeins * 0.55 + bubbleWave * 0.45;
-
-  // Normal-lit 3D curved folds (lit upper ridges + deep shadowed pockets)
-  vec3 pLight = normalize(vec3(-P.x * 0.9, 0.45, 0.65));
-  float foldDiff = max(dot(pNorm, pLight), 0.0);
-  float fold = h0;
-  float foldRidge = smoothstep(0.32, 0.80, h0 * 0.65 + bubbleWave * 0.40);
-
-  // Crisp luminous rim + inner edge translucency
-  float rim = smoothstep(-0.20, -0.004, d) * endMask;
-  float subRim = smoothstep(-0.50, -0.02, d) * endMask;
-
-  // Solid velvety petal body sculpted by the 3D curved fold normals
-  float distFromCenter = clamp(abs(s) / max(profile, 0.05), 0.0, 1.0);
-  float bodyCurve = 0.35 + 0.85 * pow(foldDiff, 1.5) + 0.30 * bubbleWave;
-  float sheer = (mix(0.24, 0.56, pow(distFromCenter, 0.95)) + foldRidge * 0.22) * bodyCurve
-              + curvedVeins * 0.22;
-
-  // Subsurface backlighting from the central vertical beam/core
-  float coreDist2 = dot(vec2(P.x * 1.15, P.y * 1.7), vec2(P.x * 1.15, P.y * 1.7));
-  float coreGlow = exp(-coreDist2 * 9.0) * lightBoost;
-  float midGlow  = exp(-coreDist2 * 3.2) * 0.30 * lightBoost;
-
-  // Multi-color iridescent blend inside each individual petal (indigo, plum, crimson, magenta, jade)
-  float cSwirl1 = smoothstep(0.28, 0.72, h0);
-  float cSwirl2 = smoothstep(0.30, 0.75, w.y);
-  vec3 cJade    = vec3(0.04, 0.38, 0.48);
-  vec3 cCrimson = vec3(0.68, 0.04, 0.30);
-  vec3 cIndigo  = vec3(0.08, 0.16, 0.62);
-
-  vec3 baseHue = mix(colInner, colOuter, smoothstep(0.05, 0.90, abs(xn)));
-  baseHue = mix(baseHue, mix(cCrimson, cIndigo, cSwirl2), cSwirl1 * 0.65);
-  baseHue = mix(baseHue, cJade, smoothstep(0.45, 0.85, fold) * 0.48);
-  vec3 rimHue = mix(colRim, mix(cJade * 1.4, cCrimson * 1.3, cSwirl1), 0.38);
-  baseHue = mix(baseHue, rimHue, veins * 0.28 + subRim * 0.22);
-
-  vec3 col = baseHue * (sheer * 0.82 + midGlow * 0.38);
-  col += mix(baseHue, rimHue, 0.55) * (curvedVeins * 0.28 + bubbleWave * 0.24 * foldDiff) * (0.45 + subRim + coreGlow * 0.45);
-  col += rimHue * rim * (0.42 + 0.45 * foldRidge + coreGlow * 0.48);
-
-  vec3 heartTint = mix(vec3(0.95, 0.42, 0.70), vec3(0.60, 0.84, 1.0), smoothstep(-0.15, 0.35, P.x));
-  col += heartTint * coreGlow * (0.18 + 0.35 * rim + 0.14 * veins);
-
-  float alpha = mask * clamp(0.86 + 0.14 * rim, 0.0, 0.98);
-  return vec4(col, alpha);
 }
 
 void main() {
@@ -460,73 +344,51 @@ void main() {
   }
   col += beamCol * (1.0 - beamFront);
 
-  /* ================= LEAF ================= */
-  {
-    float widthFrac = mix(0.86, uLeafWidth, smoothstep(0.6, 1.4, aspect));
-    float LW = widthFrac * aspect * 0.5;
-    float LH = (uLeafBottom - uLeafTop) * 0.5;
-    float lcy = 1.0 - (uLeafTop + uLeafBottom) * 0.5;
-    // Normalize P relative to crown scale so leaves stay within the EXCEL heading width
-    vec2 P = vec2((uv.x - 0.5) * aspect, uv.y - lcy);
-    float S = max(LW * 1.12, 0.16);
+  /* ================= CLOUDS (artwork texture with slow float + subtle warp) ================= */
+  if (uHasClouds > 0.5) {
+    float bx = (uv.x - 0.5) * ax;
+    // Target artwork box on 1600x900 stage: x=384..1243 (w=859), y=97..384 (h=287).
+    // Visible artwork in 2048x768 clouds.png is x=193..1903 (w=1711), y=38..606 (h=569);
+    // scaled proportionally to width 859 gives height 285.66px centered vertically in 97..384.
+    float cloudCx = 0.0150000;
+    float cloudW  = 0.9544444;
+    float cloudCy = 0.7327778;
+    float cloudH  = 0.3174046;
 
-    if (abs(P.y) < LH * 4.4 && abs(P.x) < LW * 1.8) {
-      vec2 Pn = P / S;
-      // Global V/U bowl curve: center dips downward while outer sides sweep upward
-      Pn.y -= 0.24 * Pn.x * Pn.x - 0.08;
-      vec3 lc = vec3(0.0);
-      float lMask = 0.0;
-      vec4 l;
+    float qx = (bx - cloudCx) / cloudW + 0.5;
+    float qy = (cloudCy - uv.y) / cloudH + 0.5;
 
-      // Deep jewel-toned palette (dark, saturated, non-pastel)
-      vec3 dIndigo  = vec3(0.05, 0.09, 0.45);
-      vec3 dCobalt  = vec3(0.10, 0.22, 0.72);
-      vec3 dJade    = vec3(0.04, 0.36, 0.44);
-      vec3 dPlum    = vec3(0.22, 0.03, 0.38);
-      vec3 dCrimson = vec3(0.58, 0.02, 0.18);
-      vec3 dMagenta = vec3(0.76, 0.05, 0.38);
-      vec3 rRose    = vec3(0.95, 0.32, 0.58);
-      vec3 rIceBlue = vec3(0.42, 0.68, 1.00);
-      vec3 rJade    = vec3(0.18, 0.72, 0.76);
+    float ct = uCloudMotion;
+    float animMask = uCloudAnimate * smoothstep(-0.08, 0.14, qx) * smoothstep(1.08, 0.86, qx)
+                   * smoothstep(-0.12, 0.16, qy) * smoothstep(1.12, 0.84, qy);
 
-      // --- BACK LAYER: sweeping, sculpted outer petals ---
-      l = petal(Pn, vec2(-0.50,  0.10), -0.52, 0.42, 0.18,  0.14,  3.0, dPlum, dIndigo, dCobalt, 0.35);
-      lc = lc * (1.0 - 0.88 * l.a) + l.rgb * l.a; lMask = max(lMask, l.a);
+    // Gentle breathing float (~2-3px) + organic wing undulation when motion is enabled
+    float floatX = sin(ct * 0.32) * 0.0022 * uCloudAnimate;
+    float floatY = sin(ct * 0.46) * 0.0048 * uCloudAnimate;
 
-      l = petal(Pn, vec2(-0.20,  0.09), -0.26, 0.38, 0.19,  0.12, 11.0, dCrimson, dPlum, rRose * 0.85, 0.70);
-      lc = lc * (1.0 - 0.88 * l.a) + l.rgb * l.a; lMask = max(lMask, l.a);
+    vec2 warpFlow = vec2(ct * 0.13, -ct * 0.09);
+    float wA = fbm3(vec2(qx * 2.4, qy * 1.8) + warpFlow);
+    float wB = fbm3(vec2(qx * 2.6 + 4.3, qy * 2.0 + 1.9) - warpFlow * 0.8);
+    vec2 warpOffset = vec2(
+      (wA - 0.5) * 0.010 + sin(qy * 5.2 + ct * 0.60) * 0.0020,
+      (wB - 0.5) * 0.014 + sin(qx * 6.4 - ct * 0.52) * 0.0028
+    ) * animMask;
 
-      l = petal(Pn, vec2( 0.32,  0.10),  0.46, 0.44, 0.19,  0.13, 27.0, dPlum, dIndigo, rIceBlue * 0.80, 0.70);
-      lc = lc * (1.0 - 0.88 * l.a) + l.rgb * l.a; lMask = max(lMask, l.a);
+    vec2 sampleQ = vec2(qx + floatX, qy + floatY) + warpOffset;
+    // Map [0,1] artwork box onto tight crop (193..1903, 38..606) inside 2048x768 texture,
+    // allowing smooth sampling into built-in black margins so edges never clip.
+    vec2 cloudUv = vec2(0.0942383 + sampleQ.x * 0.8354492, 0.0494792 + sampleQ.y * 0.7408854);
 
-      // --- MID LAYER: flared side & central cupped petals ---
-      l = petal(Pn, vec2(-0.52, -0.02), -0.22, 0.38, 0.15,  0.09, 43.0, dIndigo, dJade * 0.85, rJade * 0.70, 0.35);
-      lc = lc * (1.0 - 0.88 * l.a) + l.rgb * l.a; lMask = max(lMask, l.a);
-
-      l = petal(Pn, vec2(-0.22,  0.02), -0.18, 0.36, 0.17,  0.12, 51.0, dCrimson, dMagenta, rRose, 0.85);
-      lc = lc * (1.0 - 0.88 * l.a) + l.rgb * l.a; lMask = max(lMask, l.a);
-
-      l = petal(Pn, vec2( 0.22,  0.03),  0.28, 0.38, 0.17,  0.11, 59.0, dMagenta * 0.7, dPlum, rIceBlue, 0.90);
-      lc = lc * (1.0 - 0.88 * l.a) + l.rgb * l.a; lMask = max(lMask, l.a);
-
-      l = petal(Pn, vec2( 0.52, -0.03),  0.22, 0.36, 0.15,  0.08, 67.0, dPlum, dCrimson, rRose * 0.70, 0.40);
-      lc = lc * (1.0 - 0.88 * l.a) + l.rgb * l.a; lMask = max(lMask, l.a);
-
-      // --- FRONT CLUSTER: single crisp cupped foreground petal ---
-      l = petal(Pn, vec2( 0.12, -0.03),  0.14, 0.32, 0.15,  0.11, 83.0, dCrimson, dPlum, rIceBlue * 0.95, 1.0);
-      lc = lc * (1.0 - 0.88 * l.a) + l.rgb * l.a; lMask = max(lMask, l.a);
-
-      // --- LOWER CUPPED PETAL BASE: smooth lower petals (jade + magenta) ---
-      l = petal(Pn, vec2( 0.00, -0.08),  0.02, 0.36, 0.12,  0.05, 99.0, dMagenta * 0.75, dJade * 0.8, rRose * 0.80, 0.70);
-      lc = lc * (1.0 - 0.88 * l.a) + l.rgb * l.a; lMask = max(lMask, l.a);
-
-      // Downward reflection / backlit core spill onto the space below the leaves
-      float downY = max(-Pn.y - 0.02, 0.0);
-      float downReflect = exp(-(Pn.x * Pn.x * 4.5 + downY * downY * 14.0)) * smoothstep(0.05, -0.15, Pn.y);
-      vec3 reflectCol = mix(dMagenta * 0.65, dJade * 0.9, smoothstep(0.1, 0.55, abs(Pn.x)));
-      lc += reflectCol * downReflect * 0.42;
-
-      col = col * (1.0 - lMask * 0.82) + lc + gHalo;
+    if (cloudUv.x > 0.005 && cloudUv.x < 0.995 && cloudUv.y > 0.005 && cloudUv.y < 0.995) {
+      vec3 rawCloud = texture(uCloudsTex, cloudUv).rgb;
+      float texEdge = smoothstep(0.005, 0.045, cloudUv.x) * smoothstep(0.995, 0.955, cloudUv.x)
+                    * smoothstep(0.005, 0.045, cloudUv.y) * smoothstep(0.995, 0.955, cloudUv.y);
+      float rawLum = max(rawCloud.r, max(rawCloud.g, rawCloud.b));
+      float blackClean = smoothstep(0.008, 0.032, rawLum);
+      vec3 cloudRgb = rawCloud * (texEdge * blackClean);
+      // Invert tonemap curve so post-tonemap acts as an exact screen composite (black -> transparent)
+      vec3 cloudHdr = -log(max(vec3(1.0) - clamp(cloudRgb, 0.0, 0.96), vec3(0.04))) / uExposure;
+      col += cloudHdr;
     }
   }
 
@@ -620,50 +482,64 @@ export default function Page() {
     const uTime = gl.getUniformLocation(prog, "uTime");
     const uMotion = gl.getUniformLocation(prog, "uMotion");
     const uDpr = gl.getUniformLocation(prog, "uDpr");
+    const uCloudMotion = gl.getUniformLocation(prog, "uCloudMotion");
+    const uCloudAnimate = gl.getUniformLocation(prog, "uCloudAnimate");
     gl.uniform1f(gl.getUniformLocation(prog, "uHorizon"), CONFIG.horizon);
     gl.uniform1f(gl.getUniformLocation(prog, "uCamH"), CONFIG.cameraHeight);
     gl.uniform1f(gl.getUniformLocation(prog, "uExposure"), CONFIG.exposure);
-    gl.uniform1f(gl.getUniformLocation(prog, "uLeafTop"), CONFIG.leafTop);
-    gl.uniform1f(gl.getUniformLocation(prog, "uLeafBottom"), CONFIG.leafBottom);
-    gl.uniform1f(gl.getUniformLocation(prog, "uLeafWidth"), CONFIG.leafWidth);
-    gl.uniform1f(gl.getUniformLocation(prog, "uLeafSeed"), CONFIG.leafSeed);
-
-    const uHasText = gl.getUniformLocation(prog, "uHasText");
-    gl.uniform1i(gl.getUniformLocation(prog, "uTextTex"), 0);
-    gl.uniform1f(uHasText, 0.0);
-
-    const textTex = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, textTex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
 
     let alive = true;
-    const img = new window.Image();
-    const uploadTextTex = () => {
-      if (!alive) return;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, textTex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.uniform1f(uHasText, 1.0);
-    };
-    img.onload = uploadTextTex;
-    img.src = textImg.src;
-    if (img.complete && img.naturalWidth > 0) uploadTextTex();
+    const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reducedMotion = reducedMotionQuery.matches;
 
     let dpr = 1;
     let rafId = 0;
     const start = performance.now();
     const draw = (now = performance.now()) => {
+      const elapsed = (now - start) * 0.001;
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, CONFIG.seed);
-      gl.uniform1f(uMotion, (now - start) * 0.001);
+      gl.uniform1f(uMotion, elapsed);
+      gl.uniform1f(uCloudMotion, reducedMotion ? 0.0 : elapsed);
+      gl.uniform1f(uCloudAnimate, reducedMotion ? 0.0 : 1.0);
       gl.uniform1f(uDpr, dpr);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
+
+    const onMotionChange = (ev: MediaQueryListEvent) => {
+      reducedMotion = ev.matches;
+      draw();
+    };
+    reducedMotionQuery.addEventListener("change", onMotionChange);
+
+    const mountTexture = (unit: number, samplerName: string, flagName: string, src: string) => {
+      const tex = gl.createTexture();
+      const uFlag = gl.getUniformLocation(prog, flagName);
+      gl.uniform1i(gl.getUniformLocation(prog, samplerName), unit);
+      gl.uniform1f(uFlag, 0.0);
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+
+      const img = new window.Image();
+      const upload = () => {
+        if (!alive) return;
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.uniform1f(uFlag, 1.0);
+        draw();
+      };
+      img.onload = upload;
+      img.src = src;
+      if (img.complete && img.naturalWidth > 0) upload();
+      return tex;
+    };
+
     const resize = () => {
       dpr = Math.min(window.devicePixelRatio || 1, CONFIG.maxDpr);
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
@@ -676,6 +552,9 @@ export default function Page() {
       draw();
     };
     resize();
+
+    const textTex = mountTexture(0, "uTextTex", "uHasText", textImg.src);
+    const cloudsTex = mountTexture(1, "uCloudsTex", "uHasClouds", cloudsImg.src);
     const loop = (now: number) => {
       draw(now);
       rafId = requestAnimationFrame(loop);
@@ -688,7 +567,9 @@ export default function Page() {
       alive = false;
       cancelAnimationFrame(rafId);
       ro.disconnect();
+      reducedMotionQuery.removeEventListener("change", onMotionChange);
       gl.deleteTexture(textTex);
+      gl.deleteTexture(cloudsTex);
       gl.deleteBuffer(buf);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(prog);
