@@ -26,6 +26,7 @@ precision highp float;
 
 uniform vec2  uRes;
 uniform float uTime;
+uniform float uMobile;
 uniform float uMotion;
 uniform float uDpr;
 uniform float uHorizon;
@@ -253,8 +254,11 @@ void main() {
     if (uHasText > 0.5 && p.y < -0.02 && p.y > -0.56) {
       float desktopMix = smoothstep(0.5, 1.3, aspect);
       float ty = (-p.y - 0.062) / 0.440;
-      float txScale = mix(0.66, 0.475, desktopMix);
-      float tx = p.x / (txScale + (-p.y) * 0.20) + 0.5 + mix(0.0, 0.046, desktopMix);
+      float desktopTxScale = mix(0.66, 0.475, desktopMix);
+      float desktopTxOffset = mix(0.0, 0.046, desktopMix);
+      float txScale = mix(desktopTxScale, 0.325, uMobile);
+      float txOffset = mix(desktopTxOffset, 0.010, uMobile);
+      float tx = p.x / (txScale + (-p.y) * 0.20) + 0.5 + txOffset;
       if (tx > -0.04 && tx < 1.04 && ty > -0.04 && ty < 1.04) {
         vec2 tuv = vec2(tx, ty);
         vec2 r1 = vec2(0.0055, 0.0100);
@@ -369,12 +373,12 @@ void main() {
   /* ================= CLOUDS (artwork texture with slow float + subtle warp) ================= */
   if (uHasClouds > 0.5) {
     float bx = (uv.x - 0.5) * ax;
+    float mobileMix = uMobile;
     // Target artwork box on 1600x900 stage: x=384..1243 (w=859), y=97..384 (h=287).
-    // Visible artwork in 2048x768 clouds.png is x=193..1903 (w=1711), y=38..606 (h=569);
-    // scaled proportionally to width 859 gives height 285.66px centered vertically in 97..384.
+    // Below md, lower clouds to keep them grouped with EXCEL between the navbar and floor ring.
     float cloudCx = 0.0150000;
     float cloudW  = 0.9544444;
-    float cloudCy = 0.7327778;
+    float cloudCy = 0.7327778 - 0.145 * mobileMix;
     float cloudH  = 0.3174046;
 
     float qx = (bx - cloudCx) / cloudW + 0.5;
@@ -505,6 +509,7 @@ export default function Page() {
     gl.useProgram(prog);
     const uRes = gl.getUniformLocation(prog, "uRes");
     const uTime = gl.getUniformLocation(prog, "uTime");
+    const uMobile = gl.getUniformLocation(prog, "uMobile");
     const uMotion = gl.getUniformLocation(prog, "uMotion");
     const uDpr = gl.getUniformLocation(prog, "uDpr");
     const uCloudMotion = gl.getUniformLocation(prog, "uCloudMotion");
@@ -516,6 +521,8 @@ export default function Page() {
     let alive = true;
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reducedMotion = reducedMotionQuery.matches;
+    const desktopBreakpointQuery = window.matchMedia("(min-width: 48rem) and (orientation: landscape)");
+    let mobileLayout = !desktopBreakpointQuery.matches;
 
     let dpr = 1;
     let rafId = 0;
@@ -524,6 +531,7 @@ export default function Page() {
       const elapsed = (now - start) * 0.001;
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, CONFIG.seed);
+      gl.uniform1f(uMobile, mobileLayout ? 1.0 : 0.0);
       gl.uniform1f(uMotion, elapsed);
       gl.uniform1f(uCloudMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudAnimate, reducedMotion ? 0.0 : 1.0);
@@ -535,7 +543,12 @@ export default function Page() {
       reducedMotion = ev.matches;
       draw();
     };
+    const onBreakpointChange = (ev: MediaQueryListEvent) => {
+      mobileLayout = !ev.matches;
+      draw();
+    };
     reducedMotionQuery.addEventListener("change", onMotionChange);
+    desktopBreakpointQuery.addEventListener("change", onBreakpointChange);
 
     const mountTexture = (unit: number, samplerName: string, flagName: string, src: string) => {
       const tex = gl.createTexture();
@@ -593,6 +606,7 @@ export default function Page() {
       cancelAnimationFrame(rafId);
       ro.disconnect();
       reducedMotionQuery.removeEventListener("change", onMotionChange);
+      desktopBreakpointQuery.removeEventListener("change", onBreakpointChange);
       gl.deleteTexture(textTex);
       gl.deleteTexture(cloudsTex);
       gl.deleteBuffer(buf);
@@ -610,6 +624,37 @@ export default function Page() {
         overflow: "hidden",
       }}
     >
+      <style>{`
+        @media (min-width: 48rem) and (orientation: portrait) {
+          .portrait-tablet-desktop-header,
+          .portrait-tablet-desktop-crystals,
+          .portrait-tablet-desktop-strings {
+            display: none;
+          }
+
+          .portrait-tablet-mobile-header,
+          .portrait-tablet-mobile-crystals,
+          .portrait-tablet-mobile-strings {
+            display: block;
+          }
+
+          .portrait-tablet-stage {
+            width: 100vw;
+            height: 100vh;
+          }
+
+          .portrait-tablet-wordmark {
+            position: fixed;
+            top: 65%;
+            left: 50%;
+            width: 82vw;
+            height: auto;
+            min-width: 280px;
+            aspect-ratio: 605 / 169;
+            transform: translate(-50%, -50%);
+          }
+        }
+      `}</style>
       <canvas
         ref={canvasRef}
         aria-hidden
@@ -622,7 +667,7 @@ export default function Page() {
         }}
       />
       <Navbar />
-      <div className="pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full md:w-[min(100vw,177.7778vh)] md:h-[min(100vh,56.25vw)]">
+      <div className="portrait-tablet-stage pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full md:w-[min(100vw,177.7778vh)] md:h-[min(100vh,56.25vw)]">
         <Crystals />
         <ExcelWordmark />
       </div>

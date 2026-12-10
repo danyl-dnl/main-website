@@ -10,6 +10,7 @@ const BOX_Y = 421;
 const BOX_W = 605; // 508..1113 on 1600x900 stage (31.75%..69.5625%)
 const BOX_H = 169; // 421..590 on 1600x900 stage (46.7778%..65.5556%)
 const STRING_TOP_Y = 330;
+const MOBILE_STRING_TOP_Y = 235;
 
 interface StringAnchor {
   id: string;
@@ -104,18 +105,25 @@ export default function ExcelWordmark() {
       const localX = (st.x - dx - pngLeft) / pngW;
       const localY = (st.attachY - dy - pngTop) / pngH;
       const topY = STRING_TOP_Y - BOX_Y;
+      const mobTopY = MOBILE_STRING_TOP_Y - BOX_Y;
       const endY = pngTop + localY * pngH - BOX_Y;
       const span = Math.max(endY - topY, 1);
+      const mobSpan = Math.max(endY - mobTopY, 1);
       const emergeT = Math.min(Math.max((st.cloudEdgeY - STRING_TOP_Y - 1) / span, 0), 0.72);
       const fadeEndT = Math.min(emergeT + 6 / span, 0.86);
+      const mobEmergeT = Math.min(Math.max((st.cloudEdgeY - MOBILE_STRING_TOP_Y - 35) / mobSpan, 0), 0.72);
+      const mobFadeEndT = Math.min(mobEmergeT + 18 / mobSpan, 0.86);
       return {
         id: st.id,
         topX: st.x - BOX_X,
         topY,
+        mobTopY,
         endX: pngLeft + localX * pngW - BOX_X,
         endY,
         emergeT,
         fadeEndT,
+        mobEmergeT,
+        mobFadeEndT,
       };
     });
 
@@ -135,14 +143,14 @@ export default function ExcelWordmark() {
     <div
       role="img"
       aria-label="EXCEL"
-      className="pointer-events-none select-none z-20 fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[82vw] min-w-[280px] aspect-[605/169] md:absolute md:left-[31.75%] md:top-[46.7778%] md:w-[37.8125%] md:h-[18.7778%] md:translate-x-0 md:translate-y-0 md:min-w-0 md:aspect-auto"
+      className="portrait-tablet-wordmark pointer-events-none select-none z-20 fixed top-[65%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[82vw] min-w-[280px] aspect-[605/169] md:absolute md:left-[31.75%] md:top-[46.7778%] md:w-[37.8125%] md:h-[18.7778%] md:translate-x-0 md:translate-y-0 md:min-w-0 md:aspect-auto"
     >
-      {/* 8 thin 1px hanging strings anchored to each letter's attachment point */}
+      {/* Desktop: 8 thin 1px hanging strings */}
       <svg
         aria-hidden="true"
         viewBox={`0 ${STRING_TOP_Y - BOX_Y} ${BOX_W} ${BOX_H + (BOX_Y - STRING_TOP_Y)}`}
         preserveAspectRatio="none"
-        className="pointer-events-none select-none overflow-visible"
+        className="hidden md:block portrait-tablet-desktop-strings pointer-events-none select-none overflow-visible"
         style={{
           position: "absolute",
           left: 0,
@@ -179,6 +187,54 @@ export default function ExcelWordmark() {
             x2={s.endX}
             y2={s.endY}
             stroke={`url(#excel-string-grad-${s.id})`}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+
+      {/* Mobile (< md): extended strings so tops stay behind the clouds */}
+      <svg
+        aria-hidden="true"
+        viewBox={`0 ${MOBILE_STRING_TOP_Y - BOX_Y} ${BOX_W} ${BOX_H + (BOX_Y - MOBILE_STRING_TOP_Y)}`}
+        preserveAspectRatio="none"
+        className="md:hidden portrait-tablet-mobile-strings pointer-events-none select-none overflow-visible"
+        style={{
+          position: "absolute",
+          left: 0,
+          top: `${((MOBILE_STRING_TOP_Y - BOX_Y) / BOX_H) * 100}%`,
+          width: "100%",
+          height: `${((BOX_H + (BOX_Y - MOBILE_STRING_TOP_Y)) / BOX_H) * 100}%`,
+        }}
+      >
+        <defs>
+          {allStrings.map((s) => (
+            <linearGradient
+              key={s.id}
+              id={`excel-string-grad-mob-${s.id}`}
+              gradientUnits="userSpaceOnUse"
+              x1={s.topX}
+              y1={s.mobTopY}
+              x2={s.endX}
+              y2={s.endY}
+            >
+              <stop offset="0%" stopColor="#f6cbe3" stopOpacity="0" />
+              <stop offset={`${(s.mobEmergeT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0" />
+              <stop offset={`${(s.mobFadeEndT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0.34" />
+              <stop offset="90%" stopColor="#f9d8eb" stopOpacity="0.46" />
+              <stop offset="100%" stopColor="#fdebf5" stopOpacity="0.52" />
+            </linearGradient>
+          ))}
+        </defs>
+        {allStrings.map((s) => (
+          <line
+            key={s.id}
+            data-mobile-string={s.id}
+            x1={s.topX}
+            y1={s.mobTopY}
+            x2={s.endX}
+            y2={s.endY}
+            stroke={`url(#excel-string-grad-mob-${s.id})`}
             strokeWidth={1}
             vectorEffect="non-scaling-stroke"
           />

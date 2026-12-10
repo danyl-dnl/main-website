@@ -90,15 +90,52 @@ const CRYSTALS: CrystalSpec[] = [
   },
 ];
 
-/** Renders the five hanging polyhedron crystals (C1-C5) and top-edge cords below the navbar. */
+const MOBILE_CRYSTALS = [
+  {
+    id: "M1",
+    src: c1Img,
+    left: "30px",
+    topPct: 14.5,
+    w: 36,
+    h: 35,
+    swayDeg: "0.85deg",
+    swayDur: "9.4s",
+    swayDelay: "-1.2s",
+  },
+  {
+    id: "M2",
+    src: c2Img,
+    left: "76px",
+    topPct: 11.5,
+    w: 22,
+    h: 21,
+    swayDeg: "1.0deg",
+    swayDur: "7.8s",
+    swayDelay: "-4.5s",
+  },
+  {
+    id: "M4",
+    src: c4Img,
+    right: "32px",
+    topPct: 13.0,
+    w: 34,
+    h: 35,
+    swayDeg: "0.75deg",
+    swayDur: "10.8s",
+    swayDelay: "-5.1s",
+  },
+] as const;
+
+/** Renders the hanging polyhedron crystals (C1-C5 desktop, smaller edge crystals on mobile). */
 export default function Crystals() {
   return (
-    <div
-      aria-hidden="true"
-      className="hidden md:block pointer-events-none select-none absolute inset-0 z-10"
-      style={{ containerType: "size" }}
-    >
-      <style>{`
+    <>
+      <div
+        aria-hidden="true"
+        className="hidden md:block portrait-tablet-desktop-crystals pointer-events-none select-none absolute inset-0 z-10"
+        style={{ containerType: "size" }}
+      >
+        <style>{`
         @keyframes crystal-sway {
           0%, 100% { transform: rotate(calc(var(--sway-deg, 0.8deg) * -1)); }
           50% { transform: rotate(var(--sway-deg, 0.8deg)); }
@@ -112,57 +149,115 @@ export default function Crystals() {
             transform: none;
           }
         }
-      `}</style>
-      {CRYSTALS.map((c) => {
-        const bottomY = c.cropY + c.cropH;
-        return (
+        `}</style>
+
+        {CRYSTALS.map((c) => {
+          const bottomY = c.cropY + c.cropH;
+          return (
+            <div
+              key={c.id}
+              data-crystal-group={c.id}
+              className="crystal-sway absolute top-0 w-0"
+              style={
+                {
+                  left: `${(c.cordX / STAGE_W) * 100}%`,
+                  height: `${bottomY * PX_TO_CQW}cqw`,
+                  transformOrigin: "top center",
+                  mixBlendMode: "screen",
+                  "--sway-deg": c.swayDeg,
+                  "--sway-dur": c.swayDur,
+                  "--sway-delay": c.swayDelay,
+                } as React.CSSProperties
+              }
+            >
+              {/* 1px hanging cord from top edge */}
+              <div
+                data-cord={c.id}
+                style={{
+                  position: "absolute",
+                  left: "-0.5px",
+                  top: 0,
+                  width: "1px",
+                  height: `${(c.apexY + 2) * PX_TO_CQW}cqw`,
+                  background:
+                    "linear-gradient(180deg, rgba(215, 190, 225, 0.22) 0%, rgba(232, 200, 232, 0.44) 85%, rgba(248, 218, 240, 0.56) 100%)",
+                }}
+              />
+              <Image
+                src={c.src}
+                alt=""
+                priority
+                data-crystal={c.id}
+                className="max-w-none select-none pointer-events-none"
+                style={{
+                  position: "absolute",
+                  left: `${(c.cropX - c.cordX) * PX_TO_CQW}cqw`,
+                  top: `${c.cropY * PX_TO_CQW}cqw`,
+                  width: `${c.cropW * PX_TO_CQW}cqw`,
+                  height: `${c.cropH * PX_TO_CQW}cqw`,
+                  mixBlendMode: "screen",
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Mobile crystals (< md): smaller edge crystals above clouds */}
+      <div
+        aria-hidden="true"
+        className="md:hidden portrait-tablet-mobile-crystals fixed inset-0 z-10 pointer-events-none select-none"
+      >
+        {MOBILE_CRYSTALS.map((c) => (
           <div
             key={c.id}
-            data-crystal-group={c.id}
+            data-mobile-crystal-group={c.id}
             className="crystal-sway absolute top-0 w-0"
             style={
               {
-                left: `${(c.cordX / STAGE_W) * 100}%`,
-                height: `${bottomY * PX_TO_CQW}cqw`,
+                ...("left" in c ? { left: c.left } : { right: c.right }),
+                height: "100%",
                 transformOrigin: "top center",
                 mixBlendMode: "screen",
                 "--sway-deg": c.swayDeg,
                 "--sway-dur": c.swayDur,
                 "--sway-delay": c.swayDelay,
-              } as React.CSSProperties
+              } as React.CSSProperties & {
+                "--sway-deg": string;
+                "--sway-dur": string;
+                "--sway-delay": string;
+              }
             }
           >
-            {/* 1px hanging cord from top edge */}
             <div
-              data-cord={c.id}
               style={{
                 position: "absolute",
                 left: "-0.5px",
                 top: 0,
                 width: "1px",
-                height: `${(c.apexY + 2) * PX_TO_CQW}cqw`,
+                height: `calc(${c.topPct}% + 3px)`,
                 background:
-                  "linear-gradient(180deg, rgba(215, 190, 225, 0.22) 0%, rgba(232, 200, 232, 0.44) 85%, rgba(248, 218, 240, 0.56) 100%)",
+                  "linear-gradient(180deg, rgba(215, 190, 225, 0.18) 0%, rgba(232, 200, 232, 0.42) 85%, rgba(248, 218, 240, 0.54) 100%)",
               }}
             />
             <Image
               src={c.src}
               alt=""
               priority
-              data-crystal={c.id}
+              data-mobile-crystal={c.id}
               className="max-w-none select-none pointer-events-none"
               style={{
                 position: "absolute",
-                left: `${(c.cropX - c.cordX) * PX_TO_CQW}cqw`,
-                top: `${c.cropY * PX_TO_CQW}cqw`,
-                width: `${c.cropW * PX_TO_CQW}cqw`,
-                height: `${c.cropH * PX_TO_CQW}cqw`,
+                left: `${-c.w / 2}px`,
+                top: `${c.topPct}%`,
+                width: `${c.w}px`,
+                height: `${c.h}px`,
                 mixBlendMode: "screen",
               }}
             />
           </div>
-        );
-      })}
-    </div>
+        ))}
+      </div>
+    </>
   );
 }
