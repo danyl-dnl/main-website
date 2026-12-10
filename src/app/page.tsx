@@ -273,8 +273,8 @@ void main() {
                     + texture(uTextTex, clamp(tuv + vec2( 0.0,  r2.y * 1.45), 0.0, 1.0)).a
                     + texture(uTextTex, clamp(tuv + vec2( 0.0, -r2.y * 1.45), 0.0, 1.0)).a) * 0.06;
         float shFade = smoothstep(-0.02, 0.10, ty) * (1.0 - smoothstep(0.82, 1.02, ty));
-        float shadow = clamp(textAlpha * 1.05, 0.0, 1.0) * shFade;
-        floorCol *= (1.0 - 0.60 * shadow);
+        float shadow = clamp(textAlpha * 1.38, 0.0, 1.0) * shFade;
+        floorCol *= (1.0 - 0.82 * shadow);
       }
     }
 
@@ -326,25 +326,26 @@ void main() {
       float coreVert = 0.48 + 1.25 * yTop + 1.45 * yPool;
       float sideVert = (0.34 + 0.58 * yTop + 0.90 * yPool) * (0.52 + 0.48 * sideBreak);
 
-      // Defined ruffled pale-pink inverted cloud inside the beam (x=778..880, y=620..752)
+      // Soft, reflected inverted cloud inside the beam (wider at top, tapering smoothly downward, pale pink)
       float rfx = (bx - 0.03222) / 0.05000;
       float rfy = (uv.y - 0.23778) / 0.07000;
-      float rfInBox = smoothstep(1.0, 0.72, abs(rfx)) * smoothstep(1.0, 0.72, abs(rfy));
-      vec2 rfUv = vec2(rfx, rfy);
-      vec2 sw1 = vec2(fbm(rfUv * 2.6 + 3.1), fbm(rfUv * 2.6 + vec2(6.4, 2.2))) - 0.5;
-      vec2 sw2 = vec2(fbm3(rfUv * 5.8 + 11.3), fbm3(rfUv * 5.8 + vec2(2.7, 8.9))) - 0.5;
-      vec2 pCloud = rfUv + sw1 * 0.52 + sw2 * 0.20;
-      // Billowing asymmetric cloud mass + lower scalloped fold (avoid geometric cone look)
-      float dUpper = length(vec2((pCloud.x + 0.04) / 0.86, (pCloud.y - 0.16) / 0.50));
-      float dLower = length(vec2((pCloud.x - 0.05) / 0.62, (pCloud.y + 0.26) / 0.54));
-      float foldNoise = fbm(pCloud * 3.1 + 4.2);
-      float billow1 = smoothstep(0.96, 0.54, dUpper + (foldNoise - 0.5) * 0.28);
-      float billow2 = smoothstep(0.92, 0.48, dLower + (foldNoise - 0.5) * 0.30);
-      float ridgeA = smoothstep(0.50, 0.66, foldNoise + billow1 * 0.22) * (1.0 - smoothstep(0.68, 0.84, foldNoise + billow1 * 0.22));
-      float rim1 = smoothstep(0.98, 0.74, dUpper) * smoothstep(0.56, 0.78, dUpper) * smoothstep(0.35, -0.40, pCloud.y);
-      float rim2 = smoothstep(0.94, 0.70, dLower) * smoothstep(0.50, 0.74, dLower) * smoothstep(0.20, -0.75, pCloud.y);
-      float rfFill = clamp(max(billow1 * 0.72, billow2 * 0.82), 0.0, 1.0) * rfInBox;
-      float rfRim = clamp((rim1 * 0.80 + rim2 * 0.90 + ridgeA * 0.85) * max(billow1, billow2), 0.0, 1.0) * rfInBox;
+      float rfInBox = smoothstep(1.0, 0.62, abs(rfx)) * smoothstep(1.0, 0.65, abs(rfy));
+      float rfNoise = fbm(vec2(rfx * 1.4, rfy * 1.6) + 3.4) - 0.5;
+      float rfNoise2 = fbm3(vec2(rfx * 2.5 + 7.1, rfy * 2.4 - 2.3)) - 0.5;
+      float rfSoftCurve = rfy - 0.16 * rfx * rfx + rfNoise * 0.16;
+      // Distinct wide upper shoulders (~full width at top y=620..670) tapering smoothly to bottom tip
+      float rfTaper = mix(0.28, 1.00, smoothstep(-0.92, 0.48, rfSoftCurve));
+      float dReflOuter = length(vec2(rfx / rfTaper, (rfy - 0.04 + rfNoise * 0.10) / 0.90));
+      float dReflUpper = length(vec2((rfx + 0.04) / 0.98, (rfSoftCurve - 0.28) / 0.50));
+      float dReflLower = length(vec2((rfx - 0.04) / 0.62, (rfSoftCurve + 0.28) / 0.50));
+      float cloudOuter = smoothstep(1.02, 0.24, dReflOuter);
+      float cloudUpperFold = smoothstep(0.98, 0.30, dReflUpper) * smoothstep(0.75, 0.12, rfSoftCurve);
+      float cloudLowerFold = smoothstep(0.96, 0.22, dReflLower);
+      float foldGlow = (smoothstep(0.96, 0.58, dReflUpper) * smoothstep(0.26, 0.64, dReflUpper)
+                      + smoothstep(0.94, 0.52, dReflLower) * smoothstep(0.20, 0.58, dReflLower) * 0.85)
+                     * smoothstep(0.55, -0.35, rfy);
+      float rfBody = clamp((cloudOuter * 0.52 + cloudUpperFold * 0.58 + cloudLowerFold * 0.52) * (0.85 + 0.30 * rfNoise2), 0.0, 1.0) * rfInBox;
+      float rfHighlight = clamp(foldGlow * 0.68, 0.0, 1.0) * rfInBox;
 
       // White-pink core + rich rose-pink rays with fine internal vertical light fibers
       vec3 rayCore  = vec3(1.00, 0.92, 0.97);
@@ -356,9 +357,9 @@ void main() {
       vec3 sideCol = rayCol * ((curtain * rays * 0.88 + (sideThreadL + sideThreadR) * (0.38 + 0.62 * rays) + atmo) * sideVert * outerFade);
       float spineRayTex = 0.74 + 0.40 * rays;
       vec3 spineCol = mix(rayMid, rayCore, clamp(spineTight * 0.88, 0.0, 1.0)) * ((spineTight * 1.15 * spineRayTex + spineHalo * 0.34) * coreVert);
-      vec3 rfCol = mix(vec3(0.95, 0.44, 0.74), vec3(1.00, 0.82, 0.92), clamp(rfRim * 0.88 + spineTight * 0.20, 0.0, 1.0));
+      vec3 rfCol = mix(vec3(0.98, 0.56, 0.80), vec3(1.00, 0.84, 0.93), clamp(rfHighlight + spineTight * 0.20, 0.0, 1.0));
 
-      beamCol = (sideCol + spineCol + rfCol * (rfFill * 0.24 + rfRim * 0.36)) * vMask;
+      beamCol = (sideCol + spineCol + rfCol * (rfBody * 0.42 + rfHighlight * 0.34)) * vMask;
       // Only the narrow bright core passes in front of the clouds; wider beam/glow stays behind
       beamFront = smoothstep(0.028, 0.007, abs(bxCore));
     }

@@ -65,8 +65,8 @@ const LETTERS: LetterSpec[] = [
     target: { x: 900, y: 443, w: 103, h: 128 },
     scaleX: 0.9,
     strings: [
-      { id: "S5", x: 893, attachY: 466.0, cloudEdgeY: 378 },
-      { id: "S6", x: 1012, attachY: 445.0, cloudEdgeY: 381 },
+      { id: "S5", x: 914, attachY: 457.0, cloudEdgeY: 374 },
+      { id: "S6", x: 985, attachY: 444.5, cloudEdgeY: 379 },
     ],
   },
   {
