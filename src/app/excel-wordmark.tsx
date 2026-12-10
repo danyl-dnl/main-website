@@ -17,6 +17,8 @@ interface StringAnchor {
   x: number;
   /** Y on the 1600x900 stage where the string meets this letter. */
   attachY: number;
+  /** Y on the 1600x900 stage where the string emerges from behind the clouds. */
+  cloudEdgeY: number;
 }
 
 interface LetterSpec {
@@ -37,9 +39,9 @@ const LETTERS: LetterSpec[] = [
     core: { x: 77, y: 51, w: 401, h: 405 },
     target: { x: 508, y: 421, w: 135, h: 132 },
     strings: [
-      { id: "S1", x: 528, attachY: 439.4 },
-      { id: "S2", x: 586, attachY: 431.4 },
-      { id: "S3", x: 620, attachY: 427.4 },
+      { id: "S1", x: 528, attachY: 439.4, cloudEdgeY: 330 },
+      { id: "S2", x: 586, attachY: 431.4, cloudEdgeY: 330 },
+      { id: "S3", x: 620, attachY: 427.4, cloudEdgeY: 335 },
     ],
   },
   {
@@ -54,7 +56,7 @@ const LETTERS: LetterSpec[] = [
     src: cImg,
     core: { x: 58, y: 211, w: 363, h: 308 },
     target: { x: 785, y: 473, w: 104, h: 86 },
-    strings: [{ id: "S4", x: 852, attachY: 474.1 }],
+    strings: [{ id: "S4", x: 852, attachY: 474.1, cloudEdgeY: 376 }],
   },
   {
     id: "E2",
@@ -63,8 +65,8 @@ const LETTERS: LetterSpec[] = [
     target: { x: 900, y: 443, w: 103, h: 128 },
     scaleX: 0.9,
     strings: [
-      { id: "S5", x: 893, attachY: 466.0 },
-      { id: "S6", x: 1012, attachY: 445.0 },
+      { id: "S5", x: 893, attachY: 466.0, cloudEdgeY: 378 },
+      { id: "S6", x: 1012, attachY: 445.0, cloudEdgeY: 381 },
     ],
   },
   {
@@ -73,8 +75,8 @@ const LETTERS: LetterSpec[] = [
     core: { x: 4, y: 199, w: 349, h: 361 },
     target: { x: 1018, y: 498, w: 95, h: 92 },
     strings: [
-      { id: "S7", x: 1040, attachY: 499.3 },
-      { id: "S8", x: 1069, attachY: 570.3 },
+      { id: "S7", x: 1040, attachY: 499.3, cloudEdgeY: 366 },
+      { id: "S8", x: 1069, attachY: 570.3, cloudEdgeY: 348 },
     ],
   },
 ];
@@ -98,12 +100,19 @@ export default function ExcelWordmark() {
     const strings = (spec.strings ?? []).map((st) => {
       const localX = (st.x - dx - pngLeft) / pngW;
       const localY = (st.attachY - dy - pngTop) / pngH;
+      const topY = STRING_TOP_Y - BOX_Y;
+      const endY = pngTop + localY * pngH - BOX_Y;
+      const span = Math.max(endY - topY, 1);
+      const emergeT = Math.min(Math.max((st.cloudEdgeY - STRING_TOP_Y - 1) / span, 0), 0.72);
+      const fadeEndT = Math.min(emergeT + 6 / span, 0.86);
       return {
         id: st.id,
         topX: st.x - BOX_X,
-        topY: STRING_TOP_Y - BOX_Y,
+        topY,
         endX: pngLeft + localX * pngW - BOX_X,
-        endY: pngTop + localY * pngH - BOX_Y,
+        endY,
+        emergeT,
+        fadeEndT,
       };
     });
 
@@ -140,11 +149,23 @@ export default function ExcelWordmark() {
         }}
       >
         <defs>
-          <linearGradient id="excel-string-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#f5c6e0" stopOpacity="0" />
-            <stop offset="18%" stopColor="#f2c4df" stopOpacity="0.48" />
-            <stop offset="100%" stopColor="#fae0ef" stopOpacity="0.68" />
-          </linearGradient>
+          {allStrings.map((s) => (
+            <linearGradient
+              key={s.id}
+              id={`excel-string-grad-${s.id}`}
+              gradientUnits="userSpaceOnUse"
+              x1={s.topX}
+              y1={s.topY}
+              x2={s.endX}
+              y2={s.endY}
+            >
+              <stop offset="0%" stopColor="#f6cbe3" stopOpacity="0" />
+              <stop offset={`${(s.emergeT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0" />
+              <stop offset={`${(s.fadeEndT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0.34" />
+              <stop offset="90%" stopColor="#f9d8eb" stopOpacity="0.46" />
+              <stop offset="100%" stopColor="#fdebf5" stopOpacity="0.52" />
+            </linearGradient>
+          ))}
         </defs>
         {allStrings.map((s) => (
           <line
@@ -154,7 +175,7 @@ export default function ExcelWordmark() {
             y1={s.topY}
             x2={s.endX}
             y2={s.endY}
-            stroke="url(#excel-string-grad)"
+            stroke={`url(#excel-string-grad-${s.id})`}
             strokeWidth={1}
             vectorEffect="non-scaling-stroke"
           />
