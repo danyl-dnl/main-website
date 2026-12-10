@@ -553,23 +553,49 @@ export default function Page() {
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, CONFIG.seed);
       gl.uniform1f(uMobile, mobileLayout ? 1.0 : 0.0);
-      gl.uniform1f(uMotion, elapsed);
+      gl.uniform1f(uMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudAnimate, reducedMotion ? 0.0 : 1.0);
       gl.uniform1f(uDpr, dpr);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
 
+    const stopLoop = () => {
+      if (rafId === 0) return;
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    };
+    const loop = (now: number) => {
+      rafId = 0;
+      if (!alive || reducedMotion || document.hidden) return;
+      draw(now);
+      rafId = requestAnimationFrame(loop);
+    };
+    const startLoop = () => {
+      if (!alive || reducedMotion || document.hidden || rafId !== 0) return;
+      rafId = requestAnimationFrame(loop);
+    };
     const onMotionChange = (ev: MediaQueryListEvent) => {
       reducedMotion = ev.matches;
       draw();
+      if (reducedMotion) stopLoop();
+      else startLoop();
     };
     const onBreakpointChange = (ev: MediaQueryListEvent) => {
       mobileLayout = !ev.matches;
       draw();
     };
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else {
+        draw();
+        startLoop();
+      }
+    };
     reducedMotionQuery.addEventListener("change", onMotionChange);
     desktopBreakpointQuery.addEventListener("change", onBreakpointChange);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     const mountTexture = (unit: number, samplerName: string, flagName: string, src: string) => {
       const tex = gl.createTexture();
@@ -614,20 +640,17 @@ export default function Page() {
 
     const textTex = mountTexture(0, "uTextTex", "uHasText", textImg.src);
     const cloudsTex = mountTexture(1, "uCloudsTex", "uHasClouds", cloudsImg.src);
-    const loop = (now: number) => {
-      draw(now);
-      rafId = requestAnimationFrame(loop);
-    };
-    rafId = requestAnimationFrame(loop);
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
+    startLoop();
 
     return () => {
       alive = false;
-      cancelAnimationFrame(rafId);
+      stopLoop();
       ro.disconnect();
       reducedMotionQuery.removeEventListener("change", onMotionChange);
       desktopBreakpointQuery.removeEventListener("change", onBreakpointChange);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       gl.deleteTexture(textTex);
       gl.deleteTexture(cloudsTex);
       gl.deleteBuffer(buf);
