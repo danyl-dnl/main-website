@@ -300,7 +300,7 @@ void main() {
                     + texture(uTextTex, clamp(tuv + vec2( 0.0, -r2.y * 1.45), 0.0, 1.0)).a) * 0.06;
         float shFade = smoothstep(-0.02, 0.10, ty) * (1.0 - smoothstep(0.82, 1.02, ty));
         float shadow = clamp(textAlpha * 1.38, 0.0, 1.0) * shFade;
-        floorCol *= (1.0 - 0.82 * shadow);
+        floorCol *= (1.0 - 0.64 * shadow);
       }
     }
 
