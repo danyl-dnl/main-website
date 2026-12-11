@@ -541,7 +541,8 @@ export default function Page() {
 
     let alive = true;
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let reducedMotion = reducedMotionQuery.matches;
+    const forceFrozenFrame = new URLSearchParams(window.location.search).get("freeze") === "1";
+    let reducedMotion = forceFrozenFrame || reducedMotionQuery.matches;
     const desktopBreakpointQuery = window.matchMedia("(min-width: 48rem) and (orientation: landscape)");
     let mobileLayout = !desktopBreakpointQuery.matches;
 
@@ -576,7 +577,7 @@ export default function Page() {
       rafId = requestAnimationFrame(loop);
     };
     const onMotionChange = (ev: MediaQueryListEvent) => {
-      reducedMotion = ev.matches;
+      reducedMotion = forceFrozenFrame || ev.matches;
       draw();
       if (reducedMotion) stopLoop();
       else startLoop();
