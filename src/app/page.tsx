@@ -277,7 +277,7 @@ void main() {
       float desktopMix = smoothstep(0.5, 1.3, aspect);
       float ty = (-p.y - 0.062) / 0.440;
       float desktopTxScale = mix(0.66, 0.475, desktopMix);
-      float desktopTxOffset = mix(0.0, 0.046, desktopMix);
+      float desktopTxOffset = mix(0.0, 0.065, desktopMix);
       float txScale = mix(desktopTxScale, 0.325, uMobile);
       float txOffset = mix(desktopTxOffset, 0.010, uMobile);
       float tx = p.x / (txScale + (-p.y) * 0.20) + 0.5 + txOffset;
