@@ -40,6 +40,8 @@ const LETTERS: LetterSpec[] = [
     core: { x: 77, y: 51, w: 401, h: 405 },
     target: { x: 508, y: 421, w: 135, h: 132 },
     scaleX: 1.033,
+    offsetX: -7,
+    offsetY: 3,
     strings: [
       { id: "S1", x: 528, attachY: 439.4, cloudEdgeY: 330 },
       { id: "S2", x: 586, attachY: 431.4, cloudEdgeY: 330 },
