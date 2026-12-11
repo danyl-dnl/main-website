@@ -399,10 +399,16 @@ void main() {
     // Below md, lower clouds to keep them grouped with EXCEL between the navbar and floor ring.
     float cloudCx = 0.0150000;
     float cloudW  = 0.9544444;
-    float cloudCy = 0.7327778 - 0.145 * mobileMix;
-    float cloudH  = 0.3174046;
+    float desktopStageScale = min(uRes.x / 1600.0, uRes.y / 900.0);
+    float desktopStageTop = (uRes.y - 900.0 * desktopStageScale) * 0.5;
+    float desktopCloudCy = 1.0 - (desktopStageTop + 240.5 * desktopStageScale) / uRes.y;
+    float desktopCloudH = 287.0 * desktopStageScale / uRes.y;
+    float cloudCy = mix(desktopCloudCy, 0.5877778, mobileMix);
+    float cloudH = mix(desktopCloudH, 0.3174046, mobileMix);
+    float cloudAx = mix(uRes.x / (900.0 * desktopStageScale), ax, mobileMix);
 
-    float qx = (bx - cloudCx) / cloudW + 0.5;
+    float cloudBx = (uv.x - 0.5) * cloudAx;
+    float qx = (cloudBx - cloudCx) / cloudW + 0.5;
     float qy = (cloudCy - uv.y) / cloudH + 0.5;
 
     float ct = uCloudMotion;
