@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import textImg from "./assets/text.webp";
 import cloudsImg from "./assets/clouds.webp";
+import beamCloudImg from "./assets/beam-cloud.png";
 import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
@@ -300,12 +301,12 @@ void main() {
                     + texture(uTextTex, clamp(tuv + vec2( 0.0, -r2.y * 1.45), 0.0, 1.0)).a) * 0.06;
         float shFade = smoothstep(-0.02, 0.10, ty) * (1.0 - smoothstep(0.82, 1.02, ty));
         float shadow = clamp(textAlpha * 1.38, 0.0, 1.0) * shFade;
-        floorCol *= (1.0 - 0.64 * shadow);
+        floorCol *= (1.0 - 0.88 * shadow);
       }
     }
 
     // Glossy specular glint reflecting across the shadowed center floor (like wet obsidian)
-    floorCol += vec3(1.00, 0.72, 0.88) * beamRefl * 0.42;
+    floorCol += vec3(1.00, 0.72, 0.88) * beamRefl * 0.18;
 
     float horizonFade = smoothstep(0.045, 0.075, below);
     float distFade    = exp(-max(z - 1.05, 0.0) * 1.3);
@@ -322,7 +323,7 @@ void main() {
     float bx = (uv.x - 0.5) * ax;
     float bxCol = bx - 0.00111; // centered at x=801 (column x=674..928)
     float bxCore = bx - 0.03556; // brightest core at x=832
-    if (uv.y > poolY - 0.02 && abs(bxCol) < 0.22) {
+    if (uv.y > poolY - 0.02 && abs(bxCol) < 0.30) {
       float vMask = smoothstep(poolY - 0.016, poolY + 0.016, uv.y);
 
       // Dense, natural multi-frequency falling light rays with gentle vertical shimmer
@@ -341,37 +342,22 @@ void main() {
       float yPool = exp(-max(uv.y - poolY, 0.0) / 0.13);
 
       // Envelope: narrow radiant white-pink spine (x=832), soft uneven wide curtain & broken side streaks
-      float spineTight = exp(-bxCore * bxCore / 0.00022);
-      float spineHalo  = exp(-bxCore * bxCore / 0.0015);
-      float curtain = exp(-bxCol * bxCol / 0.0155);
-      float atmo    = exp(-bxCol * bxCol / 0.0280) * 0.13;
+      float spineTight = exp(-bxCore * bxCore / 0.00048);
+      float spineHalo  = exp(-bxCore * bxCore / 0.0042);
+      float spineGlow  = exp(-bxCore * bxCore / 0.0130);
+      float curtain = exp(-bxCol * bxCol / 0.0148);
+      float atmo    = exp(-bxCol * bxCol / 0.0340) * 0.17;
       float sideThreadL = exp(-pow((bxCol + 0.124) / 0.020, 2.0)) * (0.18 + 0.82 * sideBreak) * (0.35 + 0.85 * edgeHair);
       float sideThreadR = exp(-pow((bxCol - 0.122) / 0.020, 2.0)) * (0.16 + 0.84 * sideBreak) * (0.35 + 0.85 * edgeHair);
-      float outerFade = 1.0 - smoothstep(0.118, 0.178 + 0.022 * (sideBreak - 0.5), abs(bxCol));
+      // Long, irregular edge fade gives the side streaks room to thin out before they disappear.
+      float edgeWaver = (noise(vec2(uv.y * 22.0 + uMotion * 0.08, 6.7)) - 0.5) * 0.045;
+      float edgeFlicker = noise(vec2(uv.y * 37.0 + 1.9, bxCol * 31.0 + 5.4));
+      float fadeStart = 0.108 + edgeWaver;
+      float fadeEnd = 0.265 + edgeWaver + (edgeFlicker - 0.5) * 0.025;
+      float outerFade = 1.0 - smoothstep(fadeStart, fadeEnd, abs(bxCol));
 
       float coreVert = 0.48 + 1.25 * yTop + 1.45 * yPool;
       float sideVert = (0.34 + 0.58 * yTop + 0.90 * yPool) * (0.52 + 0.48 * sideBreak);
-
-      // Soft, reflected inverted cloud inside the beam (wider at top, tapering smoothly downward, pale pink)
-      float rfx = (bx - 0.03222) / 0.05650;
-      float rfy = (uv.y - 0.23778) / 0.07330;
-      float rfInBox = smoothstep(1.0, 0.62, abs(rfx)) * smoothstep(1.0, 0.65, abs(rfy));
-      float rfNoise = fbm(vec2(rfx * 1.4, rfy * 1.6) + 3.4) - 0.5;
-      float rfNoise2 = fbm3(vec2(rfx * 2.5 + 7.1, rfy * 2.4 - 2.3)) - 0.5;
-      float rfSoftCurve = rfy - 0.16 * rfx * rfx + rfNoise * 0.16;
-      // Distinct wide upper shoulders (~full width at top y=620..670) tapering smoothly to bottom tip
-      float rfTaper = mix(0.28, 1.00, smoothstep(-0.92, 0.48, rfSoftCurve));
-      float dReflOuter = length(vec2(rfx / rfTaper, (rfy - 0.04 + rfNoise * 0.10) / 0.90));
-      float dReflUpper = length(vec2((rfx + 0.04) / 0.98, (rfSoftCurve - 0.28) / 0.50));
-      float dReflLower = length(vec2((rfx - 0.04) / 0.62, (rfSoftCurve + 0.28) / 0.50));
-      float cloudOuter = smoothstep(1.02, 0.24, dReflOuter);
-      float cloudUpperFold = smoothstep(0.98, 0.30, dReflUpper) * smoothstep(0.75, 0.12, rfSoftCurve);
-      float cloudLowerFold = smoothstep(0.96, 0.22, dReflLower);
-      float foldGlow = (smoothstep(0.96, 0.58, dReflUpper) * smoothstep(0.26, 0.64, dReflUpper)
-                      + smoothstep(0.94, 0.52, dReflLower) * smoothstep(0.20, 0.58, dReflLower) * 0.85)
-                     * smoothstep(0.55, -0.35, rfy);
-      float rfBody = clamp((cloudOuter * 0.52 + cloudUpperFold * 0.58 + cloudLowerFold * 0.52) * (0.85 + 0.30 * rfNoise2), 0.0, 1.0) * rfInBox;
-      float rfHighlight = clamp(foldGlow * 0.68, 0.0, 1.0) * rfInBox;
 
       // White-pink core + rich rose-pink rays with fine internal vertical light fibers
       vec3 rayCore  = vec3(1.00, 0.92, 0.97);
@@ -381,13 +367,17 @@ void main() {
       vec3 rayCol = mix(rayMid, rayOuter, edgeMix);
 
       vec3 sideCol = rayCol * ((curtain * rays * 0.88 + (sideThreadL + sideThreadR) * (0.38 + 0.62 * rays) + atmo) * sideVert * outerFade);
-      float spineRayTex = 0.74 + 0.40 * rays;
-      vec3 spineCol = mix(rayMid, rayCore, clamp(spineTight * 0.88, 0.0, 1.0)) * ((spineTight * 1.15 * spineRayTex + spineHalo * 0.34) * coreVert);
-      vec3 rfCol = mix(vec3(0.98, 0.56, 0.80), vec3(1.00, 0.84, 0.93), clamp(rfHighlight + spineTight * 0.20, 0.0, 1.0));
+      float spineRayTex = 0.68 + 0.52 * rays;
+      float fineStriation = 0.24 * r3 + 0.34 * r4 + 0.42 * r5;
+      vec3 spineCol = mix(rayMid, rayCore, clamp(spineTight * 0.78, 0.0, 1.0))
+                    * ((spineTight * 0.98 * spineRayTex + spineHalo * 0.52) * coreVert);
+      spineCol += vec3(1.00, 0.80, 0.92) * spineGlow * (0.20 + 0.20 * fineStriation) * coreVert;
+      spineCol *= 0.72 * outerFade;
 
-      beamCol = (sideCol * 0.94 + spineCol + rfCol * (rfBody * 0.42 + rfHighlight * 0.34)) * vMask;
+      beamCol = (sideCol * 0.94 + spineCol) * vMask;
+      beamCol *= 1.0 - smoothstep(0.120, 0.218, abs(bxCol));
       // Only the narrow bright core passes in front of the clouds; wider beam/glow stays behind
-      beamFront = smoothstep(0.028, 0.007, abs(bxCore));
+      beamFront = smoothstep(0.024, 0.008, abs(bxCore));
     }
   }
   col += beamCol * (1.0 - beamFront);
@@ -507,6 +497,7 @@ function createProgram(gl: WebGL2RenderingContext) {
 /* ------------------------------------------------------------------ */
 export default function Page() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const beamCloudRef = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -643,6 +634,18 @@ export default function Page() {
         canvas.width = w;
         canvas.height = h;
       }
+      const viewWidth = canvas.clientWidth;
+      const viewHeight = Math.max(1, canvas.clientHeight);
+      const aspect = viewWidth / viewHeight;
+      const beamFit = Math.pow(Math.min(1, aspect / 1.78), 0.55);
+      const beamUnitScale = (viewHeight * beamFit) / 900;
+      const beamCloud = beamCloudRef.current;
+      if (beamCloud) {
+        beamCloud.style.left = `${viewWidth / 2 - 22 * beamUnitScale}px`;
+        beamCloud.style.top = `${(620 / 900) * viewHeight}px`;
+        beamCloud.style.width = `${102 * beamUnitScale}px`;
+        beamCloud.style.height = `${(132 / 900) * viewHeight}px`;
+      }
       gl.viewport(0, 0, w, h);
       draw();
     };
@@ -721,6 +724,15 @@ export default function Page() {
             height: "100%",
             display: "block",
           }}
+        />
+        <img
+          ref={beamCloudRef}
+          src={beamCloudImg.src}
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="pointer-events-none absolute select-none"
+          style={{ mixBlendMode: "screen", opacity: 1 }}
         />
         <div className="portrait-tablet-stage pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full md:w-[min(100vw,177.7778vh)] md:h-[min(100vh,56.25vw)]">
           <Crystals />
