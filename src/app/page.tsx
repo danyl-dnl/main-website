@@ -384,7 +384,7 @@ void main() {
       vec3 spineCol = mix(rayMid, rayCore, clamp(spineTight * 0.88, 0.0, 1.0)) * ((spineTight * 1.15 * spineRayTex + spineHalo * 0.34) * coreVert);
       vec3 rfCol = mix(vec3(0.98, 0.56, 0.80), vec3(1.00, 0.84, 0.93), clamp(rfHighlight + spineTight * 0.20, 0.0, 1.0));
 
-      beamCol = (sideCol + spineCol + rfCol * (rfBody * 0.42 + rfHighlight * 0.34)) * vMask;
+      beamCol = (sideCol * 0.94 + spineCol + rfCol * (rfBody * 0.42 + rfHighlight * 0.34)) * vMask;
       // Only the narrow bright core passes in front of the clouds; wider beam/glow stays behind
       beamFront = smoothstep(0.028, 0.007, abs(bxCore));
     }
