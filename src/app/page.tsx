@@ -352,8 +352,8 @@ void main() {
       float sideVert = (0.34 + 0.58 * yTop + 0.90 * yPool) * (0.52 + 0.48 * sideBreak);
 
       // Soft, reflected inverted cloud inside the beam (wider at top, tapering smoothly downward, pale pink)
-      float rfx = (bx - 0.03222) / 0.05000;
-      float rfy = (uv.y - 0.23778) / 0.07000;
+      float rfx = (bx - 0.03222) / 0.05650;
+      float rfy = (uv.y - 0.23778) / 0.07330;
       float rfInBox = smoothstep(1.0, 0.62, abs(rfx)) * smoothstep(1.0, 0.65, abs(rfy));
       float rfNoise = fbm(vec2(rfx * 1.4, rfy * 1.6) + 3.4) - 0.5;
       float rfNoise2 = fbm3(vec2(rfx * 2.5 + 7.1, rfy * 2.4 - 2.3)) - 0.5;
