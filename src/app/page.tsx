@@ -444,6 +444,7 @@ void main() {
       col *= (1.0 - 0.62 * cloudVeil);
       // Invert tonemap curve so post-tonemap acts as an exact screen composite (black -> transparent)
       vec3 cloudHdr = -log(max(vec3(1.0) - clamp(cloudRgb, 0.0, 0.96), vec3(0.04))) / uExposure;
+      cloudHdr.b *= 0.90;
       col += cloudHdr;
     }
   }
