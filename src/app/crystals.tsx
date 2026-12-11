@@ -186,7 +186,6 @@ export default function Crystals() {
               <Image
                 src={c.src}
                 alt=""
-                priority
                 data-crystal={c.id}
                 className="max-w-none select-none pointer-events-none"
                 style={{
@@ -243,7 +242,6 @@ export default function Crystals() {
             <Image
               src={c.src}
               alt=""
-              priority
               data-mobile-crystal={c.id}
               className="max-w-none select-none pointer-events-none"
               style={{
