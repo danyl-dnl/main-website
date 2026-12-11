@@ -17,6 +17,7 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.excelmec.org"),
   title: "EXCEL Tech Fest",
   description:
     "EXCEL is a technology festival celebrating innovation, creativity, and bold ideas.",
