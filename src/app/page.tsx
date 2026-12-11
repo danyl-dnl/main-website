@@ -12,6 +12,7 @@ const CONFIG = {
   exposure: 1.15,
   seed: 12.0,
   maxDpr: 1.5,
+  mobileMaxDpr: 1.25,
 };
 
 const PAGE_SECTIONS = [
@@ -634,7 +635,8 @@ export default function Page() {
     };
 
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, CONFIG.maxDpr);
+      const dprCap = mobileLayout ? CONFIG.mobileMaxDpr : CONFIG.maxDpr;
+      dpr = Math.min(window.devicePixelRatio || 1, dprCap);
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
