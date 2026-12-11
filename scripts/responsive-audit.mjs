@@ -32,7 +32,12 @@ try {
         animation.currentTime = 0;
       }
       await document.fonts.ready;
-      await Promise.all(Array.from(document.images, (image) => image.decode().catch(() => undefined)));
+      const visibleImages = Array.from(document.images).filter((image) => {
+        const style = getComputedStyle(image);
+        const box = image.getBoundingClientRect();
+        return style.display !== "none" && style.visibility !== "hidden" && box.width > 0 && box.height > 0;
+      });
+      await Promise.all(visibleImages.map((image) => image.decode().catch(() => undefined)));
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     });
 
