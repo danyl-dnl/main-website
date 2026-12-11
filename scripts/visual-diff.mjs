@@ -3,6 +3,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 import { deflateSync, inflateSync } from "node:zlib";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -501,6 +502,10 @@ async function run() {
     const diagnosticIssues =
       runtime.consoleErrors.length || runtime.pageErrors.length || runtime.failedRequests.length ||
       runtime.httpErrors.length || runtime.shaderMessages.length;
+    const commitHistory = execFileSync("git", ["log", "--reverse", "--format=%h %s", "02e2f01..HEAD"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    }).trim().split("\n").filter(Boolean);
     const report = [
       "# EXCEL Visual Diff Report",
       "",
@@ -537,7 +542,22 @@ async function run() {
       "",
       "## Commits",
       "",
-      "Commit IDs for this visual pass will be listed here after the fixes are complete.",
+      ...(commitHistory.length ? commitHistory.map((commit) => `- ${commit}`) : ["No commits found in the visual pass range."]),
+      "",
+      "## Remaining known differences",
+      "",
+      "- L, E1, and E2 remain the lowest-scoring letter regions. Their positions improved, but their highlights, glow and internal shape still differ from the mockup.",
+      "- A separate procedural rune layer was tested and removed because it reduced SH and FL scores. The accepted floor work refines only the existing EXCEL reflection; distinct floor glyphs remain unresolved.",
+      "- The cloud, beam ring and floor still have visible shader texture and color differences; their current SSIM and ΔE values are listed above and are not described as matches.",
+      "",
+      "## Asset or input needed",
+      "",
+      "- To finish the floor glyphs accurately, provide an isolated rune/glyph asset or their exact positions and shapes. The mockup floor crop also contains the beam, ring and EXCEL reflection, so the glyph source cannot be separated reliably from that crop alone.",
+      "",
+      "## Related audit outputs",
+      "",
+      "- [Responsive viewport report](./responsive/responsive-report.md)",
+      "- [Render performance report](./perf-report.md)",
       "",
     ].join("\n");
     await fs.writeFile(path.join(OUT, "diff-report.md"), report);
