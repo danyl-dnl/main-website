@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
-import textImg from "./assets/text.png";
-import cloudsImg from "./assets/clouds.png";
+import textImg from "./assets/text.webp";
+import cloudsImg from "./assets/clouds.webp";
 import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
