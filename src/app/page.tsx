@@ -283,8 +283,8 @@ void main() {
       float tx = p.x / (txScale + (-p.y) * 0.20) + 0.5 + txOffset;
       if (tx > -0.04 && tx < 1.04 && ty > -0.04 && ty < 1.04) {
         vec2 tuv = vec2(tx, ty);
-        vec2 r1 = vec2(0.0055, 0.0100);
-        vec2 r2 = vec2(0.0125, 0.0230);
+        vec2 r1 = vec2(0.00825, 0.0150);
+        vec2 r2 = vec2(0.01875, 0.0345);
         float textAlpha = texture(uTextTex, clamp(tuv, 0.0, 1.0)).a * 0.18;
         textAlpha += (texture(uTextTex, clamp(tuv + vec2( r1.x,  0.0), 0.0, 1.0)).a
                     + texture(uTextTex, clamp(tuv + vec2(-r1.x,  0.0), 0.0, 1.0)).a
