@@ -39,7 +39,7 @@ const CRYSTALS: CrystalSpec[] = [
   {
     id: "C2",
     src: c2Img,
-    cropX: 296,
+    cropX: 299,
     cropY: 196,
     cropW: 58,
     cropH: 56,
