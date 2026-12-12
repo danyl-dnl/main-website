@@ -382,72 +382,121 @@ void main() {
     col += floorCol;
   }
 
-       /* ================= CENTRAL FALLING LIGHT RAYS ================= */
+  /* ================= CENTRAL FALLING LIGHT RAYS ================= */
   vec3 beamCol = vec3(0.0);
   float beamFront = 0.0;
   {
     float bx = (uv.x - 0.5) * ax;
-    float bxCol = bx - 0.00111;   // column centre (x=801)
-    float bxCore = bx - 0.03556;  // bright spine (x=832)
-    if (uv.y > poolY - 0.02 && abs(bxCol) < 0.20) {
-      float tb = clamp((uv.y - poolY) / (1.0 - poolY), 0.0, 1.0); // 0 at pool, 1 at top
+    float bxCol = bx - 0.00111; // centered at x=801 (column x=674..928)
+    float beamY = (1.0 - uv.y) * 900.0;
+    float coreShiftPx = mix(4.0, 5.0, smoothstep(20.0, 150.0, beamY));
+    coreShiftPx = mix(coreShiftPx, 8.0, smoothstep(150.0, 600.0, beamY));
+    float bxCore = bx - 0.03556 - coreShiftPx / 900.0;
+    if (uv.y > poolY - 0.02 && abs(bxCol) < 0.30) {
       float vMask = smoothstep(poolY - 0.016, poolY + 0.016, uv.y);
-      float yPool = exp(-tb / 0.20);
-      float ym = uMotion * 0.08;
 
-      // Three scales of distinct vertical bars (crisp edges, dark gaps)
-      float uA = bxCol * 95.0;
-      float cA = floor(uA); float fA = uA - cA;
-      float bA = smoothstep(0.0, 0.18, fA) * (1.0 - smoothstep(0.72, 1.0, fA))
-               * pow(smoothstep(0.30, 0.95, noise(vec2(cA, uv.y * 0.9 + ym))), 0.8)
-               * (0.55 + 0.45 * hash12(vec2(cA * 1.7, 3.1)));
+      // Dense, natural multi-frequency falling light rays with gentle vertical shimmer
+      float yDrift = uv.y * 1.4 + uMotion * 0.12;
+      float r1 = pow(noise(vec2(bxCol * 75.0,  yDrift * 0.45)), 2.0);
+      float r2 = pow(noise(vec2(bxCol * 185.0 + 17.3, -yDrift * 0.55)), 2.8);
+      float r3 = pow(noise(vec2(bxCol * 380.0 + 43.1,  yDrift * 0.35)), 3.6);
+      float r4 = pow(noise(vec2(bxCol * 680.0 + 89.7, -yDrift * 0.50)), 4.2);
+      float r5 = pow(noise(vec2(bxCol * 1050.0 + 131.2, yDrift * 0.30)), 4.8);
+      float rays = r1 * 0.38 + r2 * 0.48 + r3 * 0.78 + r4 * 0.84 + r5 * 0.74;
 
-      float uB = bxCol * 210.0 + 41.3;
-      float cB = floor(uB); float fB = uB - cB;
-      float bB = smoothstep(0.0, 0.18, fB) * (1.0 - smoothstep(0.72, 1.0, fB))
-               * pow(smoothstep(0.30, 0.95, noise(vec2(cB, uv.y * 0.7 + ym + 41.3))), 1.2)
-               * (0.55 + 0.45 * hash12(vec2(cB * 1.7 + 41.3, 3.1)));
+      // Uneven vertical breakup so outer sides fade organically into broken light threads (no box edges)
+      float sideBreak = smoothstep(0.22, 0.74, noise(vec2(bxCol * 42.0 + 6.7, uv.y * 2.2 - 0.04 * uMotion)));
+      float edgeHair  = pow(noise(vec2(bxCol * 240.0 + 13.1, uv.y * 0.75 + 0.03 * uMotion)), 2.6);
+      float yTop  = smoothstep(0.60, 0.98, uv.y);
+      float yPool = exp(-max(uv.y - poolY, 0.0) / 0.13);
 
-      float uC = bxCol * 420.0 + 77.7;
-      float cC = floor(uC); float fC = uC - cC;
-      float bC = smoothstep(0.0, 0.18, fC) * (1.0 - smoothstep(0.72, 1.0, fC))
-               * pow(smoothstep(0.30, 0.95, noise(vec2(cC, uv.y * 0.5 + ym + 77.7))), 2.0)
-               * (0.55 + 0.45 * hash12(vec2(cC * 1.7 + 77.7, 3.1)));
+      // Envelope: narrow radiant white-pink spine (x=832), soft uneven wide curtain & broken side streaks
+      float coreLeftPx = mix(84.0, 46.0, smoothstep(20.0, 150.0, beamY));
+      float coreRightPx = mix(48.0, 46.0, smoothstep(20.0, 150.0, beamY));
+      coreLeftPx = mix(coreLeftPx, 43.5, smoothstep(100.0, 150.0, beamY));
+      float lowerCoreMix = smoothstep(150.0, 600.0, beamY);
+      coreLeftPx = mix(coreLeftPx, 14.0, lowerCoreMix);
+      coreRightPx = mix(coreRightPx, 23.0, lowerCoreMix);
+      coreLeftPx = mix(coreLeftPx, 14.5, smoothstep(580.0, 600.0, beamY));
+      coreRightPx = mix(coreRightPx, 20.0, smoothstep(580.0, 600.0, beamY));
+      float floorCoreMix = smoothstep(650.0, 710.0, beamY);
+      coreLeftPx = mix(coreLeftPx, 11.0, smoothstep(600.0, 650.0, beamY));
+      coreRightPx = mix(coreRightPx, 16.5, smoothstep(600.0, 650.0, beamY));
+      coreLeftPx = mix(coreLeftPx, 20.0, floorCoreMix);
+      coreRightPx = mix(coreRightPx, 20.0, floorCoreMix);
+      float y700CorePinch = smoothstep(660.0, 700.0, beamY) * (1.0 - smoothstep(700.0, 730.0, beamY));
+      coreLeftPx = mix(coreLeftPx, 10.5, y700CorePinch);
+      coreRightPx = mix(coreRightPx, 15.0, y700CorePinch);
+      float coreScale = mix(0.82, 0.90, smoothstep(20.0, 150.0, beamY));
+      coreScale = mix(coreScale, 0.95, lowerCoreMix);
+      float coreSigma = bxCore < 0.0 ? coreLeftPx * coreScale / 900.0 : coreRightPx * coreScale / 900.0;
+      float spineProfile = exp(-bxCore * bxCore / (coreSigma * coreSigma));
+      float spineHalo = exp(-bxCore * bxCore / (coreSigma * coreSigma * 3.0));
+      float spineTight = exp(-bxCore * bxCore / 0.00048);
+      float spineGlow = spineHalo;
+      float curtain = exp(-bxCol * bxCol / 0.0115);
+      float atmo    = exp(-bxCol * bxCol / 0.0260) * 0.09;
+      float sideThreadL = exp(-pow((bxCol + 0.124) / 0.020, 2.0)) * (0.18 + 0.82 * sideBreak) * (0.35 + 0.85 * edgeHair);
+      float sideThreadR = exp(-pow((bxCol - 0.122) / 0.020, 2.0)) * (0.16 + 0.84 * sideBreak) * (0.35 + 0.85 * edgeHair);
+      // Long, irregular edge fade gives the side streaks room to thin out before they disappear.
+      float edgeWaver = (noise(vec2(uv.y * 22.0 + uMotion * 0.08, 6.7)) - 0.5) * 0.045;
+      float edgeFlicker = noise(vec2(uv.y * 37.0 + 1.9, bxCol * 31.0 + 5.4));
+      float fadeStart = 0.108 + edgeWaver;
+      float fadeEndBase = mix(0.162, 0.202, smoothstep(560.0, 620.0, beamY));
+      float midBeamNarrow = smoothstep(665.0, 700.0, beamY) * (1.0 - smoothstep(700.0, 735.0, beamY));
+      fadeEndBase = mix(fadeEndBase, 0.162, midBeamNarrow);
+      fadeEndBase = mix(fadeEndBase, 0.265, smoothstep(745.0, 790.0, beamY));
+      float fadeEnd = fadeEndBase + edgeWaver + (edgeFlicker - 0.5) * 0.025;
+      float bodyShiftPx = mix(-3.0, -5.0, smoothstep(20.0, 600.0, beamY));
+      bodyShiftPx = mix(bodyShiftPx, 3.5, smoothstep(600.0, 700.0, beamY));
+      float bodyWidthAdjustPx = 6.0 * smoothstep(560.0, 600.0, beamY);
+      bodyWidthAdjustPx = mix(bodyWidthAdjustPx, -11.0, smoothstep(600.0, 700.0, beamY));
+      float lowerBodyTrim = smoothstep(560.0, 600.0, beamY) * (1.0 - smoothstep(650.0, 700.0, beamY));
+      bodyShiftPx += 3.5 * lowerBodyTrim;
+      bodyWidthAdjustPx -= 11.0 * lowerBodyTrim;
+      float bodyX = bxCol - bodyShiftPx / 900.0;
+      fadeEnd += bodyWidthAdjustPx / 900.0;
+      fadeEnd -= (bxCol < 0.0 ? 9.0 : 2.5) * lowerBodyTrim / 900.0;
+      float outerFade = 1.0 - smoothstep(fadeStart, fadeEnd, abs(bodyX));
 
-      float rays = 0.62 * bA + 0.55 * bB + 0.45 * bC;
+      float coreVert = 0.48 + 1.25 * yTop + 1.45 * yPool;
+      float sideVert = (0.34 + 0.58 * yTop + 0.90 * yPool) * (0.52 + 0.48 * sideBreak);
 
-      // Outer streaks end at random heights
-      float lenR = hash12(vec2(floor(bxCol * 150.0), 3.7));
-      float reach = 0.35 + 0.65 * lenR;
-      float edgeDist = smoothstep(0.05, 0.12, abs(bxCol));
-      float keep = 1.0 - edgeDist * smoothstep(reach, reach + 0.25, tb);
-
-      // Outer bars: dim up high, bright near the pool. Hard outer edge at about +-0.135
-      float outerAmp = 0.07 + 1.15 * pow(yPool, 1.2);
-      float outerEdge = 1.0 - smoothstep(0.128, 0.142, abs(bxCol));
-
-      // Inner band around the spine: narrow in the middle, wider at top and near the pool
-      float cenW = 0.017 + 0.018 * smoothstep(0.5, 0.95, uv.y) + 0.020 * yPool;
-      float cen = exp(-(bxCore * bxCore) / (2.0 * cenW * cenW));
-      float centerAmp = 0.20 + 1.0 * yPool;
-
-      // White-pink spine
-      float spineT = exp(-bxCore * bxCore / 0.00030);
-      float spineH = exp(-bxCore * bxCore / 0.0032);
-      float coreVert = 0.55 + 0.9 * smoothstep(0.6, 0.98, uv.y) + 1.2 * yPool;
-
+      // White-pink core + rich rose-pink rays with fine internal vertical light fibers
       vec3 rayCore  = vec3(1.00, 0.92, 0.97);
       vec3 rayMid   = vec3(0.98, 0.40, 0.74);
-      vec3 rayOuter = vec3(0.80, 0.32, 0.72);
+      vec3 rayOuter = vec3(0.84, 0.34, 0.76);
       float edgeMix = smoothstep(0.025, 0.13, abs(bxCol));
-      vec3 rc = mix(rayMid, rayOuter, edgeMix);
+      vec3 rayCol = mix(rayMid, rayOuter, edgeMix);
 
-      beamCol = rc * (rays * (outerAmp * outerEdge * keep + centerAmp * cen * 1.3));
-      float sp = clamp(spineT * 0.9, 0.0, 1.0);
-      beamCol += mix(rayMid, rayCore, sp) * ((spineT * (0.55 + 0.7 * rays) + spineH * 0.22) * coreVert);
-      beamCol *= vMask;
+      vec3 sideCol = rayCol * ((curtain * rays * 0.88 + (sideThreadL + sideThreadR) * (0.38 + 0.62 * rays) + atmo) * sideVert * outerFade);
+      sideCol *= 1.12;
+      float lowerLeftWing = smoothstep(0.08, 0.14, max(-bxCol, 0.0));
+      float lowerRightWing = smoothstep(0.08, 0.14, max(bxCol, 0.0));
+      float lowerLeftGain = mix(0.70, 0.55, smoothstep(600.0, 650.0, beamY));
+      sideCol *= 1.0 + lowerBodyTrim * (lowerLeftGain * lowerLeftWing + 0.10 * lowerRightWing);
+      float y650CoreSideCut = smoothstep(600.0, 650.0, beamY) * (1.0 - smoothstep(650.0, 675.0, beamY));
+      float leftCoreSideCut = smoothstep(-0.055, -0.035, bxCore) * (1.0 - smoothstep(-0.026, -0.020, bxCore));
+      sideCol *= 1.0 - 0.32 * y650CoreSideCut * leftCoreSideCut;
+      float y700LeftCoreCut = smoothstep(-0.041, -0.034, bxCore) * (1.0 - smoothstep(-0.034, -0.027, bxCore));
+      sideCol *= 1.0 - 0.92 * y700CorePinch * y700LeftCoreCut;
+      sideCol *= 1.0 - 0.92 * lowerBodyTrim * smoothstep(0.140, 0.150, abs(bxCol));
+      float spineRayTex = 0.92 + 0.10 * rays;
+      float fineStriation = 0.24 * r3 + 0.34 * r4 + 0.42 * r5;
+      vec3 spineTint = mix(rayCore, rayMid, (1.0 - spineTight) * 0.12);
+      vec3 spineCol = spineTint * ((spineProfile * 1.22 * spineRayTex + spineHalo * 0.25) * coreVert);
+      spineCol += vec3(1.00, 0.80, 0.92) * spineGlow * (0.08 + 0.12 * fineStriation) * coreVert;
+      float spinePeakBoost = 0.42 * smoothstep(670.0, 700.0, beamY) * (1.0 - smoothstep(700.0, 730.0, beamY));
+      spineCol += rayCore * spineTight * spinePeakBoost * coreVert;
+      float lowerCoreDimming = 1.020 - 0.103 * smoothstep(610.0, 650.0, beamY) * (1.0 - smoothstep(650.0, 675.0, beamY));
+      float topCoreGain = 0.065 * (1.0 - smoothstep(20.0, 80.0, beamY));
+      spineCol *= lowerCoreDimming * (1.0 + topCoreGain);
+      spineCol *= 0.72 * outerFade;
 
-      beamFront = smoothstep(0.028, 0.007, abs(bxCore));
+      beamCol = (sideCol * 0.94 + spineCol) * vMask;
+      beamCol *= 1.0 - smoothstep(0.120, 0.218, abs(bxCol));
+      // Only the narrow bright core passes in front of the clouds; wider beam/glow stays behind
+      beamFront = smoothstep(0.024, 0.008, abs(bxCore));
     }
   }
   col += beamCol * (1.0 - beamFront);
@@ -512,28 +561,40 @@ void main() {
 
   col += beamCol * beamFront;
 
-  /* faint inverted cloud inside the lower beam: soft overlapping puffs with lit lower rims */
+  /* ================= INNER BEAM SMOKE ================= */
   {
-    vec2 s = vec2((uv.x - 0.5) * ax * 900.0 + 800.0, (1.0 - uv.y) * 900.0);
-    if (abs(s.x - 828.0) < 80.0 && abs(s.y - 692.0) < 100.0) {
-      float drift = uCloudMotion * 0.10;
-      vec2 w = s + (vec2(fbm(s / 17.0 + drift), fbm(s / 17.0 + 8.0 - drift)) - 0.5) * 16.0;
-      vec3 puffs[9] = vec3[9](
-        vec3(800.0, 658.0, 17.0), vec3(793.0, 677.0, 16.0), vec3(819.0, 678.0, 22.0),
-        vec3(849.0, 689.0, 19.0), vec3(863.0, 695.0, 10.0), vec3(810.0, 704.0, 18.0),
-        vec3(836.0, 706.0, 20.0), vec3(845.0, 727.0, 13.0), vec3(832.0, 740.0, 14.0));
-      float body = 0.0;
-      float rim = 0.0;
-      for (int i = 0; i < 9; i++) {
-        vec2 d = w - puffs[i].xy;
-        float q = length(d) / puffs[i].z;
-        float inside = 1.0 - smoothstep(0.82, 1.08, q);
-        float edge = smoothstep(0.45, 0.92, q) * inside * smoothstep(-0.2, 0.8, d.y / puffs[i].z);
-        body = body + inside * (1.0 - body) * 0.34;
-        rim = max(rim * (1.0 - inside * 0.45), edge);
-      }
-      float grain = 0.65 + 0.7 * fbm(s / 9.0 + drift);
-      col += (vec3(0.50, 0.17, 0.32) * body + vec3(0.62, 0.40, 0.50) * rim) * grain * 1.05;
+    float stageScale = uRes.y / 900.0;
+    float beamFit = pow(min(1.0, (uRes.x / uRes.y) / 1.78), 0.55);
+    vec2 smokeP = vec2(
+      ((uv.x - 0.5) * uRes.x - 29.0 * stageScale * beamFit) / max(stageScale * beamFit, 0.0001),
+      ((1.0 - uv.y) * uRes.y - 686.0 * stageScale) / max(stageScale, 0.0001)
+    );
+    if (abs(smokeP.x) < 54.0 && abs(smokeP.y) < 70.0) {
+      float warpA = fbm(smokeP * vec2(0.032, 0.046) + vec2(8.1, 2.7));
+      float warpB = fbm(smokeP * vec2(0.041, 0.035) + vec2(-4.2, 11.6));
+      vec2 warped = smokeP + vec2((warpA - 0.5) * 58.0, (warpB - 0.5) * 24.0);
+      float n1 = fbm(warped * vec2(0.023, 0.026) + vec2(1.3, 8.2));
+      float n2 = fbm(warped * vec2(0.039, 0.035) + vec2(7.4, -2.1));
+      float n3 = fbm(warped * vec2(0.061, 0.050) + vec2(-5.6, 3.9));
+      float n4 = fbm(warped * vec2(0.091, 0.075) + vec2(12.7, 5.4));
+      float puff1 = exp(-pow((warped.x + 28.0) / 40.0, 2.0) - pow((warped.y - 22.0) / 16.0, 2.0));
+      float puff2 = exp(-pow((warped.x - 18.0) / 45.0, 2.0) - pow((warped.y - 5.0) / 18.0, 2.0));
+      float puff3 = exp(-pow((warped.x + 4.0) / 48.0, 2.0) - pow((warped.y + 12.0) / 16.0, 2.0));
+      float puff4 = exp(-pow((warped.x - 30.0) / 31.0, 2.0) - pow((warped.y + 27.0) / 13.0, 2.0));
+      float verticalFade = smoothstep(-68.0, -52.0, smokeP.y) * (1.0 - smoothstep(48.0, 68.0, smokeP.y));
+      float l1 = puff1 * mix(0.15, 0.35, smoothstep(0.14, 0.70, n1));
+      float l2 = puff2 * mix(0.15, 0.35, smoothstep(0.14, 0.70, n2));
+      float l3 = puff3 * mix(0.15, 0.35, smoothstep(0.14, 0.70, n3));
+      float l4 = puff4 * mix(0.15, 0.35, smoothstep(0.14, 0.70, n4));
+      float smokeEnvelope = max(max(puff1, puff2), max(puff3, puff4));
+      float raggedEdge = smoothstep(0.34, 0.66, fbm(warped * vec2(0.13, 0.17) + vec2(4.9, -6.3)) + smokeEnvelope * 0.18);
+      float smokeAlpha = (1.0 - (1.0 - l1) * (1.0 - l2) * (1.0 - l3) * (1.0 - l4)) * verticalFade * raggedEdge;
+      smokeAlpha *= smoothstep(16.0, 28.0, abs(smokeP.x - 7.0));
+      smokeAlpha = min(smokeAlpha * 1.30, 0.58);
+      vec3 smokeTint = mix(vec3(0.55, 0.37, 0.46), vec3(0.84, 0.67, 0.74), clamp(n1 * 0.62 + n3 * 0.38, 0.0, 1.0));
+      vec3 displayCol = 1.0 - exp(-col * uExposure);
+      vec3 smokeScreen = 1.0 - (1.0 - displayCol) * (1.0 - smokeTint * smokeAlpha);
+      col = -log(max(1.0 - smokeScreen, vec3(0.0001))) / uExposure;
     }
   }
 
