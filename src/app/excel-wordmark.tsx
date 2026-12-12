@@ -43,9 +43,9 @@ const LETTERS: LetterSpec[] = [
     offsetX: -7,
     offsetY: 3,
     strings: [
-      { id: "S1", x: 528, attachY: 439.4, cloudEdgeY: 330 },
-      { id: "S2", x: 586, attachY: 431.4, cloudEdgeY: 330 },
-      { id: "S3", x: 620, attachY: 427.4, cloudEdgeY: 335 },
+      { id: "S1", x: 528, attachY: 438, cloudEdgeY: 330 },
+      { id: "S2", x: 586, attachY: 435, cloudEdgeY: 330 },
+      { id: "S3", x: 620, attachY: 430.5, cloudEdgeY: 335 },
     ],
   },
   {
@@ -61,7 +61,7 @@ const LETTERS: LetterSpec[] = [
     core: { x: 58, y: 211, w: 363, h: 308 },
     target: { x: 785, y: 473, w: 104, h: 86 },
     scaleX: 1.026,
-    strings: [{ id: "S4", x: 852, attachY: 474.1, cloudEdgeY: 376 }],
+    strings: [{ id: "S4", x: 852, attachY: 475, cloudEdgeY: 376 }],
   },
   {
     id: "E2",
@@ -72,8 +72,8 @@ const LETTERS: LetterSpec[] = [
     offsetX: 4,
     offsetY: 4,
     strings: [
-      { id: "S5", x: 914, attachY: 457.0, cloudEdgeY: 374 },
-      { id: "S6", x: 985, attachY: 444.5, cloudEdgeY: 379 },
+      { id: "S5", x: 914, attachY: 463.5, cloudEdgeY: 374 },
+      { id: "S6", x: 985, attachY: 449, cloudEdgeY: 379 },
     ],
   },
   {
@@ -84,8 +84,8 @@ const LETTERS: LetterSpec[] = [
     scaleX: 1.068,
     offsetX: 11,
     strings: [
-      { id: "S7", x: 1040, attachY: 499.3, cloudEdgeY: 366 },
-      { id: "S8", x: 1069, attachY: 570.3, cloudEdgeY: 348 },
+      { id: "S7", x: 1040, attachY: 501, cloudEdgeY: 366 },
+      { id: "S8", x: 1069, attachY: 567.5, cloudEdgeY: 348 },
     ],
   },
 ];
@@ -105,13 +105,11 @@ export default function ExcelWordmark() {
     const pngLeft = coreLeft - spec.core.x * scale * sx;
     const pngTop = spec.target.y + dy - spec.core.y * scale;
 
-    // Express string attachments in letter-relative coordinates so they follow any letter move
+    // Strings are vertical; attachY is where each one meets solid letter metal
     const strings = (spec.strings ?? []).map((st) => {
-      const localX = (st.x - dx - pngLeft) / pngW;
-      const localY = (st.attachY - dy - pngTop) / pngH;
       const topY = STRING_TOP_Y - BOX_Y;
       const mobTopY = MOBILE_STRING_TOP_Y - BOX_Y;
-      const endY = pngTop + localY * pngH - BOX_Y;
+      const endY = st.attachY - BOX_Y;
       const span = Math.max(endY - topY, 1);
       const mobSpan = Math.max(endY - mobTopY, 1);
       const emergeT = Math.min(Math.max((st.cloudEdgeY - STRING_TOP_Y - 1) / span, 0), 0.72);
@@ -123,7 +121,7 @@ export default function ExcelWordmark() {
         topX: st.x - BOX_X,
         topY,
         mobTopY,
-        endX: pngLeft + localX * pngW - BOX_X,
+        endX: st.x - BOX_X, // same x as the top, so the string hangs straight
         endY,
         emergeT,
         fadeEndT,
@@ -177,9 +175,9 @@ export default function ExcelWordmark() {
             >
               <stop offset="0%" stopColor="#f6cbe3" stopOpacity="0" />
               <stop offset={`${(s.emergeT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0" />
-              <stop offset={`${(s.fadeEndT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0.34" />
-              <stop offset="90%" stopColor="#f9d8eb" stopOpacity="0.46" />
-              <stop offset="100%" stopColor="#fdebf5" stopOpacity="0.52" />
+              <stop offset={`${(s.fadeEndT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0.46" />
+              <stop offset="90%" stopColor="#f9d8eb" stopOpacity="0.64" />
+              <stop offset="100%" stopColor="#fdebf5" stopOpacity="0.8" />
             </linearGradient>
           ))}
         </defs>
@@ -225,9 +223,9 @@ export default function ExcelWordmark() {
             >
               <stop offset="0%" stopColor="#f6cbe3" stopOpacity="0" />
               <stop offset={`${(s.mobEmergeT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0" />
-              <stop offset={`${(s.mobFadeEndT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0.34" />
-              <stop offset="90%" stopColor="#f9d8eb" stopOpacity="0.46" />
-              <stop offset="100%" stopColor="#fdebf5" stopOpacity="0.52" />
+              <stop offset={`${(s.mobFadeEndT * 100).toFixed(1)}%`} stopColor="#f6cbe3" stopOpacity="0.46" />
+              <stop offset="90%" stopColor="#f9d8eb" stopOpacity="0.64" />
+              <stop offset="100%" stopColor="#fdebf5" stopOpacity="0.8" />
             </linearGradient>
           ))}
         </defs>
@@ -261,6 +259,9 @@ export default function ExcelWordmark() {
             top: `${((pngTop - BOX_Y) / BOX_H) * 100}%`,
             width: `${(pngW / BOX_W) * 100}%`,
             height: `${(pngH / BOX_H) * 100}%`,
+            filter: id === "L"
+              ? "saturate(0.95) brightness(1.22) hue-rotate(8deg)"
+              : "saturate(0.72) brightness(1.28) hue-rotate(-10deg)",
           }}
         />
       ))}

@@ -244,12 +244,53 @@ void main() {
     floorCol += hue * intensity * 0.92;
     floorCol += mix(hue, vec3(0.9, 0.85, 1.0), 0.15) * filaments * 0.88;
     floorCol += mix(CYAN, vec3(0.32, 0.68, 1.0), 0.22) * cyanWisp;
+
+    // Soft warped purple/magenta swirls add depth to the glossy obsidian floor.
+    float swirlAngle = atan(p.y, p.x + 0.0001);
+    float swirlNoise = fbm(q * vec2(3.0, 5.0) + vec2(13.4, -7.2));
+    float swirlPhase = swirlAngle * 3.6 - r * 15.0 + (swirlNoise - 0.5) * 4.2;
+    float swirlWave = 0.5 + 0.5 * sin(swirlPhase);
+    float swirlBands = pow(smoothstep(0.35, 0.92, swirlWave), 1.25);
+    float swirlExtent = smoothstep(0.13, 0.25, r) * (1.0 - smoothstep(0.67, 0.91, r));
+    float swirls = swirlBands * swirlExtent * (0.28 + 0.72 * neb2);
+    float swirlShade = smoothstep(0.58, 0.96, 0.5 + 0.5 * sin(swirlPhase - 1.1)) * swirlExtent;
+    vec3 swirlColor = mix(vec3(0.20, 0.08, 0.46), vec3(0.39, 0.065, 0.36), smoothstep(0.35, 0.72, neb));
+    floorCol *= 1.0 - swirlShade * 0.28;
+
+    // Long, low-contrast vertical reflections break up the broad pink floor spill.
+    float reflectionFade = (1.0 - smoothstep(-0.08, 0.10, p.y)) * exp(max(-p.y - 0.30, 0.0) * -0.35);
+    float reflectionWobble = 0.008 * sin(p.y * 8.0 + swirlNoise * 5.0);
+    float centerReflection = exp(-pow((p.x - 0.024 - reflectionWobble) / 0.062, 2.0));
+    float leftReflection = exp(-pow((p.x + 0.20 + reflectionWobble * 0.5) / 0.047, 2.0));
+    float rightReflection = exp(-pow((p.x - 0.19 + reflectionWobble * 0.5) / 0.052, 2.0));
+    float farLeftReflection = exp(-pow((p.x + 0.31 + reflectionWobble * 0.35) / 0.040, 2.0));
+    float farRightReflection = exp(-pow((p.x - 0.30 + reflectionWobble * 0.35) / 0.042, 2.0));
+    float reflectionGrain = 0.55 + 0.45 * fbm(p * vec2(10.0, 2.6) + vec2(4.3, 19.0));
+    float softReflections = (centerReflection * 0.62 + (leftReflection + rightReflection) * 0.40
+                           + (farLeftReflection + farRightReflection) * 0.25)
+                          * reflectionFade * reflectionGrain;
+
     floorCol *= (1.0 - clamp(grooveMask + centerSeam, 0.0, 0.84));
+    // Darken the glass base before adding luminous rings, swirls, and reflections.
+    float outerFloorTone = mix(0.32, 0.43, smoothstep(-0.20, 0.20, p.x));
+    float sideGlassFade = mix(1.0, outerFloorTone, smoothstep(0.16, 0.55, abs(p.x)));
+    floorCol *= sideGlassFade;
+    floorCol = pow(max(floorCol, vec3(0.0)), vec3(1.24));
+
+    floorCol += swirlColor * swirls * sideGlassFade * 1.16;
+    floorCol += vec3(0.26, 0.12, 0.45) * softReflections * sideGlassFade * 0.74;
+    floorCol += vec3(0.46, 0.12, 0.32) * centerReflection * reflectionFade * reflectionGrain * 0.20;
+
     floorCol += ringCol * innerRing;
     floorCol += mix(vec3(0.92, 0.52, 0.82), vec3(1.0, 0.88, 0.96), 0.55) * (bevel1 + bevel2);
     floorCol += mix(hue * 1.15 + vec3(0.14, 0.08, 0.18), vec3(0.94, 0.72, 0.92), 0.32) * midRing;
-    floorCol += mix(hue * 1.1 + vec3(0.18, 0.12, 0.22), CYAN * 0.9 + vec3(0.24), smoothstep(0.38, 0.62, abs(p.x))) * outerRing1 * (0.34 + 0.48 * edges + 0.26 * intensity);
+    floorCol += mix(hue * 1.1 + vec3(0.18, 0.12, 0.22), CYAN * 0.9 + vec3(0.24), smoothstep(0.38, 0.62, abs(p.x))) * outerRing1 * (0.34 + 0.48 * edges + 0.26 * intensity) * 0.45;
     floorCol += mix(hue * 1.1 + vec3(0.10, 0.08, 0.14), CYAN * 0.65 + vec3(0.12), smoothstep(0.35, 0.70, abs(p.x))) * outerRing2 * (0.28 + 0.36 * edges);
+    vec3 perimeterGlowColor = mix(vec3(0.55, 0.20, 0.78), vec3(0.24, 0.58, 0.90), smoothstep(0.20, 0.60, abs(p.x)));
+    float innerRingGlow = ring(r, 0.141, 0.012, rFw) * 0.20;
+    float outerRingGlow = ring(r, 0.585, 0.014, rFw) * 0.22;
+    float farRingGlow = ring(r, 0.820, 0.016, rFw) * 0.14;
+    floorCol += perimeterGlowColor * (innerRingGlow + (outerRingGlow + farRingGlow) * 0.45);
     floorCol += poolCol * pool;
 
     // Glossy magenta-pink center glow + anisotropic specular reflection streaks across foreground
@@ -258,7 +299,7 @@ void main() {
     float spillY = max(-p.y - 0.04, 0.0);
     float spillDist = p.x * p.x * 4.0 + spillY * spillY * 10.5;
     float floorSpill = exp(-spillDist) * smoothstep(0.02, -0.08, p.y);
-    floorCol += mix(vec3(0.66, 0.12, 0.46), vec3(1.00, 0.30, 0.66), exp(-r * 2.6)) * floorSpill * 0.54;
+    floorCol += mix(vec3(0.54, 0.12, 0.52), vec3(0.88, 0.28, 0.70), exp(-r * 2.6)) * floorSpill * 0.30;
 
     float bxRef = (p.x - 0.024) / 0.044;
     float sxL = (p.x + 0.25) / 0.032;
@@ -270,12 +311,13 @@ void main() {
 
     // Warm crimson-magenta glossy sheen flanking the central ring (matches mockup reflections)
     float ringSpill = exp(-((r - 0.28) * (r - 0.28)) / 0.022) * smoothstep(0.05, -0.14, p.y) * (0.45 + 0.55 * specRipple);
-    floorCol += vec3(0.92, 0.22, 0.56) * ringSpill * 0.32;
+    floorCol += vec3(0.92, 0.22, 0.56) * ringSpill * 0.22;
 
+    float textShadow = 0.0;
     // Perspective-projected EXCEL shadow / reflection on the foreground floor (soft blur, ~60% strength)
     if (uHasText > 0.5 && p.y < -0.02 && p.y > -0.56) {
       float desktopMix = smoothstep(0.5, 1.3, aspect);
-      float ty = (-p.y - 0.062) / 0.440;
+      float ty = (-p.y - 0.050) / 0.405;
       float desktopTxScale = mix(0.66, 0.475, desktopMix);
       float desktopTxOffset = mix(0.0, 0.065, desktopMix);
       float txScale = mix(desktopTxScale, 0.325, uMobile);
@@ -300,93 +342,111 @@ void main() {
                     + texture(uTextTex, clamp(tuv + vec2( 0.0, -r2.y * 1.45), 0.0, 1.0)).a) * 0.06;
         float shFade = smoothstep(-0.02, 0.10, ty) * (1.0 - smoothstep(0.82, 1.02, ty));
         float shadow = clamp(textAlpha * 1.38, 0.0, 1.0) * shFade;
-        floorCol *= (1.0 - 0.64 * shadow);
+        floorCol *= (1.0 - 0.88 * shadow);
+        textShadow = shadow;
       }
     }
 
     // Glossy specular glint reflecting across the shadowed center floor (like wet obsidian)
-    floorCol += vec3(1.00, 0.72, 0.88) * beamRefl * 0.42;
+    floorCol += vec3(1.00, 0.72, 0.88) * beamRefl * 0.18;
 
     float horizonFade = smoothstep(0.045, 0.075, below);
     float distFade    = exp(-max(z - 1.05, 0.0) * 1.3);
     float nearFade    = mix(0.5, 1.0, smoothstep(0.3, 0.8, z));
     floorCol *= horizonFade * mix(0.08, 1.0, distFade) * nearFade;
 
+    // Mockup accents, placed in 1600x900 stage pixels: side veins, crimson sheen, glints
+    {
+      vec2 s = vec2((uv.x - 0.5) * ax * 900.0 + 800.0, (1.0 - uv.y) * 900.0);
+      vec2 warp = vec2(fbm(s / vec2(90.0, 30.0)), fbm(s / vec2(90.0, 30.0) + 7.3)) - 0.5;
+      vec2 v = s / vec2(62.0, 17.0) + warp * 3.2;
+      float veins = pow(ridged(v), 3.0) * 1.5 + pow(ridged(v * 2.3 + 4.0), 5.0);
+      vec2 dl = (s - vec2(205.0, 826.0)) / vec2(150.0, 40.0);
+      vec2 dr = (s - vec2(1320.0, 830.0)) / vec2(165.0, 40.0);
+      float left = exp(-dot(dl, dl));
+      float right = exp(-dot(dr, dr));
+      floorCol += vec3(0.08, 0.62, 0.80) * veins * (left + right * 0.9) * 1.15;
+      floorCol += vec3(0.02, 0.09, 0.15) * (left + right);
+
+      vec2 dc = (s - vec2(1110.0, 812.0)) / vec2(230.0, 38.0);
+      floorCol += vec3(0.95, 0.10, 0.18) * exp(-dot(dc, dc)) * (0.45 + veins * 0.7);
+
+      float spread = smoothstep(760.0, 790.0, s.y) * (1.0 - smoothstep(380.0, 720.0, abs(s.x - 800.0)));
+      float glint = step(0.996, hash12(floor(s / vec2(3.0, 2.0)))) * noise(s / vec2(40.0, 14.0));
+      floorCol += vec3(0.85, 0.55, 0.90) * glint * spread * 0.35;
+      floorCol += vec3(0.40, 0.14, 0.45) * pow(ridged(v * 1.6 + 11.0), 4.0) * spread * 0.30;
+    }
+
+    floorCol *= 1.0 - 0.55 * textShadow;
+
     col += floorCol;
   }
 
-  /* ================= CENTRAL FALLING LIGHT RAYS ================= */
+       /* ================= CENTRAL FALLING LIGHT RAYS ================= */
   vec3 beamCol = vec3(0.0);
   float beamFront = 0.0;
   {
     float bx = (uv.x - 0.5) * ax;
-    float bxCol = bx - 0.00111; // centered at x=801 (column x=674..928)
-    float bxCore = bx - 0.03556; // brightest core at x=832
-    if (uv.y > poolY - 0.02 && abs(bxCol) < 0.22) {
+    float bxCol = bx - 0.00111;   // column centre (x=801)
+    float bxCore = bx - 0.03556;  // bright spine (x=832)
+    if (uv.y > poolY - 0.02 && abs(bxCol) < 0.20) {
+      float tb = clamp((uv.y - poolY) / (1.0 - poolY), 0.0, 1.0); // 0 at pool, 1 at top
       float vMask = smoothstep(poolY - 0.016, poolY + 0.016, uv.y);
+      float yPool = exp(-tb / 0.20);
+      float ym = uMotion * 0.08;
 
-      // Dense, natural multi-frequency falling light rays with gentle vertical shimmer
-      float yDrift = uv.y * 1.4 + uMotion * 0.12;
-      float r1 = pow(noise(vec2(bxCol * 75.0,  yDrift * 0.45)), 2.0);
-      float r2 = pow(noise(vec2(bxCol * 185.0 + 17.3, -yDrift * 0.55)), 2.8);
-      float r3 = pow(noise(vec2(bxCol * 380.0 + 43.1,  yDrift * 0.35)), 3.6);
-      float r4 = pow(noise(vec2(bxCol * 680.0 + 89.7, -yDrift * 0.50)), 4.2);
-      float r5 = pow(noise(vec2(bxCol * 1050.0 + 131.2, yDrift * 0.30)), 4.8);
-      float rays = r1 * 0.38 + r2 * 0.48 + r3 * 0.58 + r4 * 0.62 + r5 * 0.55;
+      // Three scales of distinct vertical bars (crisp edges, dark gaps)
+      float uA = bxCol * 95.0;
+      float cA = floor(uA); float fA = uA - cA;
+      float bA = smoothstep(0.0, 0.18, fA) * (1.0 - smoothstep(0.72, 1.0, fA))
+               * pow(smoothstep(0.30, 0.95, noise(vec2(cA, uv.y * 0.9 + ym))), 0.8)
+               * (0.55 + 0.45 * hash12(vec2(cA * 1.7, 3.1)));
 
-      // Uneven vertical breakup so outer sides fade organically into broken light threads (no box edges)
-      float sideBreak = smoothstep(0.22, 0.74, noise(vec2(bxCol * 42.0 + 6.7, uv.y * 2.2 - 0.04 * uMotion)));
-      float edgeHair  = pow(noise(vec2(bxCol * 240.0 + 13.1, uv.y * 0.75 + 0.03 * uMotion)), 2.6);
-      float yTop  = smoothstep(0.60, 0.98, uv.y);
-      float yPool = exp(-max(uv.y - poolY, 0.0) / 0.13);
+      float uB = bxCol * 210.0 + 41.3;
+      float cB = floor(uB); float fB = uB - cB;
+      float bB = smoothstep(0.0, 0.18, fB) * (1.0 - smoothstep(0.72, 1.0, fB))
+               * pow(smoothstep(0.30, 0.95, noise(vec2(cB, uv.y * 0.7 + ym + 41.3))), 1.2)
+               * (0.55 + 0.45 * hash12(vec2(cB * 1.7 + 41.3, 3.1)));
 
-      // Envelope: narrow radiant white-pink spine (x=832), soft uneven wide curtain & broken side streaks
-      float spineTight = exp(-bxCore * bxCore / 0.00022);
-      float spineHalo  = exp(-bxCore * bxCore / 0.0015);
-      float curtain = exp(-bxCol * bxCol / 0.0155);
-      float atmo    = exp(-bxCol * bxCol / 0.0280) * 0.13;
-      float sideThreadL = exp(-pow((bxCol + 0.124) / 0.020, 2.0)) * (0.18 + 0.82 * sideBreak) * (0.35 + 0.85 * edgeHair);
-      float sideThreadR = exp(-pow((bxCol - 0.122) / 0.020, 2.0)) * (0.16 + 0.84 * sideBreak) * (0.35 + 0.85 * edgeHair);
-      float outerFade = 1.0 - smoothstep(0.118, 0.178 + 0.022 * (sideBreak - 0.5), abs(bxCol));
+      float uC = bxCol * 420.0 + 77.7;
+      float cC = floor(uC); float fC = uC - cC;
+      float bC = smoothstep(0.0, 0.18, fC) * (1.0 - smoothstep(0.72, 1.0, fC))
+               * pow(smoothstep(0.30, 0.95, noise(vec2(cC, uv.y * 0.5 + ym + 77.7))), 2.0)
+               * (0.55 + 0.45 * hash12(vec2(cC * 1.7 + 77.7, 3.1)));
 
-      float coreVert = 0.48 + 1.25 * yTop + 1.45 * yPool;
-      float sideVert = (0.34 + 0.58 * yTop + 0.90 * yPool) * (0.52 + 0.48 * sideBreak);
+      float rays = 0.62 * bA + 0.55 * bB + 0.45 * bC;
 
-      // Soft, reflected inverted cloud inside the beam (wider at top, tapering smoothly downward, pale pink)
-      float rfx = (bx - 0.03222) / 0.05650;
-      float rfy = (uv.y - 0.23778) / 0.07330;
-      float rfInBox = smoothstep(1.0, 0.62, abs(rfx)) * smoothstep(1.0, 0.65, abs(rfy));
-      float rfNoise = fbm(vec2(rfx * 1.4, rfy * 1.6) + 3.4) - 0.5;
-      float rfNoise2 = fbm3(vec2(rfx * 2.5 + 7.1, rfy * 2.4 - 2.3)) - 0.5;
-      float rfSoftCurve = rfy - 0.16 * rfx * rfx + rfNoise * 0.16;
-      // Distinct wide upper shoulders (~full width at top y=620..670) tapering smoothly to bottom tip
-      float rfTaper = mix(0.28, 1.00, smoothstep(-0.92, 0.48, rfSoftCurve));
-      float dReflOuter = length(vec2(rfx / rfTaper, (rfy - 0.04 + rfNoise * 0.10) / 0.90));
-      float dReflUpper = length(vec2((rfx + 0.04) / 0.98, (rfSoftCurve - 0.28) / 0.50));
-      float dReflLower = length(vec2((rfx - 0.04) / 0.62, (rfSoftCurve + 0.28) / 0.50));
-      float cloudOuter = smoothstep(1.02, 0.24, dReflOuter);
-      float cloudUpperFold = smoothstep(0.98, 0.30, dReflUpper) * smoothstep(0.75, 0.12, rfSoftCurve);
-      float cloudLowerFold = smoothstep(0.96, 0.22, dReflLower);
-      float foldGlow = (smoothstep(0.96, 0.58, dReflUpper) * smoothstep(0.26, 0.64, dReflUpper)
-                      + smoothstep(0.94, 0.52, dReflLower) * smoothstep(0.20, 0.58, dReflLower) * 0.85)
-                     * smoothstep(0.55, -0.35, rfy);
-      float rfBody = clamp((cloudOuter * 0.52 + cloudUpperFold * 0.58 + cloudLowerFold * 0.52) * (0.85 + 0.30 * rfNoise2), 0.0, 1.0) * rfInBox;
-      float rfHighlight = clamp(foldGlow * 0.68, 0.0, 1.0) * rfInBox;
+      // Outer streaks end at random heights
+      float lenR = hash12(vec2(floor(bxCol * 150.0), 3.7));
+      float reach = 0.35 + 0.65 * lenR;
+      float edgeDist = smoothstep(0.05, 0.12, abs(bxCol));
+      float keep = 1.0 - edgeDist * smoothstep(reach, reach + 0.25, tb);
 
-      // White-pink core + rich rose-pink rays with fine internal vertical light fibers
+      // Outer bars: dim up high, bright near the pool. Hard outer edge at about +-0.135
+      float outerAmp = 0.07 + 1.15 * pow(yPool, 1.2);
+      float outerEdge = 1.0 - smoothstep(0.128, 0.142, abs(bxCol));
+
+      // Inner band around the spine: narrow in the middle, wider at top and near the pool
+      float cenW = 0.017 + 0.018 * smoothstep(0.5, 0.95, uv.y) + 0.020 * yPool;
+      float cen = exp(-(bxCore * bxCore) / (2.0 * cenW * cenW));
+      float centerAmp = 0.20 + 1.0 * yPool;
+
+      // White-pink spine
+      float spineT = exp(-bxCore * bxCore / 0.00030);
+      float spineH = exp(-bxCore * bxCore / 0.0032);
+      float coreVert = 0.55 + 0.9 * smoothstep(0.6, 0.98, uv.y) + 1.2 * yPool;
+
       vec3 rayCore  = vec3(1.00, 0.92, 0.97);
       vec3 rayMid   = vec3(0.98, 0.40, 0.74);
-      vec3 rayOuter = vec3(0.84, 0.34, 0.76);
+      vec3 rayOuter = vec3(0.80, 0.32, 0.72);
       float edgeMix = smoothstep(0.025, 0.13, abs(bxCol));
-      vec3 rayCol = mix(rayMid, rayOuter, edgeMix);
+      vec3 rc = mix(rayMid, rayOuter, edgeMix);
 
-      vec3 sideCol = rayCol * ((curtain * rays * 0.88 + (sideThreadL + sideThreadR) * (0.38 + 0.62 * rays) + atmo) * sideVert * outerFade);
-      float spineRayTex = 0.74 + 0.40 * rays;
-      vec3 spineCol = mix(rayMid, rayCore, clamp(spineTight * 0.88, 0.0, 1.0)) * ((spineTight * 1.15 * spineRayTex + spineHalo * 0.34) * coreVert);
-      vec3 rfCol = mix(vec3(0.98, 0.56, 0.80), vec3(1.00, 0.84, 0.93), clamp(rfHighlight + spineTight * 0.20, 0.0, 1.0));
+      beamCol = rc * (rays * (outerAmp * outerEdge * keep + centerAmp * cen * 1.3));
+      float sp = clamp(spineT * 0.9, 0.0, 1.0);
+      beamCol += mix(rayMid, rayCore, sp) * ((spineT * (0.55 + 0.7 * rays) + spineH * 0.22) * coreVert);
+      beamCol *= vMask;
 
-      beamCol = (sideCol * 0.94 + spineCol + rfCol * (rfBody * 0.42 + rfHighlight * 0.34)) * vMask;
-      // Only the narrow bright core passes in front of the clouds; wider beam/glow stays behind
       beamFront = smoothstep(0.028, 0.007, abs(bxCore));
     }
   }
@@ -451,6 +511,31 @@ void main() {
   }
 
   col += beamCol * beamFront;
+
+  /* faint inverted cloud inside the lower beam: soft overlapping puffs with lit lower rims */
+  {
+    vec2 s = vec2((uv.x - 0.5) * ax * 900.0 + 800.0, (1.0 - uv.y) * 900.0);
+    if (abs(s.x - 828.0) < 80.0 && abs(s.y - 692.0) < 100.0) {
+      float drift = uCloudMotion * 0.10;
+      vec2 w = s + (vec2(fbm(s / 17.0 + drift), fbm(s / 17.0 + 8.0 - drift)) - 0.5) * 16.0;
+      vec3 puffs[9] = vec3[9](
+        vec3(800.0, 658.0, 17.0), vec3(793.0, 677.0, 16.0), vec3(819.0, 678.0, 22.0),
+        vec3(849.0, 689.0, 19.0), vec3(863.0, 695.0, 10.0), vec3(810.0, 704.0, 18.0),
+        vec3(836.0, 706.0, 20.0), vec3(845.0, 727.0, 13.0), vec3(832.0, 740.0, 14.0));
+      float body = 0.0;
+      float rim = 0.0;
+      for (int i = 0; i < 9; i++) {
+        vec2 d = w - puffs[i].xy;
+        float q = length(d) / puffs[i].z;
+        float inside = 1.0 - smoothstep(0.82, 1.08, q);
+        float edge = smoothstep(0.45, 0.92, q) * inside * smoothstep(-0.2, 0.8, d.y / puffs[i].z);
+        body = body + inside * (1.0 - body) * 0.34;
+        rim = max(rim * (1.0 - inside * 0.45), edge);
+      }
+      float grain = 0.65 + 0.7 * fbm(s / 9.0 + drift);
+      col += (vec3(0.50, 0.17, 0.32) * body + vec3(0.62, 0.40, 0.50) * rim) * grain * 1.05;
+    }
+  }
 
   /* ================= LIGHT SCATTER ================= */
   vec2 bs = vec2((uv.x - 0.5) * ax, uv.y - poolY);
