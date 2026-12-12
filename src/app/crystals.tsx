@@ -90,40 +90,12 @@ const CRYSTALS: CrystalSpec[] = [
   },
 ];
 
-const MOBILE_CRYSTALS = [
-  {
-    id: "M1",
-    src: c1Img,
-    left: "30px",
-    topPct: 14.5,
-    w: 36,
-    h: 35,
-    swayDeg: "0.85deg",
-    swayDur: "9.4s",
-    swayDelay: "-1.2s",
-  },
-  {
-    id: "M2",
-    src: c2Img,
-    left: "76px",
-    topPct: 11.5,
-    w: 22,
-    h: 21,
-    swayDeg: "1.0deg",
-    swayDur: "7.8s",
-    swayDelay: "-4.5s",
-  },
-  {
-    id: "M4",
-    src: c4Img,
-    right: "32px",
-    topPct: 13.0,
-    w: 34,
-    h: 35,
-    swayDeg: "0.75deg",
-    swayDur: "10.8s",
-    swayDelay: "-5.1s",
-  },
+const COMPACT_CRYSTALS = [
+  { id: "C1", x: 8 },
+  { id: "C2", x: 23 },
+  { id: "C3", x: 40 },
+  { id: "C4", x: 75 },
+  { id: "C5", x: 92 },
 ] as const;
 
 /** Renders the hanging polyhedron crystals (C1-C5 desktop, smaller edge crystals on mobile). */
@@ -132,7 +104,7 @@ export default function Crystals() {
     <>
       <div
         aria-hidden="true"
-        className="hidden md:block portrait-tablet-desktop-crystals pointer-events-none select-none absolute inset-0 z-10"
+        className="scene-crystals-wide pointer-events-none select-none absolute inset-0 z-10"
         style={{ containerType: "size" }}
       >
         <style>{`
@@ -202,25 +174,32 @@ export default function Crystals() {
         })}
       </div>
 
-      {/* Mobile crystals (< md): smaller edge crystals above clouds */}
+      {/* Compact layouts keep all five crystals in the safe band above the cloud. */}
       <div
         aria-hidden="true"
-        className="md:hidden portrait-tablet-mobile-crystals fixed inset-0 z-10 pointer-events-none select-none"
+        className="scene-crystals-compact pointer-events-none select-none absolute inset-0 z-10"
+        style={{ containerType: "size" }}
       >
-        {MOBILE_CRYSTALS.map((c) => (
+        {COMPACT_CRYSTALS.map(({ id, x }) => {
+          const crystal = CRYSTALS.find((item) => item.id === id)!;
+          const width = crystal.cropW * PX_TO_CQW;
+          const height = crystal.cropH * PX_TO_CQW;
+          const halfHeight = height / 2;
+          return (
           <div
-            key={c.id}
-            data-mobile-crystal-group={c.id}
-            className="crystal-sway absolute top-0 w-0"
+            key={id}
+            data-crystal-group={id}
+            data-compact-x={x}
+            className="crystal-sway compact-crystal-sway absolute top-0 w-0"
             style={
               {
-                ...("left" in c ? { left: c.left } : { right: c.right }),
+                left: `var(--compact-crystal-left, ${x}%)`,
                 height: "100%",
                 transformOrigin: "top center",
                 mixBlendMode: "screen",
-                "--sway-deg": c.swayDeg,
-                "--sway-dur": c.swayDur,
-                "--sway-delay": c.swayDelay,
+                "--sway-deg": crystal.swayDeg,
+                "--sway-dur": crystal.swayDur,
+                "--sway-delay": crystal.swayDelay,
               } as React.CSSProperties & {
                 "--sway-deg": string;
                 "--sway-dur": string;
@@ -231,30 +210,32 @@ export default function Crystals() {
             <div
               style={{
                 position: "absolute",
-                left: "-0.5px",
+                left: "var(--compact-crystal-cord-left, -0.5px)",
                 top: 0,
                 width: "1px",
-                height: `calc(${c.topPct}% + 3px)`,
+                height: `var(--compact-crystal-cord-height, calc(var(--compact-crystal-center-y, clamp(11%, calc(30svh - 20vw), 15%)) - min(${halfHeight}cqw, 27px, var(--compact-crystal-half, 27px))))`,
                 background:
                   "linear-gradient(180deg, rgba(215, 190, 225, 0.18) 0%, rgba(232, 200, 232, 0.42) 85%, rgba(248, 218, 240, 0.54) 100%)",
               }}
             />
             <Image
-              src={c.src}
+              src={crystal.src}
               alt=""
-              data-mobile-crystal={c.id}
+              data-crystal={id}
               className="max-w-none select-none pointer-events-none"
               style={{
                 position: "absolute",
-                left: `${-c.w / 2}px`,
-                top: `${c.topPct}%`,
-                width: `${c.w}px`,
-                height: `${c.h}px`,
+                left: "var(--compact-crystal-image-left, 50%)",
+                top: `var(--compact-crystal-top, calc(var(--compact-crystal-center-y, clamp(11%, calc(30svh - 20vw), 15%)) - min(${halfHeight}cqw, 27px, var(--compact-crystal-half, 27px))))`,
+                width: `var(--compact-crystal-width, min(${width}cqw, 54px, var(--compact-crystal-max, 54px)))`,
+                height: `var(--compact-crystal-height, min(${height}cqw, 54px, var(--compact-crystal-max, 54px)))`,
+                transform: "translateX(-50%)",
                 mixBlendMode: "screen",
               }}
             />
           </div>
-        ))}
+          );
+        })}
       </div>
     </>
   );

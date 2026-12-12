@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import textImg from "./assets/text.webp";
 import cloudsImg from "./assets/clouds.webp";
 import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
+import { getSceneLayout, type SceneLayout } from "./scene-layout";
 
 const CONFIG = {
   horizon: 0.2295,
@@ -49,6 +50,8 @@ precision highp float;
 uniform vec2  uRes;
 uniform float uTime;
 uniform float uMobile;
+uniform float uLayout;
+uniform float uWispEnabled;
 uniform float uMotion;
 uniform float uDpr;
 uniform float uHorizon;
@@ -56,6 +59,8 @@ uniform float uCamH;
 uniform float uExposure;
 uniform float uCloudMotion;
 uniform float uCloudAnimate;
+uniform float uReflectionEnabled;
+uniform float uNavBottom;
 uniform sampler2D uTextTex;
 uniform float uHasText;
 uniform sampler2D uCloudsTex;
@@ -138,10 +143,17 @@ void main() {
   vec2 frag = gl_FragCoord.xy;
   vec2 uv = frag / uRes;
   float aspect = uRes.x / uRes.y;
+  float compactLayout = step(0.5, uLayout);
   float t = uTime;
 
   float fit = pow(min(1.0, aspect / 1.78), 0.55);
   float ax = aspect / fit;
+  float compactProgress = clamp((aspect - 0.75) / 0.70, 0.0, 1.0);
+  float responsiveCloudRatio = mix(0.96, 0.90, smoothstep(0.75, 0.80, aspect));
+  responsiveCloudRatio = mix(responsiveCloudRatio, 859.0 / 1600.0, smoothstep(1.35, 1.45, aspect));
+  float responsiveCloudTop = mix(0.30, 0.3101, compactProgress);
+  float sceneScaleX = mix(1.0, responsiveCloudRatio * ax / 0.9544444, compactLayout);
+  float floorAx = mix(ax, ax / sceneScaleX, compactLayout);
 
   float poolY = uHorizon - uCamH;
   vec3 col = vec3(0.0);
@@ -149,11 +161,11 @@ void main() {
 
   /* ================= FLOOR ================= */
   float zSafe = min(uCamH / max(below, 0.035), 4.0);
-  float rSafe = length(vec2((uv.x - 0.5) * ax * zSafe, zSafe - 1.0));
+  float rSafe = length(vec2((uv.x - 0.5) * floorAx * zSafe, zSafe - 1.0));
   float rFw = clamp(fwidth(rSafe), 0.0, 0.25);
-  if (below > 0.040) {
+  if ((compactLayout < 0.5 && below > 0.040) || (compactLayout > 0.5 && below > 0.0)) {
     float z = zSafe;
-    vec2 p = vec2((uv.x - 0.5) * ax * z, z - 1.0);
+    vec2 p = vec2((uv.x - 0.5) * floorAx * z, z - 1.0);
     float r = length(p);
     vec2 q = p + vec2(t * 0.731, t * 0.417);
 
@@ -315,7 +327,7 @@ void main() {
 
     float textShadow = 0.0;
     // Perspective-projected EXCEL shadow / reflection on the foreground floor (soft blur, ~60% strength)
-    if (uHasText > 0.5 && p.y < -0.02 && p.y > -0.56) {
+    if (uHasText > 0.5 && uReflectionEnabled > 0.5 && p.y < -0.02 && p.y > -0.56) {
       float desktopMix = smoothstep(0.5, 1.3, aspect);
       float ty = (-p.y - 0.050) / 0.405;
       float desktopTxScale = mix(0.66, 0.475, desktopMix);
@@ -350,7 +362,11 @@ void main() {
     // Glossy specular glint reflecting across the shadowed center floor (like wet obsidian)
     floorCol += vec3(1.00, 0.72, 0.88) * beamRefl * 0.18;
 
-    float horizonFade = smoothstep(0.045, 0.075, below);
+    float horizonFade = mix(
+      smoothstep(0.045, 0.075, below),
+      smoothstep(0.0, 0.085, below),
+      compactLayout
+    );
     float distFade    = exp(-max(z - 1.05, 0.0) * 1.3);
     float nearFade    = mix(0.5, 1.0, smoothstep(0.3, 0.8, z));
     floorCol *= horizonFade * mix(0.08, 1.0, distFade) * nearFade;
@@ -387,11 +403,12 @@ void main() {
   float beamFront = 0.0;
   {
     float bx = (uv.x - 0.5) * ax;
-    float bxCol = bx - 0.00111; // centered at x=801 (column x=674..928)
+    float beamScale = sceneScaleX;
+    float bxCol = (bx - 0.00111) / beamScale; // scale with the cloud instead of independently
     float beamY = (1.0 - uv.y) * 900.0;
     float coreShiftPx = mix(4.0, 5.0, smoothstep(20.0, 150.0, beamY));
     coreShiftPx = mix(coreShiftPx, 8.0, smoothstep(150.0, 600.0, beamY));
-    float bxCore = bx - 0.03556 - coreShiftPx / 900.0;
+    float bxCore = (bx - (0.03556 + coreShiftPx / 900.0) * beamScale) / beamScale;
     if (uv.y > poolY - 0.02 && abs(bxCol) < 0.30) {
       float vMask = smoothstep(poolY - 0.016, poolY + 0.016, uv.y);
 
@@ -429,7 +446,15 @@ void main() {
       coreRightPx = mix(coreRightPx, 15.0, y700CorePinch);
       float coreScale = mix(0.82, 0.90, smoothstep(20.0, 150.0, beamY));
       coreScale = mix(coreScale, 0.95, lowerCoreMix);
-      float coreSigma = bxCore < 0.0 ? coreLeftPx * coreScale / 900.0 : coreRightPx * coreScale / 900.0;
+      float responsiveCoreScale = 1.0;
+      if (aspect < 1.45) {
+        responsiveCoreScale = 0.75;
+      } else if (aspect < 1.60) {
+        responsiveCoreScale = mix(0.75, 0.85, smoothstep(1.45, 1.60, aspect));
+      } else if (aspect < 1.70) {
+        responsiveCoreScale = mix(0.85, 1.0, smoothstep(1.60, 1.70, aspect));
+      }
+      float coreSigma = (bxCore < 0.0 ? coreLeftPx : coreRightPx) * coreScale * responsiveCoreScale / 900.0;
       float spineProfile = exp(-bxCore * bxCore / (coreSigma * coreSigma));
       float spineHalo = exp(-bxCore * bxCore / (coreSigma * coreSigma * 3.0));
       float spineTight = exp(-bxCore * bxCore / 0.00048);
@@ -495,6 +520,8 @@ void main() {
 
       beamCol = (sideCol * 0.94 + spineCol) * vMask;
       beamCol *= 1.0 - smoothstep(0.120, 0.218, abs(bxCol));
+      float navBeamFade = mix(0.16, 1.0, smoothstep(uNavBottom, uNavBottom + 20.0, beamY));
+      beamCol *= navBeamFade;
       // Only the narrow bright core passes in front of the clouds; wider beam/glow stays behind
       beamFront = smoothstep(0.024, 0.008, abs(bxCore));
     }
@@ -504,17 +531,18 @@ void main() {
   /* ================= CLOUDS (artwork texture with slow float + subtle warp) ================= */
   if (uHasClouds > 0.5) {
     float bx = (uv.x - 0.5) * ax;
-    float mobileMix = uMobile;
+    float mobileMix = compactLayout;
     // Target artwork box on 1600x900 stage: x=384..1243 (w=859), y=97..384 (h=287).
-    // Below md, lower clouds to keep them grouped with EXCEL between the navbar and floor ring.
+    // Compact layouts use a cloud width matched to the shared scene scale.
     float cloudCx = 0.0150000;
-    float cloudW  = 0.9544444;
+    float cloudW  = mix(0.9544444, responsiveCloudRatio * ax, compactLayout);
     float desktopStageScale = min(uRes.x / 1600.0, uRes.y / 900.0);
     float desktopStageTop = (uRes.y - 900.0 * desktopStageScale) * 0.5;
     float desktopCloudCy = 1.0 - (desktopStageTop + 240.5 * desktopStageScale) / uRes.y;
     float desktopCloudH = 287.0 * desktopStageScale / uRes.y;
-    float cloudCy = mix(desktopCloudCy, 0.5877778, mobileMix);
-    float cloudH = mix(desktopCloudH, 0.3174046, mobileMix);
+    float cloudCy = mix(desktopCloudCy, 1.0 - responsiveCloudTop, mobileMix);
+    float responsiveCloudH = responsiveCloudRatio * (287.0 / 859.0) * aspect;
+    float cloudH = mix(desktopCloudH, responsiveCloudH, mobileMix);
     float cloudAx = mix(uRes.x / (900.0 * desktopStageScale), ax, mobileMix);
 
     float cloudBx = (uv.x - 0.5) * cloudAx;
@@ -563,34 +591,32 @@ void main() {
 
   /* ================= INNER BEAM SMOKE ================= */
   {
-    float stageScale = uRes.y / 900.0;
-    float beamFit = pow(min(1.0, (uRes.x / uRes.y) / 1.78), 0.55);
+    float wideSceneScale = min(uRes.x / 1600.0, uRes.y / 900.0);
+    float wideStageTop = (uRes.y - 900.0 * wideSceneScale) * 0.5;
+    float wideSmokeCenterY = wideStageTop + 686.0 * wideSceneScale;
+    float compactCloudWidth = responsiveCloudRatio * uRes.x / uDpr;
+    float compactSceneScale = compactCloudWidth / 859.0 * uDpr;
+    float compactSmokeCenterY = mix(0.76, wideSmokeCenterY / uRes.y, compactProgress) * uRes.y;
+    float smokeScale = mix(wideSceneScale, compactSceneScale, compactLayout);
+    float smokeCenterY = mix(wideSmokeCenterY, compactSmokeCenterY, compactLayout);
+    float smokeOffsetX = mix(29.0 * wideSceneScale, 29.0 * compactSceneScale, compactLayout);
     vec2 smokeP = vec2(
-      ((uv.x - 0.5) * uRes.x - 29.0 * stageScale * beamFit) / max(stageScale * beamFit, 0.0001),
-      ((1.0 - uv.y) * uRes.y - 686.0 * stageScale) / max(stageScale, 0.0001)
+      ((uv.x - 0.5) * uRes.x - smokeOffsetX) / max(smokeScale, 0.0001),
+      ((1.0 - uv.y) * uRes.y - smokeCenterY) / max(smokeScale, 0.0001)
     );
-    if (abs(smokeP.x) < 54.0 && abs(smokeP.y) < 70.0) {
-      float warpA = fbm(smokeP * vec2(0.032, 0.046) + vec2(8.1, 2.7));
-      float warpB = fbm(smokeP * vec2(0.041, 0.035) + vec2(-4.2, 11.6));
-      vec2 warped = smokeP + vec2((warpA - 0.5) * 58.0, (warpB - 0.5) * 24.0);
-      float n1 = fbm(warped * vec2(0.023, 0.026) + vec2(1.3, 8.2));
-      float n2 = fbm(warped * vec2(0.039, 0.035) + vec2(7.4, -2.1));
-      float n3 = fbm(warped * vec2(0.061, 0.050) + vec2(-5.6, 3.9));
-      float n4 = fbm(warped * vec2(0.091, 0.075) + vec2(12.7, 5.4));
-      float puff1 = exp(-pow((warped.x + 28.0) / 40.0, 2.0) - pow((warped.y - 22.0) / 16.0, 2.0));
-      float puff2 = exp(-pow((warped.x - 18.0) / 45.0, 2.0) - pow((warped.y - 5.0) / 18.0, 2.0));
-      float puff3 = exp(-pow((warped.x + 4.0) / 48.0, 2.0) - pow((warped.y + 12.0) / 16.0, 2.0));
-      float puff4 = exp(-pow((warped.x - 30.0) / 31.0, 2.0) - pow((warped.y + 27.0) / 13.0, 2.0));
+    if (uWispEnabled > 0.5 && abs(smokeP.x) < 70.0 && abs(smokeP.y) < 78.0) {
+      float warpA = fbm(smokeP * vec2(0.028, 0.034) + vec2(8.1, 2.7));
+      float warpB = fbm(smokeP * vec2(0.037, 0.029) + vec2(-4.2, 11.6));
+      vec2 warped = smokeP + vec2((warpA - 0.5) * 30.0, (warpB - 0.5) * 24.0);
+      float n1 = fbm(warped * vec2(0.036, 0.029) + vec2(1.3, 8.2));
+      float n2 = fbm(warped * vec2(0.061, 0.046) + vec2(7.4, -2.1));
+      float n3 = fbm(warped * vec2(0.091, 0.067) + vec2(-5.6, 3.9));
+      float bodyRadius = length(vec2(warped.x / 54.0, warped.y / 64.0));
+      float edgeNoise = fbm(warped * vec2(0.075, 0.052) + vec2(4.9, -6.3));
+      float smokeShape = 1.0 - smoothstep(0.76 + (edgeNoise - 0.5) * 0.26, 1.12 + (edgeNoise - 0.5) * 0.30, bodyRadius);
       float verticalFade = smoothstep(-68.0, -52.0, smokeP.y) * (1.0 - smoothstep(48.0, 68.0, smokeP.y));
-      float l1 = puff1 * mix(0.15, 0.35, smoothstep(0.14, 0.70, n1));
-      float l2 = puff2 * mix(0.15, 0.35, smoothstep(0.14, 0.70, n2));
-      float l3 = puff3 * mix(0.15, 0.35, smoothstep(0.14, 0.70, n3));
-      float l4 = puff4 * mix(0.15, 0.35, smoothstep(0.14, 0.70, n4));
-      float smokeEnvelope = max(max(puff1, puff2), max(puff3, puff4));
-      float raggedEdge = smoothstep(0.34, 0.66, fbm(warped * vec2(0.13, 0.17) + vec2(4.9, -6.3)) + smokeEnvelope * 0.18);
-      float smokeAlpha = (1.0 - (1.0 - l1) * (1.0 - l2) * (1.0 - l3) * (1.0 - l4)) * verticalFade * raggedEdge;
-      smokeAlpha *= smoothstep(16.0, 28.0, abs(smokeP.x - 7.0));
-      smokeAlpha = min(smokeAlpha * 1.30, 0.58);
+      float smokeAlpha = smokeShape * verticalFade * mix(0.15, 0.35, smoothstep(0.12, 0.74, (n1 + n2 + n3) / 3.0));
+      smokeAlpha = min(smokeAlpha * 1.18, 0.42);
       vec3 smokeTint = mix(vec3(0.55, 0.37, 0.46), vec3(0.84, 0.67, 0.74), clamp(n1 * 0.62 + n3 * 0.38, 0.0, 1.0));
       vec3 displayCol = 1.0 - exp(-col * uExposure);
       vec3 smokeScreen = 1.0 - (1.0 - displayCol) * (1.0 - smokeTint * smokeAlpha);
@@ -599,7 +625,7 @@ void main() {
   }
 
   /* ================= LIGHT SCATTER ================= */
-  vec2 bs = vec2((uv.x - 0.5) * ax, uv.y - poolY);
+  vec2 bs = vec2((uv.x - 0.5) * floorAx, uv.y - poolY);
   float bloom = exp(-(bs.x * bs.x / 0.07 + bs.y * bs.y / 0.0035)) * 0.18
               + exp(-(bs.x * bs.x / 0.006 + bs.y * bs.y / 0.0005)) * 0.5;
   col += vec3(0.85, 0.38, 0.8) * bloom;
@@ -653,6 +679,7 @@ function createProgram(gl: WebGL2RenderingContext) {
 /* ------------------------------------------------------------------ */
 export default function Page() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [layout, setLayout] = useState<SceneLayout>("desktop");
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -685,29 +712,55 @@ export default function Page() {
     const uRes = gl.getUniformLocation(prog, "uRes");
     const uTime = gl.getUniformLocation(prog, "uTime");
     const uMobile = gl.getUniformLocation(prog, "uMobile");
+    const uLayout = gl.getUniformLocation(prog, "uLayout");
+    const uWispEnabled = gl.getUniformLocation(prog, "uWispEnabled");
     const uMotion = gl.getUniformLocation(prog, "uMotion");
     const uDpr = gl.getUniformLocation(prog, "uDpr");
     const uCloudMotion = gl.getUniformLocation(prog, "uCloudMotion");
     const uCloudAnimate = gl.getUniformLocation(prog, "uCloudAnimate");
-    gl.uniform1f(gl.getUniformLocation(prog, "uHorizon"), CONFIG.horizon);
-    gl.uniform1f(gl.getUniformLocation(prog, "uCamH"), CONFIG.cameraHeight);
+    const uReflectionEnabled = gl.getUniformLocation(prog, "uReflectionEnabled");
+    const uNavBottom = gl.getUniformLocation(prog, "uNavBottom");
+    const uHorizon = gl.getUniformLocation(prog, "uHorizon");
+    const uCamH = gl.getUniformLocation(prog, "uCamH");
     gl.uniform1f(gl.getUniformLocation(prog, "uExposure"), CONFIG.exposure);
 
     let alive = true;
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const forceFrozenFrame = new URLSearchParams(window.location.search).get("freeze") === "1";
     let reducedMotion = forceFrozenFrame || reducedMotionQuery.matches;
-    const desktopBreakpointQuery = window.matchMedia("(min-width: 48rem) and (orientation: landscape)");
-    let mobileLayout = !desktopBreakpointQuery.matches;
+    let sceneLayout = getSceneLayout(window.innerWidth, document.documentElement.clientHeight);
+    setLayout(sceneLayout);
 
     let dpr = 1;
     let rafId = 0;
+    let lastSmallFrame = 0;
     const start = performance.now();
     const draw = (now = performance.now()) => {
       const elapsed = (now - start) * 0.001;
+      const compact = sceneLayout === "tablet" || sceneLayout === "mobile";
+      const aspect = window.innerWidth / Math.max(document.documentElement.clientHeight, 1);
+      const compactProgress = Math.max(0, Math.min(1, (aspect - 0.75) / 0.70));
+      const floorT = Math.max(0, Math.min(1, (aspect - 1.30) / 0.15));
+      let tabletFloorStart = 0.68 + 0.0901 * floorT * floorT * (3 - 2 * floorT);
+      if (sceneLayout === "tablet") {
+        let wordmarkWidth = 0.63;
+        const wordmarkCenter = 0.392 + 0.11733333 * aspect;
+        if (aspect < 0.80) wordmarkWidth = Math.max(0.63, Math.min(0.78, 1.8 / aspect - 1.62));
+        else if (aspect >= 1.35) wordmarkWidth = Math.max(0.378125, Math.min(0.63, 4.93425 / aspect - 3.025));
+        const wordmarkBottom = wordmarkCenter + (wordmarkWidth * aspect * (169 / 605)) / 2;
+        tabletFloorStart = Math.max(tabletFloorStart, Math.min(0.88, wordmarkBottom + 0.015));
+      }
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, CONFIG.seed);
-      gl.uniform1f(uMobile, mobileLayout ? 1.0 : 0.0);
+      gl.uniform1f(uMobile, compact ? 1.0 : 0.0);
+      gl.uniform1f(uLayout, sceneLayout === "mobile" ? 2.0 : sceneLayout === "tablet" ? 1.0 : 0.0);
+      gl.uniform1f(uWispEnabled, new URLSearchParams(window.location.search).get("noWisp") === "1" ? 0.0 : 1.0);
+      gl.uniform1f(uReflectionEnabled, new URLSearchParams(window.location.search).get("noReflection") === "1" ? 0.0 : 1.0);
+      gl.uniform1f(uHorizon, compact ? (sceneLayout === "mobile" ? 0.32 : 1.0 - tabletFloorStart) : CONFIG.horizon);
+      gl.uniform1f(uCamH, compact ? 0.137 - 0.037 * compactProgress : CONFIG.cameraHeight);
+      const navSelector = compact ? ".navbar-compact-header nav" : ".navbar-wide-header nav";
+      const navBottom = document.querySelector(navSelector)?.getBoundingClientRect().bottom ?? (compact ? 64 : 97);
+      gl.uniform1f(uNavBottom, navBottom * 900 / Math.max(canvas.clientHeight, 1));
       gl.uniform1f(uMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudAnimate, reducedMotion ? 0.0 : 1.0);
@@ -723,6 +776,11 @@ export default function Page() {
     const loop = (now: number) => {
       rafId = 0;
       if (!alive || reducedMotion || document.hidden) return;
+      if ((sceneLayout === "tablet" || sceneLayout === "mobile") && now - lastSmallFrame < 1000 / 30) {
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+      lastSmallFrame = now;
       draw(now);
       rafId = requestAnimationFrame(loop);
     };
@@ -730,15 +788,164 @@ export default function Page() {
       if (!alive || reducedMotion || document.hidden || rafId !== 0) return;
       rafId = requestAnimationFrame(loop);
     };
+    const updateCompactCrystalBounds = () => {
+      const stage = document.querySelector<HTMLElement>(".scene-stage");
+      if (!stage) return;
+      const width = window.innerWidth;
+      const height = Math.max(document.documentElement.clientHeight, 1);
+      const aspect = width / height;
+      const smoothstep = (edge0: number, edge1: number, value: number) => {
+        const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
+        return t * t * (3 - 2 * t);
+      };
+
+      const transitionGroups = Array.from(
+        document.querySelectorAll<HTMLElement>(".scene-crystals-compact [data-crystal-group]"),
+      );
+      const clearTransitionOverrides = () => {
+        for (const group of transitionGroups) {
+          const image = group.querySelector<HTMLElement>("[data-crystal]");
+          const cord = group.querySelector<HTMLElement>("div");
+          group.style.removeProperty("--compact-crystal-left");
+          image?.style.removeProperty("--compact-crystal-top");
+          image?.style.removeProperty("--compact-crystal-image-left");
+          image?.style.removeProperty("--compact-crystal-width");
+          image?.style.removeProperty("--compact-crystal-height");
+          cord?.style.removeProperty("--compact-crystal-cord-height");
+        }
+      };
+      const clearStageVars = () => {
+        stage.style.removeProperty("--compact-crystal-center-y");
+        stage.style.removeProperty("--compact-crystal-max");
+        stage.style.removeProperty("--compact-crystal-half");
+      };
+
+      if (aspect <= 1.45) {
+        clearTransitionOverrides();
+        const progress = Math.max(0, Math.min(1, (aspect - 0.75) / 0.70));
+        let cloudRatio = 0.96 + (0.90 - 0.96) * smoothstep(0.75, 0.80, aspect);
+        cloudRatio += ((859 / 1600) - cloudRatio) * smoothstep(1.35, 1.45, aspect);
+        const cloudCenterY = (0.30 + 0.0101 * progress) * height;
+        const cloudTop = cloudCenterY - cloudRatio * (287 / 859) * width / 2;
+        const navBottom = document.querySelector(".navbar-compact-header nav")?.getBoundingClientRect().bottom ?? 64;
+        const gap = Math.max(0, cloudTop - navBottom);
+        const crystalMax = Math.max(4, Math.min(54, gap - 12));
+        const crystalCenter = navBottom + gap / 2;
+        stage.style.setProperty("--compact-crystal-center-y", `${crystalCenter.toFixed(2)}px`);
+        stage.style.setProperty("--compact-crystal-max", `${crystalMax.toFixed(2)}px`);
+        stage.style.setProperty("--compact-crystal-half", `${(crystalMax / 2).toFixed(2)}px`);
+        return;
+      }
+
+      clearStageVars();
+      if (aspect > 16 / 9) {
+        clearTransitionOverrides();
+        return;
+      }
+
+      const stageRect = stage.getBoundingClientRect();
+      const stageWidth = stageRect.width;
+      if (!stageWidth) return;
+      const stageScale = stageWidth / 1600;
+      const navRect = document.querySelector<HTMLElement>(".navbar-wide-header nav")?.getBoundingClientRect();
+      const navBottom = navRect?.bottom ?? 64;
+      const cloud = {
+        left: stageRect.left + 384 * stageScale,
+        right: stageRect.left + 1243 * stageScale,
+        top: stageRect.top + 97 * stageScale,
+        bottom: stageRect.top + 384 * stageScale,
+      };
+      const gap = Math.max(0, cloud.top - navBottom);
+      const compactMax = Math.max(4, Math.min(54, gap - 12));
+      const compactCenterY = navBottom - stageRect.top + gap / 2;
+      const progress = smoothstep(1.45, 16 / 9, aspect);
+      const xProgress = 1 - Math.pow(1 - progress, 3);
+      const yProgress = progress * progress;
+      const letterRect = document.querySelector<HTMLElement>(".scene-wordmark")?.getBoundingClientRect();
+      const navLocal = navRect
+        ? { left: navRect.left - stageRect.left, right: navRect.right - stageRect.left, top: navRect.top - stageRect.top, bottom: navRect.bottom - stageRect.top }
+        : null;
+      const cloudLocal = { left: cloud.left - stageRect.left, right: cloud.right - stageRect.left, top: cloud.top - stageRect.top, bottom: cloud.bottom - stageRect.top };
+      const letterLocal = letterRect
+        ? { left: letterRect.left - stageRect.left, right: letterRect.right - stageRect.left, top: letterRect.top - stageRect.top, bottom: letterRect.bottom - stageRect.top }
+        : null;
+      const intersects = (a: { left: number; right: number; top: number; bottom: number }, b: { left: number; right: number; top: number; bottom: number }) =>
+        a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+      for (const group of transitionGroups) {
+        const id = group.dataset.crystalGroup;
+        const compactX = Number.parseFloat(group.dataset.compactX || "50");
+        const image = group.querySelector<HTMLElement>("[data-crystal]");
+        const cord = group.querySelector<HTMLElement>("div");
+        const wideImage = id ? document.querySelector<HTMLElement>(`.scene-crystals-wide [data-crystal="${id}"]`) : null;
+        const wideGroup = id ? document.querySelector<HTMLElement>(`.scene-crystals-wide [data-crystal-group="${id}"]`) : null;
+        const wideCord = id ? document.querySelector<HTMLElement>(`.scene-crystals-wide [data-cord="${id}"]`) : null;
+        if (!id || !image || !cord || !wideImage || !wideGroup) continue;
+
+        const targetStyle = getComputedStyle(wideImage);
+        const targetGroupLeft = Number.parseFloat(getComputedStyle(wideGroup).left) || 0;
+        const targetImageLeft = Number.parseFloat(targetStyle.left) || 0;
+        const targetImageTop = Number.parseFloat(targetStyle.top) || 0;
+        const targetWidth = Number.parseFloat(targetStyle.width) || 0;
+        const targetHeight = Number.parseFloat(targetStyle.height) || 0;
+        const targetCordHeight = wideCord ? Number.parseFloat(getComputedStyle(wideCord).height) || targetImageTop : targetImageTop;
+        const startWidth = Math.min(targetWidth, 54, compactMax);
+        const startHeight = Math.min(targetHeight, 54, compactMax);
+        const targetX = targetGroupLeft + targetImageLeft + targetWidth / 2;
+        const targetY = targetImageTop + targetHeight / 2;
+        const startX = (compactX / 100) * stageWidth;
+        const desiredCenterX = startX + (targetX - startX) * xProgress;
+        let centerX = desiredCenterX;
+        let centerY = compactCenterY + (targetY - compactCenterY) * yProgress;
+        const imageWidth = startWidth + (targetWidth - startWidth) * progress;
+        const imageHeight = startHeight + (targetHeight - startHeight) * progress;
+        const halfWidth = imageWidth / 2;
+        const halfHeight = imageHeight / 2;
+        const targetSide = targetX < (cloudLocal.left + cloudLocal.right) / 2 ? -1 : 1;
+
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          const candidate = { left: centerX - halfWidth, right: centerX + halfWidth, top: centerY - halfHeight, bottom: centerY + halfHeight };
+          if (navLocal && intersects(candidate, navLocal)) {
+            centerY = navLocal.bottom + halfHeight + 2;
+            continue;
+          }
+          if (intersects(candidate, cloudLocal)) {
+            centerX = targetSide < 0 ? cloudLocal.left - halfWidth - 2 : cloudLocal.right + halfWidth + 2;
+            continue;
+          }
+          if (letterLocal && intersects(candidate, letterLocal)) {
+            centerX = targetSide < 0 ? letterLocal.left - halfWidth - 2 : letterLocal.right + halfWidth + 2;
+            continue;
+          }
+          break;
+        }
+
+        centerX = Math.max(halfWidth, Math.min(stageWidth - halfWidth, centerX));
+        const groupX = startX + (targetGroupLeft - startX) * xProgress + (centerX - desiredCenterX);
+        const imageTop = centerY - halfHeight;
+        group.style.setProperty("--compact-crystal-left", `${(groupX / stageWidth) * 100}%`);
+        image.style.setProperty("--compact-crystal-image-left", `${centerX - groupX}px`);
+        image.style.setProperty("--compact-crystal-top", `${imageTop}px`);
+        image.style.setProperty("--compact-crystal-width", `${imageWidth}px`);
+        image.style.setProperty("--compact-crystal-height", `${imageHeight}px`);
+        cord.style.setProperty("--compact-crystal-cord-height", `${imageTop + (targetCordHeight - targetImageTop) * progress}px`);
+      }
+    };
     const onMotionChange = (ev: MediaQueryListEvent) => {
       reducedMotion = forceFrozenFrame || ev.matches;
       draw();
       if (reducedMotion) stopLoop();
       else startLoop();
     };
-    const onBreakpointChange = (ev: MediaQueryListEvent) => {
-      mobileLayout = !ev.matches;
-      draw();
+    const onResize = () => {
+      const nextLayout = getSceneLayout(window.innerWidth, document.documentElement.clientHeight);
+      if (nextLayout === sceneLayout) {
+        resize();
+        return;
+      }
+      sceneLayout = nextLayout;
+      setLayout(nextLayout);
+      resize();
     };
     const onVisibilityChange = () => {
       if (document.hidden) {
@@ -749,7 +956,7 @@ export default function Page() {
       }
     };
     reducedMotionQuery.addEventListener("change", onMotionChange);
-    desktopBreakpointQuery.addEventListener("change", onBreakpointChange);
+    window.addEventListener("resize", onResize);
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     const mountTexture = (unit: number, samplerName: string, flagName: string, src: string) => {
@@ -781,7 +988,9 @@ export default function Page() {
     };
 
     const resize = () => {
-      const dprCap = mobileLayout ? CONFIG.mobileMaxDpr : CONFIG.maxDpr;
+      updateCompactCrystalBounds();
+      const smallScreen = sceneLayout === "tablet" || sceneLayout === "mobile";
+      const dprCap = smallScreen ? CONFIG.mobileMaxDpr : CONFIG.maxDpr;
       dpr = Math.min(window.devicePixelRatio || 1, dprCap);
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -798,6 +1007,7 @@ export default function Page() {
     const cloudsTex = mountTexture(1, "uCloudsTex", "uHasClouds", cloudsImg.src);
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
+    window.addEventListener("orientationchange", onResize);
     startLoop();
 
     return () => {
@@ -805,7 +1015,8 @@ export default function Page() {
       stopLoop();
       ro.disconnect();
       reducedMotionQuery.removeEventListener("change", onMotionChange);
-      desktopBreakpointQuery.removeEventListener("change", onBreakpointChange);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       gl.deleteTexture(textTex);
       gl.deleteTexture(cloudsTex);
@@ -826,37 +1037,6 @@ export default function Page() {
           overflow: "hidden",
         }}
       >
-        <style>{`
-          @media (min-width: 48rem) and (orientation: portrait) {
-            .portrait-tablet-desktop-header,
-            .portrait-tablet-desktop-crystals,
-            .portrait-tablet-desktop-strings {
-              display: none;
-            }
-
-            .portrait-tablet-mobile-header,
-            .portrait-tablet-mobile-crystals,
-            .portrait-tablet-mobile-strings {
-              display: block;
-            }
-
-            .portrait-tablet-stage {
-              width: 100vw;
-              height: 100vh;
-            }
-
-            .portrait-tablet-wordmark {
-              position: fixed;
-              top: 65%;
-              left: 50%;
-              width: 82vw;
-              height: auto;
-              min-width: 280px;
-              aspect-ratio: 605 / 169;
-              transform: translate(-50%, -50%);
-            }
-          }
-        `}</style>
         <canvas
           ref={canvasRef}
           aria-hidden
@@ -868,17 +1048,18 @@ export default function Page() {
             display: "block",
           }}
         />
-        <div className="portrait-tablet-stage pointer-events-none fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full md:w-[min(100vw,177.7778vh)] md:h-[min(100vh,56.25vw)]">
+        <div className="scene-stage pointer-events-none fixed" data-layout={layout}>
           <Crystals />
           <ExcelWordmark />
         </div>
       </main>
-      <Navbar />
+      <Navbar layout={layout} />
       <section
         id="home"
         aria-labelledby="home-heading"
         tabIndex={-1}
-        className="relative z-10 h-screen"
+        className="relative z-10"
+        style={{ height: "100svh" }}
       >
         <h1 id="home-heading" className="sr-only">
           EXCEL Tech Fest
@@ -890,8 +1071,9 @@ export default function Page() {
           id={id}
           aria-labelledby={`${id}-heading`}
           tabIndex={-1}
-          className="relative z-10 flex min-h-screen items-center justify-center px-6 py-24"
+          className="relative z-10 flex items-center justify-center px-6 py-24"
           style={{
+            minHeight: "100svh",
             background: "linear-gradient(180deg, rgba(4, 1, 8, 0.72), rgba(8, 3, 12, 0.92))",
           }}
         >

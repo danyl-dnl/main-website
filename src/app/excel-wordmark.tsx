@@ -146,14 +146,14 @@ export default function ExcelWordmark() {
     <div
       role="img"
       aria-label="EXCEL"
-      className="portrait-tablet-wordmark pointer-events-none select-none z-20 fixed top-[65%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[82vw] min-w-[280px] aspect-[605/169] md:absolute md:left-[31.75%] md:top-[46.7778%] md:w-[37.8125%] md:h-[18.7778%] md:translate-x-0 md:translate-y-0 md:min-w-0 md:aspect-auto"
+      className="scene-wordmark pointer-events-none select-none z-20"
     >
       {/* Desktop: 8 thin 1px hanging strings */}
       <svg
         aria-hidden="true"
         viewBox={`0 ${STRING_TOP_Y - BOX_Y} ${BOX_W} ${BOX_H + (BOX_Y - STRING_TOP_Y)}`}
         preserveAspectRatio="none"
-        className="hidden md:block portrait-tablet-desktop-strings pointer-events-none select-none overflow-visible"
+        className="wordmark-strings-wide pointer-events-none select-none overflow-visible"
         style={{
           position: "absolute",
           left: 0,
@@ -201,7 +201,7 @@ export default function ExcelWordmark() {
         aria-hidden="true"
         viewBox={`0 ${MOBILE_STRING_TOP_Y - BOX_Y} ${BOX_W} ${BOX_H + (BOX_Y - MOBILE_STRING_TOP_Y)}`}
         preserveAspectRatio="none"
-        className="md:hidden portrait-tablet-mobile-strings pointer-events-none select-none overflow-visible"
+        className="wordmark-strings-compact pointer-events-none select-none overflow-visible"
         style={{
           position: "absolute",
           left: 0,
