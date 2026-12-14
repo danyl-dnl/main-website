@@ -114,7 +114,10 @@ export default function ExcelWordmark() {
       const mobSpan = Math.max(endY - mobTopY, 1);
       const emergeT = Math.min(Math.max((st.cloudEdgeY - STRING_TOP_Y - 1) / span, 0), 0.72);
       const fadeEndT = Math.min(emergeT + 6 / span, 0.86);
-      const mobEmergeT = Math.min(Math.max((st.cloudEdgeY - MOBILE_STRING_TOP_Y + 5) / mobSpan, 0), 0.84);
+      // The portrait cloud sits lower than its desktop-stage edge. Delay the
+      // compact strings so they stay hidden through the cloud and emerge below it.
+      const mobileCloudEdgeY = Math.min(st.cloudEdgeY + 60, st.attachY - 10);
+      const mobEmergeT = Math.min(Math.max((mobileCloudEdgeY - MOBILE_STRING_TOP_Y + 5) / mobSpan, 0), 0.92);
       const mobFadeEndT = Math.min(mobEmergeT + 24 / mobSpan, 0.94);
       return {
         id: st.id,
