@@ -4,6 +4,11 @@ import c2Img from "./assets/crystals/C2.png";
 import c3Img from "./assets/crystals/C3.png";
 import c4Img from "./assets/crystals/C4.png";
 import c5Img from "./assets/crystals/C5.png";
+import c1MobileImg from "./assets/crystals/mobile/C1.png";
+import c2MobileImg from "./assets/crystals/mobile/C2.png";
+import c3MobileImg from "./assets/crystals/mobile/C3.png";
+import c4MobileImg from "./assets/crystals/mobile/C4.png";
+import c5MobileImg from "./assets/crystals/mobile/C5.png";
 
 const STAGE_W = 1600;
 const PX_TO_CQW = 100 / STAGE_W; // 0.0625cqw per 1600x900 reference pixel
@@ -11,6 +16,7 @@ const PX_TO_CQW = 100 / STAGE_W; // 0.0625cqw per 1600x900 reference pixel
 interface CrystalSpec {
   id: "C1" | "C2" | "C3" | "C4" | "C5";
   src: StaticImageData;
+  mobileSrc: StaticImageData;
   cropX: number;
   cropY: number;
   cropW: number;
@@ -26,6 +32,7 @@ const CRYSTALS: CrystalSpec[] = [
   {
     id: "C1",
     src: c1Img,
+    mobileSrc: c1MobileImg,
     cropX: 86,
     cropY: 122,
     cropW: 130,
@@ -39,6 +46,7 @@ const CRYSTALS: CrystalSpec[] = [
   {
     id: "C2",
     src: c2Img,
+    mobileSrc: c2MobileImg,
     cropX: 299,
     cropY: 196,
     cropW: 58,
@@ -52,6 +60,7 @@ const CRYSTALS: CrystalSpec[] = [
   {
     id: "C3",
     src: c3Img,
+    mobileSrc: c3MobileImg,
     cropX: 236,
     cropY: 348,
     cropW: 52,
@@ -65,6 +74,7 @@ const CRYSTALS: CrystalSpec[] = [
   {
     id: "C4",
     src: c4Img,
+    mobileSrc: c4MobileImg,
     cropX: 1370,
     cropY: 226,
     cropW: 118,
@@ -78,6 +88,7 @@ const CRYSTALS: CrystalSpec[] = [
   {
     id: "C5",
     src: c5Img,
+    mobileSrc: c5MobileImg,
     cropX: 1275,
     cropY: 370,
     cropW: 60,
@@ -98,7 +109,7 @@ const COMPACT_CRYSTALS = [
   { id: "C5", x: 92 },
 ] as const;
 
-/** Renders the hanging polyhedron crystals (C1-C5 desktop, smaller edge crystals on mobile). */
+/** Renders the hanging polyhedron crystals (C1-C5 desktop and compact layouts). */
 export default function Crystals() {
   return (
     <>
@@ -185,6 +196,15 @@ export default function Crystals() {
           const width = crystal.cropW * PX_TO_CQW;
           const height = crystal.cropH * PX_TO_CQW;
           const halfHeight = height / 2;
+          const imageStyle: React.CSSProperties = {
+            position: "absolute",
+            left: "var(--compact-crystal-image-left, 50%)",
+            top: `var(--compact-crystal-top, calc(var(--compact-crystal-center-y, clamp(11%, calc(30svh - 20vw), 15%)) - min(${halfHeight}cqw, 27px, var(--compact-crystal-half, 27px))))`,
+            width: `var(--compact-crystal-width, min(${width}cqw, 54px, var(--compact-crystal-max, 54px)))`,
+            height: `var(--compact-crystal-height, min(${height}cqw, 54px, var(--compact-crystal-max, 54px)))`,
+            transform: "translateX(-50%)",
+            mixBlendMode: "screen",
+          };
           return (
           <div
             key={id}
@@ -222,16 +242,15 @@ export default function Crystals() {
               src={crystal.src}
               alt=""
               data-crystal={id}
-              className="max-w-none select-none pointer-events-none"
-              style={{
-                position: "absolute",
-                left: "var(--compact-crystal-image-left, 50%)",
-                top: `var(--compact-crystal-top, calc(var(--compact-crystal-center-y, clamp(11%, calc(30svh - 20vw), 15%)) - min(${halfHeight}cqw, 27px, var(--compact-crystal-half, 27px))))`,
-                width: `var(--compact-crystal-width, min(${width}cqw, 54px, var(--compact-crystal-max, 54px)))`,
-                height: `var(--compact-crystal-height, min(${height}cqw, 54px, var(--compact-crystal-max, 54px)))`,
-                transform: "translateX(-50%)",
-                mixBlendMode: "screen",
-              }}
+              className="compact-crystal-asset compact-crystal-asset-wide max-w-none select-none pointer-events-none"
+              style={imageStyle}
+            />
+            <Image
+              src={crystal.mobileSrc}
+              alt=""
+              data-crystal-mobile={id}
+              className="compact-crystal-asset compact-crystal-asset-mobile max-w-none select-none pointer-events-none"
+              style={imageStyle}
             />
           </div>
           );

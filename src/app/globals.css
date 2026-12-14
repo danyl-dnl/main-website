@@ -65,6 +65,10 @@ html {
   display: none;
 }
 
+.compact-crystal-asset-mobile {
+  display: none;
+}
+
 .wordmark-strings-wide,
 .wordmark-strings-compact {
   position: absolute;
@@ -214,6 +218,20 @@ html {
     left: calc(50% + 9.5156vw - 12.8461svh);
     top: 55.04%;
     width: clamp(37.8125vw, calc(493.425svh - 302.5vw), 63vw);
+  }
+}
+
+@media (max-width: 767px) {
+  .scene-wordmark {
+    top: calc(48% + 8svh);
+  }
+
+  .compact-crystal-asset-wide {
+    display: none;
+  }
+
+  .compact-crystal-asset-mobile {
+    display: block;
   }
 }
 
