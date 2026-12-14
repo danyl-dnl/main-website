@@ -143,6 +143,8 @@ void main() {
   vec2 frag = gl_FragCoord.xy;
   vec2 uv = frag / uRes;
   float aspect = uRes.x / uRes.y;
+  float viewportWidthCss = uRes.x / max(uDpr, 0.001);
+  float belowMd = 1.0 - step(768.0, viewportWidthCss);
   float compactLayout = step(0.5, uLayout);
   float t = uTime;
 
@@ -151,7 +153,7 @@ void main() {
   float compactProgress = clamp((aspect - 0.75) / 0.70, 0.0, 1.0);
   float responsiveCloudRatio = mix(0.96, 0.90, smoothstep(0.75, 0.80, aspect));
   responsiveCloudRatio = mix(responsiveCloudRatio, 859.0 / 1600.0, smoothstep(1.35, 1.45, aspect));
-  float responsiveCloudTop = mix(0.30, 0.3101, compactProgress);
+  float responsiveCloudTop = mix(0.30, 0.3101, compactProgress) + 0.08 * belowMd;
   float sceneScaleX = mix(1.0, responsiveCloudRatio * ax / 0.9544444, compactLayout);
   float floorAx = mix(ax, ax / sceneScaleX, compactLayout);
 
@@ -332,7 +334,8 @@ void main() {
       float ty = (-p.y - 0.050) / 0.405;
       float desktopTxScale = mix(0.66, 0.475, desktopMix);
       float desktopTxOffset = mix(0.0, 0.065, desktopMix);
-      float txScale = mix(desktopTxScale, 0.325, uMobile);
+      float compactTxScale = mix(0.325, 0.285, belowMd);
+      float txScale = mix(desktopTxScale, compactTxScale, uMobile);
       float txOffset = mix(desktopTxOffset, 0.010, uMobile);
       float tx = p.x / (txScale + (-p.y) * 0.20) + 0.5 + txOffset;
       if (tx > -0.04 && tx < 1.04 && ty > -0.04 && ty < 1.04) {
@@ -466,12 +469,13 @@ void main() {
       // Long, irregular edge fade gives the side streaks room to thin out before they disappear.
       float edgeWaver = (noise(vec2(uv.y * 22.0 + uMotion * 0.08, 6.7)) - 0.5) * 0.045;
       float edgeFlicker = noise(vec2(uv.y * 37.0 + 1.9, bxCol * 31.0 + 5.4));
-      float fadeStart = 0.108 + edgeWaver;
+      float mobileBeamWidth = mix(1.0, 1.12, belowMd);
+      float fadeStart = (0.108 + edgeWaver) * mobileBeamWidth;
       float fadeEndBase = mix(0.162, 0.202, smoothstep(560.0, 620.0, beamY));
       float midBeamNarrow = smoothstep(665.0, 700.0, beamY) * (1.0 - smoothstep(700.0, 735.0, beamY));
       fadeEndBase = mix(fadeEndBase, 0.162, midBeamNarrow);
       fadeEndBase = mix(fadeEndBase, 0.265, smoothstep(745.0, 790.0, beamY));
-      float fadeEnd = fadeEndBase + edgeWaver + (edgeFlicker - 0.5) * 0.025;
+      float fadeEnd = (fadeEndBase + edgeWaver + (edgeFlicker - 0.5) * 0.025) * mobileBeamWidth;
       float bodyShiftPx = mix(-3.0, -5.0, smoothstep(20.0, 600.0, beamY));
       bodyShiftPx = mix(bodyShiftPx, 3.5, smoothstep(600.0, 700.0, beamY));
       float bodyWidthAdjustPx = 6.0 * smoothstep(560.0, 600.0, beamY);
@@ -519,9 +523,12 @@ void main() {
       spineCol *= 0.72 * outerFade;
 
       beamCol = (sideCol * 0.94 + spineCol) * vMask;
-      beamCol *= 1.0 - smoothstep(0.120, 0.218, abs(bxCol));
+      float outerBeamStart = mix(0.120, 0.134, belowMd);
+      float outerBeamEnd = mix(0.218, 0.244, belowMd);
+      beamCol *= 1.0 - smoothstep(outerBeamStart, outerBeamEnd, abs(bxCol));
       float navBeamFade = mix(0.16, 1.0, smoothstep(uNavBottom, uNavBottom + 20.0, beamY));
-      beamCol *= navBeamFade;
+      float mobileTopFade = mix(1.0, smoothstep(max(uNavBottom - 28.0, 0.0), uNavBottom + 54.0, beamY), belowMd);
+      beamCol *= navBeamFade * mobileTopFade;
       // Only the narrow bright core passes in front of the clouds; wider beam/glow stays behind
       beamFront = smoothstep(0.024, 0.008, abs(bxCore));
     }
@@ -597,6 +604,8 @@ void main() {
     float compactCloudWidth = responsiveCloudRatio * uRes.x / uDpr;
     float compactSceneScale = compactCloudWidth / 859.0 * uDpr;
     float compactSmokeCenterY = mix(0.76, wideSmokeCenterY / uRes.y, compactProgress) * uRes.y;
+    float ringCenterY = (1.0 - poolY) * uRes.y;
+    compactSmokeCenterY = mix(compactSmokeCenterY, ringCenterY - 120.0 * uDpr, belowMd);
     float smokeScale = mix(wideSceneScale, compactSceneScale, compactLayout);
     float smokeCenterY = mix(wideSmokeCenterY, compactSmokeCenterY, compactLayout);
     float smokeOffsetX = mix(29.0 * wideSceneScale, 29.0 * compactSceneScale, compactLayout);
@@ -614,10 +623,14 @@ void main() {
       float bodyRadius = length(vec2(warped.x / 54.0, warped.y / 64.0));
       float edgeNoise = fbm(warped * vec2(0.075, 0.052) + vec2(4.9, -6.3));
       float smokeShape = 1.0 - smoothstep(0.76 + (edgeNoise - 0.5) * 0.26, 1.12 + (edgeNoise - 0.5) * 0.30, bodyRadius);
+      float mobileSmokeShape = 1.0 - smoothstep(0.66 + (edgeNoise - 0.5) * 0.22, 1.34 + (edgeNoise - 0.5) * 0.28, bodyRadius);
+      smokeShape = mix(smokeShape, mobileSmokeShape, belowMd);
       float verticalFade = smoothstep(-68.0, -52.0, smokeP.y) * (1.0 - smoothstep(48.0, 68.0, smokeP.y));
       float smokeAlpha = smokeShape * verticalFade * mix(0.15, 0.35, smoothstep(0.12, 0.74, (n1 + n2 + n3) / 3.0));
-      smokeAlpha = min(smokeAlpha * 1.18, 0.42);
+      smokeAlpha = min(smokeAlpha * mix(1.18, 0.86, belowMd), mix(0.42, 0.30, belowMd));
       vec3 smokeTint = mix(vec3(0.55, 0.37, 0.46), vec3(0.84, 0.67, 0.74), clamp(n1 * 0.62 + n3 * 0.38, 0.0, 1.0));
+      vec3 mobileSmokeTint = mix(vec3(0.74, 0.51, 0.61), vec3(0.98, 0.82, 0.88), clamp(n1 * 0.62 + n3 * 0.38, 0.0, 1.0));
+      smokeTint = mix(smokeTint, mobileSmokeTint, belowMd);
       vec3 displayCol = 1.0 - exp(-col * uExposure);
       vec3 smokeScreen = 1.0 - (1.0 - displayCol) * (1.0 - smokeTint * smokeAlpha);
       col = -log(max(1.0 - smokeScreen, vec3(0.0001))) / uExposure;
@@ -804,13 +817,15 @@ export default function Page() {
       );
       const clearTransitionOverrides = () => {
         for (const group of transitionGroups) {
-          const image = group.querySelector<HTMLElement>("[data-crystal]");
+          const images = group.querySelectorAll<HTMLElement>("[data-crystal], [data-crystal-mobile]");
           const cord = group.querySelector<HTMLElement>("div");
           group.style.removeProperty("--compact-crystal-left");
-          image?.style.removeProperty("--compact-crystal-top");
-          image?.style.removeProperty("--compact-crystal-image-left");
-          image?.style.removeProperty("--compact-crystal-width");
-          image?.style.removeProperty("--compact-crystal-height");
+          for (const image of images) {
+            image.style.removeProperty("--compact-crystal-top");
+            image.style.removeProperty("--compact-crystal-image-left");
+            image.style.removeProperty("--compact-crystal-width");
+            image.style.removeProperty("--compact-crystal-height");
+          }
           cord?.style.removeProperty("--compact-crystal-cord-height");
         }
       };
@@ -825,7 +840,8 @@ export default function Page() {
         const progress = Math.max(0, Math.min(1, (aspect - 0.75) / 0.70));
         let cloudRatio = 0.96 + (0.90 - 0.96) * smoothstep(0.75, 0.80, aspect);
         cloudRatio += ((859 / 1600) - cloudRatio) * smoothstep(1.35, 1.45, aspect);
-        const cloudCenterY = (0.30 + 0.0101 * progress) * height;
+        const mobileCloudShift = width < 768 ? 0.08 : 0;
+        const cloudCenterY = (0.30 + 0.0101 * progress + mobileCloudShift) * height;
         const cloudTop = cloudCenterY - cloudRatio * (287 / 859) * width / 2;
         const navBottom = document.querySelector(".navbar-compact-header nav")?.getBoundingClientRect().bottom ?? 64;
         const gap = Math.max(0, cloudTop - navBottom);
@@ -834,6 +850,17 @@ export default function Page() {
         stage.style.setProperty("--compact-crystal-center-y", `${crystalCenter.toFixed(2)}px`);
         stage.style.setProperty("--compact-crystal-max", `${crystalMax.toFixed(2)}px`);
         stage.style.setProperty("--compact-crystal-half", `${(crystalMax / 2).toFixed(2)}px`);
+        if (width < 768) {
+          for (const group of transitionGroups) {
+            const image = group.querySelector<HTMLElement>("[data-crystal-mobile]");
+            if (!image) continue;
+            const { width: imageWidth, height: imageHeight } = image.getBoundingClientRect();
+            if (!imageWidth || !imageHeight) continue;
+            const scale = Math.min(1.5, 54 / imageWidth, 54 / imageHeight, crystalMax / imageWidth, crystalMax / imageHeight);
+            image.style.setProperty("--compact-crystal-width", `${(imageWidth * scale).toFixed(2)}px`);
+            image.style.setProperty("--compact-crystal-height", `${(imageHeight * scale).toFixed(2)}px`);
+          }
+        }
         return;
       }
 
@@ -875,7 +902,7 @@ export default function Page() {
       for (const group of transitionGroups) {
         const id = group.dataset.crystalGroup;
         const compactX = Number.parseFloat(group.dataset.compactX || "50");
-        const image = group.querySelector<HTMLElement>("[data-crystal]");
+        const image = group.querySelector<HTMLElement>(width < 768 ? "[data-crystal-mobile]" : "[data-crystal]");
         const cord = group.querySelector<HTMLElement>("div");
         const wideImage = id ? document.querySelector<HTMLElement>(`.scene-crystals-wide [data-crystal="${id}"]`) : null;
         const wideGroup = id ? document.querySelector<HTMLElement>(`.scene-crystals-wide [data-crystal-group="${id}"]`) : null;
@@ -889,8 +916,16 @@ export default function Page() {
         const targetWidth = Number.parseFloat(targetStyle.width) || 0;
         const targetHeight = Number.parseFloat(targetStyle.height) || 0;
         const targetCordHeight = wideCord ? Number.parseFloat(getComputedStyle(wideCord).height) || targetImageTop : targetImageTop;
-        const startWidth = Math.min(targetWidth, 54, compactMax);
-        const startHeight = Math.min(targetHeight, 54, compactMax);
+        const mobileScale = width < 768 ? 1.5 : 1.0;
+        const startScale = Math.min(
+          mobileScale,
+          54 / Math.max(targetWidth, 1),
+          54 / Math.max(targetHeight, 1),
+          compactMax / Math.max(targetWidth, 1),
+          compactMax / Math.max(targetHeight, 1),
+        );
+        const startWidth = targetWidth * startScale;
+        const startHeight = targetHeight * startScale;
         const targetX = targetGroupLeft + targetImageLeft + targetWidth / 2;
         const targetY = targetImageTop + targetHeight / 2;
         const startX = (compactX / 100) * stageWidth;
