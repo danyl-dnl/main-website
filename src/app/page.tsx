@@ -605,8 +605,8 @@ void main() {
     float compactSceneScale = compactCloudWidth / 859.0 * uDpr;
     float compactSmokeCenterY = mix(0.76, wideSmokeCenterY / uRes.y, compactProgress) * uRes.y;
     float ringCenterY = (1.0 - poolY) * uRes.y;
-    compactSmokeCenterY = mix(compactSmokeCenterY, ringCenterY - 120.0 * uDpr, belowMd);
-    float smokeScale = mix(wideSceneScale, compactSceneScale, compactLayout);
+    compactSmokeCenterY = mix(compactSmokeCenterY, ringCenterY - 118.0 * uDpr, belowMd);
+    float smokeScale = mix(wideSceneScale, compactSceneScale, compactLayout) * mix(1.0, 1.30, belowMd);
     float smokeCenterY = mix(wideSmokeCenterY, compactSmokeCenterY, compactLayout);
     float smokeOffsetX = mix(29.0 * wideSceneScale, 29.0 * compactSceneScale, compactLayout);
     vec2 smokeP = vec2(
@@ -625,11 +625,18 @@ void main() {
       float smokeShape = 1.0 - smoothstep(0.76 + (edgeNoise - 0.5) * 0.26, 1.12 + (edgeNoise - 0.5) * 0.30, bodyRadius);
       float mobileSmokeShape = 1.0 - smoothstep(0.66 + (edgeNoise - 0.5) * 0.22, 1.34 + (edgeNoise - 0.5) * 0.28, bodyRadius);
       smokeShape = mix(smokeShape, mobileSmokeShape, belowMd);
+      // Phones: widen the top and taper downward, like the reflected cloud in the mockup
+      float coneHalfW = mix(66.0, 30.0, smoothstep(-58.0, 62.0, warped.y));
+      float coneR = length(vec2(warped.x / coneHalfW, warped.y / 64.0));
+      float coneShape = 1.0 - smoothstep(0.56 + (edgeNoise - 0.5) * 0.30, 1.04 + (edgeNoise - 0.5) * 0.34, coneR);
+      float coneRim = smoothstep(0.48, 0.80, coneR) * (1.0 - smoothstep(0.80, 1.06, coneR));
+      smokeShape = mix(smokeShape, coneShape, belowMd);
       float verticalFade = smoothstep(-68.0, -52.0, smokeP.y) * (1.0 - smoothstep(48.0, 68.0, smokeP.y));
       float smokeAlpha = smokeShape * verticalFade * mix(0.15, 0.35, smoothstep(0.12, 0.74, (n1 + n2 + n3) / 3.0));
-      smokeAlpha = min(smokeAlpha * mix(1.18, 0.86, belowMd), mix(0.42, 0.30, belowMd));
+      smokeAlpha = min(smokeAlpha * mix(1.18, 1.35, belowMd), mix(0.42, 0.50, belowMd));
+      smokeAlpha = min(smokeAlpha + belowMd * coneRim * smokeShape * 0.10, 0.58);
       vec3 smokeTint = mix(vec3(0.55, 0.37, 0.46), vec3(0.84, 0.67, 0.74), clamp(n1 * 0.62 + n3 * 0.38, 0.0, 1.0));
-      vec3 mobileSmokeTint = mix(vec3(0.74, 0.51, 0.61), vec3(0.98, 0.82, 0.88), clamp(n1 * 0.62 + n3 * 0.38, 0.0, 1.0));
+      vec3 mobileSmokeTint = mix(vec3(0.88, 0.50, 0.70), vec3(1.00, 0.86, 0.93), clamp(n1 * 0.62 + n3 * 0.38, 0.0, 1.0));
       smokeTint = mix(smokeTint, mobileSmokeTint, belowMd);
       vec3 displayCol = 1.0 - exp(-col * uExposure);
       vec3 smokeScreen = 1.0 - (1.0 - displayCol) * (1.0 - smokeTint * smokeAlpha);
