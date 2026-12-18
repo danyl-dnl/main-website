@@ -151,7 +151,7 @@ void main() {
   float fit = pow(min(1.0, aspect / 1.78), 0.55);
   float ax = aspect / fit;
   float compactProgress = clamp((aspect - 0.75) / 0.70, 0.0, 1.0);
-  float responsiveCloudRatio = mix(0.96, 0.90, smoothstep(0.75, 0.80, aspect));
+  float responsiveCloudRatio = mix(0.93, 0.90, smoothstep(0.75, 0.80, aspect));
   responsiveCloudRatio = mix(responsiveCloudRatio, 859.0 / 1600.0, smoothstep(1.35, 1.45, aspect));
   float responsiveCloudTop = mix(0.30, 0.3101, compactProgress) + 0.08 * belowMd;
   float sceneScaleX = mix(1.0, responsiveCloudRatio * ax / 0.9544444, compactLayout);
@@ -334,10 +334,10 @@ void main() {
       float ty = (-p.y - 0.050) / 0.405;
       float desktopTxScale = mix(0.66, 0.475, desktopMix);
       float desktopTxOffset = mix(0.0, 0.065, desktopMix);
-      float compactTxScale = mix(0.325, 0.285, belowMd);
+      float compactTxScale = 0.78;
       float txScale = mix(desktopTxScale, compactTxScale, uMobile);
-      float txOffset = mix(desktopTxOffset, 0.010, uMobile);
-      float tx = p.x / (txScale + (-p.y) * 0.20) + 0.5 + txOffset;
+      float txOffset = mix(desktopTxOffset, 0.0, uMobile);
+      float tx = p.x / txScale + 0.5 + txOffset;
       if (tx > -0.04 && tx < 1.04 && ty > -0.04 && ty < 1.04) {
         vec2 tuv = vec2(tx, ty);
         vec2 r1 = vec2(0.00825, 0.0150);
@@ -407,11 +407,13 @@ void main() {
   {
     float bx = (uv.x - 0.5) * ax;
     float beamScale = sceneScaleX;
-    float bxCol = (bx - 0.00111) / beamScale; // scale with the cloud instead of independently
+    float fieldOffset = mix(0.00111, 0.0, compactLayout);
+    float bxCol = (bx - fieldOffset) / beamScale; // keep compact beam aligned with the floor pool
     float beamY = (1.0 - uv.y) * 900.0;
     float coreShiftPx = mix(4.0, 5.0, smoothstep(20.0, 150.0, beamY));
     coreShiftPx = mix(coreShiftPx, 8.0, smoothstep(150.0, 600.0, beamY));
-    float bxCore = (bx - (0.03556 + coreShiftPx / 900.0) * beamScale) / beamScale;
+    float coreOffset = mix(0.03556 + coreShiftPx / 900.0, 0.0, compactLayout);
+    float bxCore = (bx - coreOffset * beamScale) / beamScale;
     if (uv.y > poolY - 0.02 && abs(bxCol) < 0.30) {
       float vMask = smoothstep(poolY - 0.016, poolY + 0.016, uv.y);
 
@@ -541,7 +543,7 @@ void main() {
     float mobileMix = compactLayout;
     // Target artwork box on 1600x900 stage: x=384..1243 (w=859), y=97..384 (h=287).
     // Compact layouts use a cloud width matched to the shared scene scale.
-    float cloudCx = 0.0150000;
+    float cloudCx = mix(0.0150000, 0.0, compactLayout);
     float cloudW  = mix(0.9544444, responsiveCloudRatio * ax, compactLayout);
     float desktopStageScale = min(uRes.x / 1600.0, uRes.y / 900.0);
     float desktopStageTop = (uRes.y - 900.0 * desktopStageScale) * 0.5;
@@ -608,7 +610,7 @@ void main() {
     compactSmokeCenterY = mix(compactSmokeCenterY, ringCenterY - 118.0 * uDpr, belowMd);
     float smokeScale = mix(wideSceneScale, compactSceneScale, compactLayout) * mix(1.0, 1.30, belowMd);
     float smokeCenterY = mix(wideSmokeCenterY, compactSmokeCenterY, compactLayout);
-    float smokeOffsetX = mix(29.0 * wideSceneScale, 29.0 * compactSceneScale, compactLayout);
+    float smokeOffsetX = mix(29.0 * wideSceneScale, 0.0, compactLayout);
     vec2 smokeP = vec2(
       ((uv.x - 0.5) * uRes.x - smokeOffsetX) / max(smokeScale, 0.0001),
       ((1.0 - uv.y) * uRes.y - smokeCenterY) / max(smokeScale, 0.0001)
