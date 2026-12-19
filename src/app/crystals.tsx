@@ -1,14 +1,14 @@
 import Image, { type StaticImageData } from "next/image";
-import c1Img from "./assets/crystals/C1.png";
-import c2Img from "./assets/crystals/C2.png";
-import c3Img from "./assets/crystals/C3.png";
-import c4Img from "./assets/crystals/C4.png";
-import c5Img from "./assets/crystals/C5.png";
-import c1MobileImg from "./assets/crystals/mobile/C1.png";
-import c2MobileImg from "./assets/crystals/mobile/C2.png";
-import c3MobileImg from "./assets/crystals/mobile/C3.png";
-import c4MobileImg from "./assets/crystals/mobile/C4.png";
-import c5MobileImg from "./assets/crystals/mobile/C5.png";
+import crystal1Image from "./assets/crystals/crystal-1.png";
+import crystal2Image from "./assets/crystals/crystal-2.png";
+import crystal3Image from "./assets/crystals/crystal-3.png";
+import crystal4Image from "./assets/crystals/crystal-4.png";
+import crystal5Image from "./assets/crystals/crystal-5.png";
+import crystal1MobileImage from "./assets/crystals/mobile/crystal-1.png";
+import crystal2MobileImage from "./assets/crystals/mobile/crystal-2.png";
+import crystal3MobileImage from "./assets/crystals/mobile/crystal-3.png";
+import crystal4MobileImage from "./assets/crystals/mobile/crystal-4.png";
+import crystal5MobileImage from "./assets/crystals/mobile/crystal-5.png";
 
 const STAGE_W = 1600;
 const PX_TO_CQW = 100 / STAGE_W; // 0.0625cqw per 1600x900 reference pixel
@@ -31,8 +31,8 @@ interface CrystalSpec {
 const CRYSTALS: CrystalSpec[] = [
   {
     id: "C1",
-    src: c1Img,
-    mobileSrc: c1MobileImg,
+    src: crystal1Image,
+    mobileSrc: crystal1MobileImage,
     cropX: 86,
     cropY: 122,
     cropW: 130,
@@ -45,8 +45,8 @@ const CRYSTALS: CrystalSpec[] = [
   },
   {
     id: "C2",
-    src: c2Img,
-    mobileSrc: c2MobileImg,
+    src: crystal2Image,
+    mobileSrc: crystal2MobileImage,
     cropX: 299,
     cropY: 196,
     cropW: 58,
@@ -59,8 +59,8 @@ const CRYSTALS: CrystalSpec[] = [
   },
   {
     id: "C3",
-    src: c3Img,
-    mobileSrc: c3MobileImg,
+    src: crystal3Image,
+    mobileSrc: crystal3MobileImage,
     cropX: 236,
     cropY: 348,
     cropW: 52,
@@ -73,8 +73,8 @@ const CRYSTALS: CrystalSpec[] = [
   },
   {
     id: "C4",
-    src: c4Img,
-    mobileSrc: c4MobileImg,
+    src: crystal4Image,
+    mobileSrc: crystal4MobileImage,
     cropX: 1370,
     cropY: 226,
     cropW: 118,
@@ -87,8 +87,8 @@ const CRYSTALS: CrystalSpec[] = [
   },
   {
     id: "C5",
-    src: c5Img,
-    mobileSrc: c5MobileImg,
+    src: crystal5Image,
+    mobileSrc: crystal5MobileImage,
     cropX: 1275,
     cropY: 370,
     cropW: 60,
@@ -101,6 +101,7 @@ const CRYSTALS: CrystalSpec[] = [
   },
 ];
 
+// Crystal numbers follow the left-to-right hanging order in the compact composition.
 const COMPACT_CRYSTALS = [
   { id: "C1", x: 8 },
   { id: "C2", x: 23 },
