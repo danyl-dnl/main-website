@@ -18,7 +18,7 @@ const VIEWPORTS = [
 ];
 const SWEEP_HEIGHTS = [640, 900, 1440];
 const FREEZE_STYLE = `*,*::before,*::after{animation-play-state:paused!important;transition:none!important;scroll-behavior:auto!important}`;
-const CANVAS_ONLY_STYLE = `.scene-stage,.navbar-wide-header,.navbar-compact-header,.compact-menu-overlay,section,.nextjs-portal{visibility:hidden!important}`;
+const CANVAS_ONLY_STYLE = `.scene-stage,.navbar-wide-header,.navbar-compact-header,section,.nextjs-portal{visibility:hidden!important}`;
 const failures = { console: [], page: [], requests: [], statuses: [], shaderWarnings: [] };
 
 await fs.mkdir(OUT, { recursive: true });
@@ -484,9 +484,9 @@ try {
   // Verify the compact navigation's dialog, focus trap, target sizes, and Escape handling.
   await page.setViewportSize({ width: 390, height: 844 });
   await pauseAndWait();
-  const trigger = page.locator(".navbar-compact-header button");
+  const trigger = page.locator(".navbar-compact-header .excel-menu-toggle");
   let menuChecks = {
-    "Sheet visible": false,
+    "Menu panel visible": false,
     "Modal semantics": false,
     "Initial focus": false,
     "Shift+Tab trap": false,
@@ -496,27 +496,30 @@ try {
   };
   if (await trigger.isVisible().catch(() => false)) {
     await trigger.click();
-    await page.waitForFunction(() => document.querySelector("#excel-mobile-menu")?.getAttribute("aria-hidden") === "false");
+    await page.waitForFunction(() => document.querySelector("#excel-mobile-navigation-menu")?.getAttribute("aria-hidden") === "false");
+    await page.waitForFunction(() => document.activeElement === document.querySelector("#excel-mobile-navigation-menu .excel-mobile-menu-links a[href]"));
     const menuState = await page.evaluate(() => ({
-      visible: getComputedStyle(document.querySelector("#excel-mobile-menu")).display !== "none",
-      modal: document.querySelector("#excel-mobile-menu")?.getAttribute("aria-modal") === "true",
+      visible: getComputedStyle(document.querySelector("#excel-mobile-navigation-menu")).visibility === "visible",
+      modal: document.querySelector("#excel-mobile-navigation-menu")?.getAttribute("aria-modal") === "true",
     }));
-    const initialFocus = await page.evaluate(() => document.activeElement === document.querySelector("#excel-mobile-menu .compact-menu-close"));
+    const initialFocus = await page.evaluate(() => document.activeElement === document.querySelector("#excel-mobile-navigation-menu .excel-mobile-menu-links a[href]"));
     await page.keyboard.press("Shift+Tab");
     const reverseTrap = await page.evaluate(() => {
-      const focusables = Array.from(document.querySelectorAll("#excel-mobile-menu .compact-menu-close, #excel-mobile-menu a[href]"));
+      const focusables = Array.from(document.querySelectorAll("#excel-mobile-navigation-menu a[href], #excel-mobile-navigation-menu button:not([disabled])"));
       return document.activeElement === focusables.at(-1);
     });
     await page.evaluate(() => {
-      const focusables = Array.from(document.querySelectorAll("#excel-mobile-menu .compact-menu-close, #excel-mobile-menu a[href]"));
+      const focusables = Array.from(document.querySelectorAll("#excel-mobile-navigation-menu a[href], #excel-mobile-navigation-menu button:not([disabled])"));
       focusables.at(-1)?.focus();
     });
     await page.keyboard.press("Tab");
-    const forwardTrap = await page.evaluate(() => document.activeElement === document.querySelector("#excel-mobile-menu .compact-menu-close"));
+    const forwardTrap = await page.evaluate(() => document.activeElement === document.querySelector("#excel-mobile-navigation-menu .excel-mobile-menu-links a[href]"));
     await page.keyboard.press("Escape");
-    const escapeClosed = await page.evaluate(() => document.querySelector("#excel-mobile-menu")?.getAttribute("aria-hidden") === "true");
-    const focusRestored = await page.evaluate(() => document.activeElement === document.querySelector(".navbar-compact-header button"));
-    menuChecks = { "Sheet visible": menuState.visible, "Modal semantics": menuState.modal, "Initial focus": initialFocus, "Shift+Tab trap": reverseTrap, "Tab trap": forwardTrap, "Escape closes": escapeClosed, "Focus restored": focusRestored };
+    await page.waitForFunction(() => document.querySelector("#excel-mobile-navigation-menu")?.getAttribute("aria-hidden") === "true");
+    await page.waitForFunction(() => document.activeElement === document.querySelector(".navbar-compact-header .excel-menu-toggle"));
+    const escapeClosed = await page.evaluate(() => document.querySelector("#excel-mobile-navigation-menu")?.getAttribute("aria-hidden") === "true");
+    const focusRestored = await page.evaluate(() => document.activeElement === document.querySelector(".navbar-compact-header .excel-menu-toggle"));
+    menuChecks = { "Menu panel visible": menuState.visible, "Modal semantics": menuState.modal, "Initial focus": initialFocus, "Shift+Tab trap": reverseTrap, "Tab trap": forwardTrap, "Escape closes": escapeClosed, "Focus restored": focusRestored };
   } else {
     console.log("Mobile navigation trigger was not visible at 390x844.");
   }
