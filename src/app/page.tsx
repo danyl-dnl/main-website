@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import textImg from "./assets/text.webp";
+import wordmarkReflectionTexture from "./assets/wordmark-reflection-texture.webp";
 import cloudsImg from "./assets/clouds.webp";
 import Navbar from "./navbar";
 import Crystals from "./crystals";
@@ -1047,7 +1047,7 @@ export default function Page() {
     };
     resize();
 
-    const textTex = mountTexture(0, "uTextTex", "uHasText", textImg.src);
+    const textTex = mountTexture(0, "uTextTex", "uHasText", wordmarkReflectionTexture.src);
     const cloudsTex = mountTexture(1, "uCloudsTex", "uHasClouds", cloudsImg.src);
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);

@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef } from "react";
 import Image, { type StaticImageData } from "next/image";
-import e1Img from "./assets/letters/E1.png";
-import xImg from "./assets/letters/X.png";
-import cImg from "./assets/letters/C.png";
-import e2Img from "./assets/letters/E2.png";
-import lImg from "./assets/letters/L.png";
+import letterELeftImage from "./assets/letters/letter-e-left.png";
+import letterXImage from "./assets/letters/letter-x.png";
+import letterCImage from "./assets/letters/letter-c.png";
+import letterERightImage from "./assets/letters/letter-e-right.png";
+import letterLImage from "./assets/letters/letter-l.png";
 
 const BOX_X = 508;
 const BOX_Y = 421;
@@ -38,7 +38,7 @@ interface LetterSpec {
 const LETTERS: LetterSpec[] = [
   {
     id: "E1",
-    src: e1Img,
+    src: letterELeftImage,
     core: { x: 77, y: 51, w: 401, h: 405 },
     target: { x: 508, y: 421, w: 135, h: 132 },
     scaleX: 1.033,
@@ -52,14 +52,14 @@ const LETTERS: LetterSpec[] = [
   },
   {
     id: "X",
-    src: xImg,
+    src: letterXImage,
     core: { x: 168, y: 182, w: 492, h: 373 },
     target: { x: 658, y: 444, w: 128, h: 124 },
     scaleX: 0.782,
   },
   {
     id: "C",
-    src: cImg,
+    src: letterCImage,
     core: { x: 58, y: 211, w: 363, h: 308 },
     target: { x: 785, y: 473, w: 104, h: 86 },
     scaleX: 1.026,
@@ -67,7 +67,7 @@ const LETTERS: LetterSpec[] = [
   },
   {
     id: "E2",
-    src: e2Img,
+    src: letterERightImage,
     core: { x: 85, y: 166, w: 351, h: 380 },
     target: { x: 900, y: 443, w: 103, h: 128 },
     scaleX: 0.871,
@@ -80,7 +80,7 @@ const LETTERS: LetterSpec[] = [
   },
   {
     id: "L",
-    src: lImg,
+    src: letterLImage,
     core: { x: 4, y: 199, w: 349, h: 361 },
     target: { x: 1018, y: 498, w: 95, h: 92 },
     scaleX: 1.068,
