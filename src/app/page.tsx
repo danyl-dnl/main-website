@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import wordmarkReflectionTexture from "./assets/wordmark-reflection-texture.webp";
 import cloudsImg from "./assets/clouds.webp";
+import heroPoster from "./assets/hero-poster.webp";
+import mobileHeroPoster from "./assets/hero-poster-mobile.webp";
 import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
@@ -754,6 +756,7 @@ export default function Page() {
   const progressReadoutRef = useRef<HTMLOutputElement>(null);
   const scrollCueRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<SceneLayout>("desktop");
+  const [frameReady, setFrameReady] = useState(false);
   const debugMode = useSyncExternalStore(
     subscribeDebugMode,
     getDebugModeSnapshot,
@@ -827,6 +830,7 @@ export default function Page() {
     gl.uniform1f(gl.getUniformLocation(prog, "uExposure"), CONFIG.exposure);
 
     let alive = true;
+    let firstFrame = true;
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const forceFrozenFrame = new URLSearchParams(window.location.search).get("freeze") === "1";
     let reducedMotion = forceFrozenFrame || reducedMotionQuery.matches;
@@ -883,6 +887,10 @@ export default function Page() {
       gl.uniform1f(uCloudAnimate, reducedMotion ? 0.0 : 1.0);
       gl.uniform1f(uDpr, dpr);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (firstFrame) {
+        firstFrame = false;
+        setFrameReady(true);
+      }
     };
 
     const stopLoop = () => {
@@ -1176,6 +1184,12 @@ export default function Page() {
           overflow: "hidden",
         }}
       >
+        <picture style={{ position: "absolute", inset: 0 }}>
+          <source media="(max-aspect-ratio: 3/4)" srcSet={mobileHeroPoster.src} />
+          {/* The canvas poster remains underneath the live scene while it loads. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={heroPoster.src} alt="" aria-hidden style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        </picture>
         <canvas
           ref={canvasRef}
           aria-hidden
@@ -1185,6 +1199,8 @@ export default function Page() {
             width: "100%",
             height: "100%",
             display: "block",
+            opacity: frameReady ? 1 : 0,
+            transition: "opacity 300ms ease",
           }}
         />
         <div className="scene-stage pointer-events-none fixed" data-layout={layout}>
