@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import wordmarkReflectionTexture from "./assets/wordmark-reflection-texture.webp";
 import cloudsImg from "./assets/clouds.webp";
 import Navbar from "./navbar";
@@ -17,6 +17,10 @@ const CONFIG = {
   maxDpr: 1.5,
   mobileMaxDpr: 1.25,
 };
+
+const subscribeDebugMode = () => () => {};
+const getDebugModeSnapshot = () => new URLSearchParams(window.location.search).get("debug") === "1";
+const getDebugModeServerSnapshot = () => false;
 
 const PAGE_SECTIONS = [
   {
@@ -731,11 +735,11 @@ export default function Page() {
   const progressReadoutRef = useRef<HTMLOutputElement>(null);
   const scrollCueRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<SceneLayout>("desktop");
-  const [debugMode, setDebugMode] = useState(false);
-
-  useEffect(() => {
-    setDebugMode(new URLSearchParams(window.location.search).get("debug") === "1");
-  }, []);
+  const debugMode = useSyncExternalStore(
+    subscribeDebugMode,
+    getDebugModeSnapshot,
+    getDebugModeServerSnapshot,
+  );
 
   useEffect(() => {
     const hero = homeSectionRef.current;
