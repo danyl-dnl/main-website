@@ -9,7 +9,7 @@ import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
 import { getHeroScrollLength, setupHeroScrollProgress } from "./scroll-camera";
-import { scrollProgress } from "./scroll-progress";
+import { scrollProgress, setScrollProgress } from "./scroll-progress";
 
 const CONFIG = {
   horizon: 0.2295,
@@ -722,7 +722,6 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string) {
   gl.shaderSource(sh, src);
   gl.compileShader(sh);
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-    console.error(gl.getShaderInfoLog(sh));
     gl.deleteShader(sh);
     return null;
   }
@@ -741,7 +740,7 @@ function createProgram(gl: WebGL2RenderingContext) {
   gl.deleteShader(vs);
   gl.deleteShader(fs);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    console.error(gl.getProgramInfoLog(prog));
+    gl.deleteProgram(prog);
     return null;
   }
   return prog;
@@ -757,6 +756,7 @@ export default function Page() {
   const scrollCueRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<SceneLayout>("desktop");
   const [frameReady, setFrameReady] = useState(false);
+  const [posterOnly, setPosterOnly] = useState(false);
   const debugMode = useSyncExternalStore(
     subscribeDebugMode,
     getDebugModeSnapshot,
@@ -766,6 +766,10 @@ export default function Page() {
   useEffect(() => {
     const hero = homeSectionRef.current;
     if (!hero) return;
+    if (posterOnly) {
+      setScrollProgress(1);
+      return;
+    }
     return setupHeroScrollProgress(hero, (progress) => {
       if (progressReadoutRef.current) {
         progressReadoutRef.current.textContent = `p ${progress.toFixed(3)}`;
@@ -783,26 +787,39 @@ export default function Page() {
         }
       }
     });
-  }, [layout]);
+  }, [layout, posterOnly]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    if (new URLSearchParams(window.location.search).get("nogl") === "1") {
+      setPosterOnly(true);
+      return;
+    }
 
-    const gl = canvas.getContext("webgl2", {
+    let context: WebGL2RenderingContext | null = null;
+    try {
+      context = canvas.getContext("webgl2", {
       antialias: false,
       alpha: false,
       depth: false,
       stencil: false,
       powerPreference: "high-performance",
-    });
+      });
+    } catch {
+      // Some browsers deny context creation.
+    }
+    const gl = context;
     if (!gl) {
-      console.warn("WebGL2 not supported");
+      setPosterOnly(true);
       return;
     }
 
     const prog = createProgram(gl);
-    if (!prog) return;
+    if (!prog) {
+      setPosterOnly(true);
+      return;
+    }
 
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -1199,7 +1216,7 @@ export default function Page() {
             width: "100%",
             height: "100%",
             display: "block",
-            opacity: frameReady ? 1 : 0,
+            opacity: frameReady && !posterOnly ? 1 : 0,
             transition: "opacity 300ms ease",
           }}
         />
