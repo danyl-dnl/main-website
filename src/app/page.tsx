@@ -729,6 +729,7 @@ export default function Page() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const homeSectionRef = useRef<HTMLElement>(null);
   const progressReadoutRef = useRef<HTMLOutputElement>(null);
+  const scrollCueRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<SceneLayout>("desktop");
   const [debugMode, setDebugMode] = useState(false);
 
@@ -742,6 +743,18 @@ export default function Page() {
     return setupHeroScrollProgress(hero, (progress) => {
       if (progressReadoutRef.current) {
         progressReadoutRef.current.textContent = `p ${progress.toFixed(3)}`;
+      }
+      const cue = scrollCueRef.current;
+      if (cue) {
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduceMotion) {
+          cue.style.opacity = "1";
+          cue.style.transform = "translateX(-50%)";
+        } else {
+          const visible = Math.max(0, Math.min(1, 1 - progress / 0.15));
+          cue.style.opacity = visible.toFixed(3);
+          cue.style.transform = `translate(-50%, ${(1 - visible) * 12}px)`;
+        }
       }
     });
   }, [layout]);
@@ -1157,6 +1170,13 @@ export default function Page() {
         </div>
       </main>
       <Navbar layout={layout} />
+      <div ref={scrollCueRef} className="excel-scroll-cue" aria-hidden="true">
+        <svg className="excel-scroll-cue-star" viewBox="0 0 20 20" focusable="false">
+          <path d="M10 0c.45 6.1 1.15 8.55 10 10-8.85 1.45-9.55 3.9-10 10C9.55 13.9 8.85 11.45 0 10 8.85 8.55 9.55 6.1 10 0Z" />
+        </svg>
+        <span className="excel-scroll-cue-line" />
+        <span className="excel-scroll-cue-label">SCROLL TO EXPLORE</span>
+      </div>
       {debugMode && (
         <output
           ref={progressReadoutRef}

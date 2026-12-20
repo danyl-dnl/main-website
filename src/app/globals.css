@@ -62,6 +62,54 @@ html {
   perspective-origin: 50% 50%;
 }
 
+.excel-scroll-cue {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: max(18px, calc(2.8svh + env(safe-area-inset-bottom, 0px)));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  color: rgba(247, 225, 240, 0.82);
+  transform: translateX(-50%);
+  will-change: transform, opacity;
+}
+
+.excel-scroll-cue-star {
+  width: 9px;
+  height: 9px;
+  margin-bottom: -1px;
+  fill: #f8d8ec;
+  filter: drop-shadow(0 0 5px rgba(255, 155, 220, 0.75));
+}
+
+.excel-scroll-cue-line {
+  width: 1px;
+  height: clamp(24px, 3.8svh, 36px);
+  background: linear-gradient(180deg, rgba(249, 220, 240, 0.76), rgba(249, 220, 240, 0.08));
+}
+
+.excel-scroll-cue-label {
+  margin-top: 9px;
+  padding-left: 0.28em;
+  color: inherit;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.28em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 0 9px rgba(246, 187, 224, 0.34);
+}
+
+@media (max-width: 767px) {
+  .excel-scroll-cue-label {
+    font-size: 9px;
+    letter-spacing: 0.22em;
+  }
+}
+
 .scene-crystals-wide,
 .scene-crystals-compact {
   container-type: size;
