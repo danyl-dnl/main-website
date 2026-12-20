@@ -57,8 +57,6 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
   const [scrolled, setScrolled] = useState(false);
   const menuOpenRef = useRef(false);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
-  const desktopMenuRef = useRef<HTMLDivElement>(null);
-  const desktopToggleRef = useRef<HTMLButtonElement>(null);
   const compactToggleRef = useRef<HTMLButtonElement>(null);
   const activeIndex = NAV_ITEMS.findIndex((item) => item.label === active);
 
@@ -92,8 +90,7 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
     menuOpenRef.current = menuOpen;
     if (!menuOpen) return;
 
-    const mobile = window.matchMedia("(max-width: 1023px)").matches;
-    const menu = mobile ? mobileMenuRef.current : desktopMenuRef.current;
+    const menu = mobileMenuRef.current;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const firstLink = menu?.querySelector<HTMLElement>("a[href]");
@@ -101,12 +98,7 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
 
     const closeMenu = () => {
       setMenuOpen(false);
-      requestAnimationFrame(() => {
-        (window.matchMedia("(min-width: 1024px)").matches
-          ? desktopToggleRef.current
-          : compactToggleRef.current
-        )?.focus();
-      });
+      requestAnimationFrame(() => compactToggleRef.current?.focus());
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -139,22 +131,14 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
   const toggle = () => setMenuOpen((wasOpen) => !wasOpen);
   const closeAndRestoreFocus = () => {
     setMenuOpen(false);
-    requestAnimationFrame(() => {
-      (window.matchMedia("(min-width: 1024px)").matches
-        ? desktopToggleRef.current
-        : compactToggleRef.current
-      )?.focus();
-    });
+    requestAnimationFrame(() => compactToggleRef.current?.focus());
   };
   const selectLink = (label: string) => {
     setActive(label);
     setMenuOpen(false);
-    requestAnimationFrame(() => {
-      (window.matchMedia("(min-width: 1024px)").matches
-        ? desktopToggleRef.current
-        : compactToggleRef.current
-      )?.focus();
-    });
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      requestAnimationFrame(() => compactToggleRef.current?.focus());
+    }
   };
 
   return (
@@ -179,9 +163,6 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
                 {label}
               </a>
             ))}
-          </div>
-          <div className="excel-navbar-right">
-            <MenuToggle open={menuOpen} onClick={toggle} buttonRef={desktopToggleRef} controls="excel-desktop-navigation-menu" />
           </div>
         </nav>
       </header>
@@ -229,38 +210,6 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
         onClick={closeAndRestoreFocus}
       />
 
-      <div
-        id="excel-desktop-navigation-menu"
-        ref={desktopMenuRef}
-        className={`excel-menu-overlay desktop-menu-overlay${menuOpen ? " is-open" : ""}`}
-        role="dialog"
-        aria-modal={menuOpen ? true : undefined}
-        aria-label="Primary navigation"
-        aria-hidden={!menuOpen}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) setMenuOpen(false);
-        }}
-      >
-        <div className="excel-menu-panel">
-          <div className="excel-menu-heading"><Brand /></div>
-          <nav className="excel-menu-links" aria-label="Site sections">
-            {NAV_ITEMS.map(({ label, href }, index) => (
-              <a
-                key={label}
-                href={href}
-                aria-current={active === label ? "location" : undefined}
-                className={active === label ? "is-active" : ""}
-                onClick={() => selectLink(label)}
-                style={{ "--menu-index": index } as React.CSSProperties}
-              >
-                <span className="excel-menu-number">0{index + 1}</span>
-                <span className="excel-menu-label">{label}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
-              </a>
-            ))}
-          </nav>
-        </div>
-      </div>
     </>
   );
 }
