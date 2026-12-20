@@ -43,34 +43,34 @@ export const LETTER_POSE_CONFIG: {
   letters: Record<LetterId, LetterPoseTrack>;
 } = {
   perspectivePx: 1500,
-  cameraTilt: { desktop: 38, tablet: 29, mobile: 22 },
+  cameraTilt: { desktop: 38, tablet: 16, mobile: 12 },
   scatter: { desktop: 1, tablet: 0.66, mobile: 0.46 },
   rotation: { desktop: 1, tablet: 0.78, mobile: 0.62 },
   startSize: { desktop: 1, tablet: 0.86, mobile: 0.66 },
   letters: {
     E1: {
       stagger: 0.03,
-      start: { x: -0.030, y: -0.065, z: -0.035, rotateX: 12, rotateY: -32, rotateZ: -13, scale: 1.02 },
+      start: { x: -0.023, y: -0.19, z: -0.035, rotateX: 12, rotateY: -32, rotateZ: -13, scale: 1.02 },
       end: ASSEMBLED,
     },
     X: {
       stagger: 0.08,
-      start: { x: -0.015, y: 0.105, z: 0.025, rotateX: -12, rotateY: 26, rotateZ: 19, scale: 1.0 },
+      start: { x: -0.018, y: 0.23, z: 0.025, rotateX: -12, rotateY: 26, rotateZ: 15, scale: 1.0 },
       end: ASSEMBLED,
     },
     C: {
       stagger: 0,
-      start: { x: 0.060, y: 0.300, z: 0.15, rotateX: -20, rotateY: 18, rotateZ: 12, scale: 1.42 },
+      start: { x: 0.055, y: 0.81, z: 0.15, rotateX: 20, rotateY: 25, rotateZ: 8, scale: 1.80 },
       end: ASSEMBLED,
     },
     E2: {
       stagger: 0.14,
-      start: { x: 0.055, y: -0.16, z: -0.10, rotateX: 8, rotateY: -54, rotateZ: -10, scale: 0.82 },
+      start: { x: -0.008, y: -0.55, z: -0.10, rotateX: 8, rotateY: -48, rotateZ: -10, scale: 0.82 },
       end: ASSEMBLED,
     },
     L: {
       stagger: 0.20,
-      start: { x: 0.10, y: -0.11, z: -0.14, rotateX: -8, rotateY: 56, rotateZ: 12, scale: 0.85 },
+      start: { x: -0.016, y: -0.31, z: -0.14, rotateX: -8, rotateY: 48, rotateZ: 12, scale: 0.85 },
       end: ASSEMBLED,
     },
   },

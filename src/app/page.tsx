@@ -168,11 +168,13 @@ void main() {
   // Keep the original projection path untouched at p=1; only p<1 uses the overhead view.
   float floorHorizon = uHorizon;
   float floorCameraHeight = uCamH;
-  float floorProjectionScale = 1.0;
+  float floorProjectionScaleX = 1.0;
+  float floorProjectionScaleY = 1.0;
   if (highAngle > 0.0) {
     floorHorizon = mix(0.98, uHorizon, viewProgress);
-    floorCameraHeight = mix(0.63, uCamH, viewProgress);
-    floorProjectionScale = mix(2.4, 1.0, viewProgress);
+    floorCameraHeight = mix(0.76, uCamH, viewProgress);
+    floorProjectionScaleX = mix(mix(1.40, 2.4, compactLayout), 1.0, viewProgress);
+    floorProjectionScaleY = mix(2.4, 1.0, viewProgress);
   }
 
   float poolY = floorHorizon - floorCameraHeight;
@@ -182,13 +184,13 @@ void main() {
   /* ================= FLOOR ================= */
   float zSafe = min(floorCameraHeight / max(below, 0.035), 4.0);
   vec2 safeFloorPosition = vec2((uv.x - 0.5) * floorAx * zSafe, zSafe - 1.0);
-  if (highAngle > 0.0) safeFloorPosition *= floorProjectionScale;
+  if (highAngle > 0.0) safeFloorPosition *= vec2(floorProjectionScaleX, floorProjectionScaleY);
   float rSafe = length(safeFloorPosition);
   float rFw = clamp(fwidth(rSafe), 0.0, 0.25);
   if ((compactLayout < 0.5 && below > 0.040) || (compactLayout > 0.5 && below > 0.0)) {
     float z = zSafe;
     vec2 p = vec2((uv.x - 0.5) * floorAx * z, z - 1.0);
-    if (highAngle > 0.0) p *= floorProjectionScale;
+    if (highAngle > 0.0) p *= vec2(floorProjectionScaleX, floorProjectionScaleY);
     float r = length(p);
     vec2 q = p + vec2(t * 0.731, t * 0.417);
 
@@ -350,7 +352,9 @@ void main() {
 
     float textShadow = 0.0;
     // Perspective-projected EXCEL shadow / reflection on the foreground floor (soft blur, ~60% strength)
-    if (uHasText > 0.5 && uReflectionEnabled > 0.5 && p.y < -0.02 && p.y > -0.56) {
+    bool flatShadowActive = uMobile < 0.5 && highAngle > 0.0;
+    bool projectedShadowActive = p.y < -0.02 && p.y > -0.56;
+    if (uHasText > 0.5 && uReflectionEnabled > 0.5 && (flatShadowActive || projectedShadowActive)) {
       float desktopMix = smoothstep(0.5, 1.3, aspect);
       float ty = (-p.y - 0.050) / 0.405;
       float desktopTxScale = mix(0.66, 0.475, desktopMix);
@@ -359,7 +363,20 @@ void main() {
       float txScale = mix(desktopTxScale, compactTxScale, uMobile);
       float txOffset = mix(desktopTxOffset, 0.0, uMobile);
       float tx = p.x / txScale + 0.5 + txOffset;
-      if (tx > -0.04 && tx < 1.04 && ty > -0.04 && ty < 1.04) {
+      float flatShadowTx = 0.0;
+      float flatShadowTy = 0.0;
+      if (uMobile < 0.5 && highAngle > 0.0) {
+        float stageScale = min(uRes.x / 1600.0, uRes.y / 900.0);
+        float stageLeft = (uRes.x - 1600.0 * stageScale) * 0.5;
+        float stageTop = (uRes.y - 900.0 * stageScale) * 0.5;
+        float stageX = (frag.x - stageLeft) / stageScale;
+        float stageY = (uRes.y - frag.y - stageTop) / stageScale;
+        flatShadowTx = (stageX - 454.0) / 725.0;
+        flatShadowTy = (stageY - 472.0 - 0.20 * (stageX - 454.0)) / 210.0;
+        tx = mix(tx, flatShadowTx, highAngle);
+        ty = mix(ty, flatShadowTy, highAngle);
+      }
+      if ((flatShadowActive || projectedShadowActive) && tx > -0.04 && tx < 1.04 && ty > -0.04 && ty < 1.04) {
         vec2 tuv = vec2(tx, ty);
         vec2 r1 = vec2(0.00825, 0.0150);
         vec2 r2 = vec2(0.01875, 0.0345);
@@ -577,10 +594,12 @@ void main() {
     float responsiveCloudH = responsiveCloudRatio * (287.0 / 859.0) * aspect;
     float cloudH = mix(desktopCloudH, responsiveCloudH, mobileMix);
     if (highAngle > 0.0) {
-      float cloudScale = mix(1.015, 1.0, viewProgress);
-      cloudW *= cloudScale;
-      cloudH *= cloudScale;
-      cloudCy += 0.005 * highAngle;
+      float cloudWidthScale = mix(mix(1.32, 1.0, compactLayout), 1.0, viewProgress);
+      float cloudHeightScale = mix(mix(1.36, 1.0, compactLayout), 1.0, viewProgress);
+      cloudW *= cloudWidthScale;
+      cloudH *= cloudHeightScale;
+      cloudCx = mix(cloudCx, mix(-0.044, 0.0, compactLayout), highAngle);
+      cloudCy += mix(0.050, 0.0, compactLayout) * highAngle;
     }
     float cloudAx = mix(uRes.x / (900.0 * desktopStageScale), ax, mobileMix);
 

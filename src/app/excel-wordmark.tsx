@@ -308,23 +308,43 @@ export default function ExcelWordmark() {
           const point = transformElementPoint(image, localX, localY, 0);
           const projection = LETTER_POSE_CONFIG.perspectivePx /
             (LETTER_POSE_CONFIG.perspectivePx - point.z);
-          endpoints.set(line.dataset.wireString ?? "", {
+          const endpoint = {
             x: (perspectiveX + (image.offsetLeft + point.x - perspectiveX) * projection) * (BOX_W / rect.width),
             y: (perspectiveY + (image.offsetTop + point.y - perspectiveY) * projection) * (BOX_H / rect.height),
-          });
+          };
+          endpoints.set(line.dataset.wireString ?? "", endpoint);
         });
       });
 
       wireNodes.forEach((line) => {
         const endpoint = endpoints.get(line.dataset.wireString ?? "");
         if (!endpoint) return;
+        const originalTopX = Number(line.dataset.topX);
+        const originalTopY = Number(line.dataset.topY);
+        const topX = mix(originalTopX, endpoint.x, 1 - groupEase);
+        const topY = isAssembled
+          ? originalTopY
+          : mix(originalTopY, Number(line.dataset.edgeY), 1 - groupEase);
+        if (!line.hasAttribute("data-mobile-string")) {
+          line.setAttribute("x1", topX.toFixed(3));
+          line.setAttribute("y1", topY.toFixed(3));
+        }
         line.setAttribute("x2", endpoint.x.toFixed(3));
         line.setAttribute("y2", endpoint.y.toFixed(3));
         const stringId = line.dataset.string;
         if (stringId) {
           const gradient = root.querySelector<SVGLinearGradientElement>(`#excel-string-grad-${stringId}`);
+          gradient?.setAttribute("x1", topX.toFixed(3));
+          gradient?.setAttribute("y1", topY.toFixed(3));
           gradient?.setAttribute("x2", endpoint.x.toFixed(3));
           gradient?.setAttribute("y2", endpoint.y.toFixed(3));
+        }
+        if (line.hasAttribute("data-mobile-string")) {
+          const segments = root.querySelectorAll<SVGLineElement>(`[data-mobile-string="${line.dataset.wireString}"]`);
+          segments.forEach((segment) => {
+            segment.setAttribute("x1", topX.toFixed(3));
+            segment.setAttribute("x2", segment.dataset.seg === "3" ? endpoint.x.toFixed(3) : topX.toFixed(3));
+          });
         }
       });
 
@@ -382,6 +402,7 @@ export default function ExcelWordmark() {
         letterId: spec.id,
         anchorX: st.x - BOX_X,
         anchorY: st.attachY - BOX_Y,
+        cloudEdgeY: st.cloudEdgeY - BOX_Y,
         topX: st.x - BOX_X,
         topY,
         mobTopY,
@@ -454,6 +475,9 @@ export default function ExcelWordmark() {
             data-wire-string={s.id}
             data-anchor-x={s.anchorX}
             data-anchor-y={s.anchorY}
+            data-top-x={s.topX}
+            data-top-y={s.topY}
+            data-edge-y={s.cloudEdgeY}
             x1={s.topX}
             y1={s.topY}
             x2={s.endX}
@@ -497,6 +521,9 @@ export default function ExcelWordmark() {
                 data-wire-string={k === 3 ? s.id : undefined}
                 data-anchor-x={s.anchorX}
                 data-anchor-y={s.anchorY}
+                data-top-x={s.topX}
+                data-top-y={from}
+                data-edge-y={s.cloudEdgeY}
                 x1={s.topX}
                 y1={from}
                 x2={s.endX}
