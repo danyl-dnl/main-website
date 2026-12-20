@@ -768,6 +768,7 @@ export default function Page() {
     if (!hero) return;
     if (posterOnly) {
       setScrollProgress(1);
+      if (progressReadoutRef.current) progressReadoutRef.current.textContent = "p 1.000";
       return;
     }
     return setupHeroScrollProgress(hero, (progress) => {
@@ -793,7 +794,7 @@ export default function Page() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     if (new URLSearchParams(window.location.search).get("nogl") === "1") {
-      setPosterOnly(true);
+      queueMicrotask(() => setPosterOnly(true));
       return;
     }
 
@@ -811,13 +812,13 @@ export default function Page() {
     }
     const gl = context;
     if (!gl) {
-      setPosterOnly(true);
+      queueMicrotask(() => setPosterOnly(true));
       return;
     }
 
     const prog = createProgram(gl);
     if (!prog) {
-      setPosterOnly(true);
+      queueMicrotask(() => setPosterOnly(true));
       return;
     }
 
@@ -855,6 +856,18 @@ export default function Page() {
     setLayout(sceneLayout);
 
     let dpr = 1;
+    let dprLimit = CONFIG.maxDpr;
+    let guardStopped = false;
+    let sampleCount = 0;
+    let sampleTime = 0;
+    let previousFrame = 0;
+    let loweredDpr = false;
+    let guardComplete = false;
+    const logTier = (tier: string) => {
+      if (new URLSearchParams(window.location.search).get("debug") === "1") {
+        console.info(`[hero performance] ${tier}`);
+      }
+    };
     let rafId = 0;
     let lastSmallFrame = 0;
     const start = performance.now();
@@ -917,17 +930,42 @@ export default function Page() {
     };
     const loop = (now: number) => {
       rafId = 0;
-      if (!alive || reducedMotion || document.hidden) return;
+      if (!alive || reducedMotion || document.hidden || guardStopped) return;
       if ((sceneLayout === "tablet" || sceneLayout === "mobile") && now - lastSmallFrame < 1000 / 30) {
         rafId = requestAnimationFrame(loop);
         return;
       }
       lastSmallFrame = now;
+      if (!guardComplete && previousFrame > 0) {
+        sampleTime += now - previousFrame;
+        sampleCount++;
+      }
+      previousFrame = now;
+      if (sampleCount >= 90) {
+        const average = sampleTime / sampleCount;
+        sampleTime = 0;
+        sampleCount = 0;
+        if (!loweredDpr && average > 24) {
+          loweredDpr = true;
+          dprLimit = dpr > 1.25 ? 1.25 : 1;
+          logTier(`DPR cap ${dprLimit}, average ${average.toFixed(1)}ms`);
+          resize();
+        } else if (loweredDpr && average > 40) {
+          guardStopped = true;
+          logTier(`poster, average ${average.toFixed(1)}ms`);
+          setPosterOnly(true);
+          setScrollProgress(1);
+          return;
+        } else {
+          logTier(`DPR ${dpr}, average ${average.toFixed(1)}ms`);
+          guardComplete = true;
+        }
+      }
       draw(now);
       rafId = requestAnimationFrame(loop);
     };
     const startLoop = () => {
-      if (!alive || reducedMotion || document.hidden || rafId !== 0) return;
+      if (!alive || reducedMotion || document.hidden || guardStopped || rafId !== 0) return;
       rafId = requestAnimationFrame(loop);
     };
     const updateCompactCrystalBounds = () => {
@@ -1112,6 +1150,7 @@ export default function Page() {
       resize();
     };
     const onVisibilityChange = () => {
+      previousFrame = 0;
       if (document.hidden) {
         stopLoop();
       } else {
@@ -1155,7 +1194,7 @@ export default function Page() {
       updateCompactCrystalBounds();
       const smallScreen = sceneLayout === "tablet" || sceneLayout === "mobile";
       const dprCap = smallScreen ? CONFIG.mobileMaxDpr : CONFIG.maxDpr;
-      dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+      dpr = Math.min(window.devicePixelRatio || 1, dprCap, dprLimit);
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
@@ -1204,7 +1243,6 @@ export default function Page() {
         <picture style={{ position: "absolute", inset: 0 }}>
           <source media="(max-aspect-ratio: 3/4)" srcSet={mobileHeroPoster.src} />
           {/* The canvas poster remains underneath the live scene while it loads. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={heroPoster.src} alt="" aria-hidden style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         </picture>
         <canvas
