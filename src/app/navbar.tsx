@@ -1,164 +1,266 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
-import logoImg from "./assets/logo.png";
+import { useEffect, useRef, useState } from "react";
+import type { SceneLayout } from "./scene-layout";
 
-const NAV_ITEMS = ["Home", "About", "Explore", "Contact"] as const;
+const NAV_ITEMS = [
+  { label: "Home", href: "#home" },
+  { label: "About", href: "#about" },
+  { label: "Explore", href: "#explore" },
+  { label: "Contact", href: "#contact" },
+] as const;
 
-export default function Navbar() {
-  const [active, setActive] = useState<string>("Home");
+function Brand() {
+  return (
+    <a className="excel-nav-brand" href="#home" aria-label="EXCEL home">
+      <svg viewBox="0 0 33 32" aria-hidden="true">
+        <path d="M16.5 0C17.2 12.2 20.6 15.3 33 16C20.6 16.7 17.2 19.8 16.5 32C15.8 19.8 12.4 16.7 0 16C12.4 15.3 15.8 12.2 16.5 0Z" />
+      </svg>
+      <span>EXCEL</span>
+    </a>
+  );
+}
+
+function MenuToggle({
+  open,
+  onClick,
+  buttonRef,
+  controls,
+}: {
+  open: boolean;
+  onClick: () => void;
+  buttonRef: React.RefObject<HTMLButtonElement | null>;
+  controls: string;
+}) {
+  return (
+    <button
+      ref={buttonRef}
+      className={`excel-menu-toggle${open ? " is-open" : ""}`}
+      type="button"
+      aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onClick}
+    >
+      <span className="excel-toggle-lines" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </span>
+    </button>
+  );
+}
+
+export default function Navbar({ layout }: { layout: SceneLayout }) {
+  const [active, setActive] = useState("Home");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const menuOpenRef = useRef(false);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const desktopMenuRef = useRef<HTMLDivElement>(null);
+  const desktopToggleRef = useRef<HTMLButtonElement>(null);
+  const compactToggleRef = useRef<HTMLButtonElement>(null);
+  const activeIndex = NAV_ITEMS.findIndex((item) => item.label === active);
+
+  useEffect(() => {
+    menuOpenRef.current = menuOpen;
+  }, [menuOpen]);
+
+  useEffect(() => {
+    const updateScroll = () => setScrolled(window.scrollY > 12);
+    updateScroll();
+    window.addEventListener("scroll", updateScroll, { passive: true });
+    return () => window.removeEventListener("scroll", updateScroll);
+  }, []);
+
+  useEffect(() => {
+    const syncActive = () => {
+      const item = NAV_ITEMS.find(({ href }) => href === window.location.hash);
+      setActive(item?.label ?? "Home");
+      if (menuOpenRef.current) setMenuOpen(false);
+    };
+    syncActive();
+    window.addEventListener("hashchange", syncActive);
+    window.addEventListener("popstate", syncActive);
+    return () => {
+      window.removeEventListener("hashchange", syncActive);
+      window.removeEventListener("popstate", syncActive);
+    };
+  }, []);
+
+  useEffect(() => {
+    menuOpenRef.current = menuOpen;
+    if (!menuOpen) return;
+
+    const mobile = window.matchMedia("(max-width: 1023px)").matches;
+    const menu = mobile ? mobileMenuRef.current : desktopMenuRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const firstLink = menu?.querySelector<HTMLElement>("a[href]");
+    requestAnimationFrame(() => firstLink?.focus());
+
+    const closeMenu = () => {
+      setMenuOpen(false);
+      requestAnimationFrame(() => {
+        (window.matchMedia("(min-width: 1024px)").matches
+          ? desktopToggleRef.current
+          : compactToggleRef.current
+        )?.focus();
+      });
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMenu();
+        return;
+      }
+      if (event.key !== "Tab" || !menu) return;
+      const focusable = Array.from(
+        menu.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+      ).filter((element) => element.offsetParent !== null && element.tabIndex >= 0);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  const toggle = () => setMenuOpen((wasOpen) => !wasOpen);
+  const closeAndRestoreFocus = () => {
+    setMenuOpen(false);
+    requestAnimationFrame(() => {
+      (window.matchMedia("(min-width: 1024px)").matches
+        ? desktopToggleRef.current
+        : compactToggleRef.current
+      )?.focus();
+    });
+  };
+  const selectLink = (label: string) => {
+    setActive(label);
+    setMenuOpen(false);
+    requestAnimationFrame(() => {
+      (window.matchMedia("(min-width: 1024px)").matches
+        ? desktopToggleRef.current
+        : compactToggleRef.current
+      )?.focus();
+    });
+  };
 
   return (
-    <header className="fixed top-4 sm:top-7 left-1/2 -translate-x-1/2 z-50 w-[min(94vw,1280px)] pointer-events-none">
-      {/* Desktop Navbar (unchanged) */}
-      <nav
-        aria-label="Primary"
-        className="hidden md:flex relative items-center justify-between px-2 sm:px-4 h-16 sm:h-20"
-      >
-        {/* Left: Logo */}
-        <a
-          href="#home"
-          onClick={() => setActive("Home")}
-          className="pointer-events-auto flex items-center shrink-0 focus:outline-none"
-        >
-          <Image
-            src={logoImg}
-            alt="EXCEL Logo"
-            priority
-            className="h-16 sm:h-20 w-auto object-contain select-none"
-          />
-        </a>
+    <>
+      <header className="navbar-wide-header" data-layout={layout}>
+        <nav className={`excel-navbar excel-navbar-desktop${scrolled ? " is-scrolled" : ""}`} aria-label="Primary" data-site-navbar>
+          <div className="excel-navbar-left"><Brand /></div>
+          <div className="excel-desktop-links" aria-label="Sections">
+            <span
+              className="excel-active-indicator"
+              aria-hidden="true"
+              style={{ transform: `translateX(${activeIndex * 94}px)` }}
+            />
+            {NAV_ITEMS.map(({ label, href }) => (
+              <a
+                key={label}
+                href={href}
+                aria-current={active === label ? "location" : undefined}
+                className={active === label ? "is-active" : ""}
+                onClick={() => selectLink(label)}
+              >
+                {label}
+              </a>
+            ))}
+          </div>
+          <div className="excel-navbar-right">
+            <MenuToggle open={menuOpen} onClick={toggle} buttonRef={desktopToggleRef} controls="excel-desktop-navigation-menu" />
+          </div>
+        </nav>
+      </header>
 
-        {/* Center: Faceted Obsidian & Metallic Hairline Nav */}
-        <div
-          className="pointer-events-auto flex items-center px-7 py-2.5 backdrop-blur-md"
-          style={{
-            clipPath:
-              "polygon(12px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0% 50%)",
-            background:
-              "linear-gradient(90deg, rgba(10, 4, 14, 0.72) 0%, rgba(28, 10, 32, 0.58) 50%, rgba(10, 4, 14, 0.72) 100%)",
-            boxShadow:
-              "inset 0 1px 0 rgba(245, 165, 205, 0.25), inset 0 -1px 0 rgba(160, 110, 220, 0.18), 0 10px 30px rgba(0, 0, 0, 0.6)",
-          }}
-        >
-          <ul className="flex items-center gap-2 lg:gap-4">
-            {NAV_ITEMS.map((item, idx) => {
-              const isActive = active === item;
-              return (
-                <li key={item} className="flex items-center">
-                  <button
-                    type="button"
-                    onClick={() => setActive(item)}
-                    className={`relative px-4 py-1 text-[11px] lg:text-xs uppercase tracking-[0.22em] transition-colors duration-200 cursor-pointer ${
-                      isActive
-                        ? "text-white font-medium"
-                        : "text-white/55 hover:text-white/90"
-                    }`}
-                  >
-                    {item}
-                    {isActive && (
-                      <span
-                        aria-hidden
-                        className="absolute left-2 right-2 -bottom-1 h-[1px]"
-                        style={{
-                          background:
-                            "linear-gradient(90deg, transparent 0%, rgba(245, 140, 195, 0.95) 50%, transparent 100%)",
-                          boxShadow: "0 0 8px rgba(240, 105, 175, 0.85)",
-                        }}
-                      />
-                    )}
-                  </button>
-                  {idx < NAV_ITEMS.length - 1 && (
-                    <span
-                      aria-hidden
-                      className="text-[8px] text-pink-200/30 select-none mx-1"
-                    >
-                      ◆
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+      <header className="navbar-compact-header" data-layout={layout}>
+        <nav className={`excel-navbar excel-navbar-compact${scrolled ? " is-scrolled" : ""}${menuOpen ? " is-open" : ""}`} aria-label="Primary" data-site-navbar>
+          <div className="excel-navbar-compact-head">
+            <div className="excel-navbar-left"><Brand /></div>
+            <div className="excel-navbar-right">
+              <MenuToggle open={menuOpen} onClick={toggle} buttonRef={compactToggleRef} controls="excel-mobile-navigation-menu" />
+            </div>
+          </div>
+          <div
+            id="excel-mobile-navigation-menu"
+            ref={mobileMenuRef}
+            className="excel-mobile-menu-content"
+            role="dialog"
+            aria-modal={menuOpen ? true : undefined}
+            aria-label="Primary navigation"
+            aria-hidden={!menuOpen}
+          >
+            <nav className="excel-menu-links excel-mobile-menu-links" aria-label="Site sections">
+              {NAV_ITEMS.map(({ label, href }, index) => (
+                <a
+                  key={label}
+                  href={href}
+                  aria-current={active === label ? "location" : undefined}
+                  className={active === label ? "is-active" : ""}
+                  onClick={() => selectLink(label)}
+                  style={{ "--menu-index": index } as React.CSSProperties}
+                >
+                  <span className="excel-menu-number">0{index + 1}</span>
+                  <span className="excel-menu-label">{label}</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                </a>
+              ))}
+            </nav>
+          </div>
+        </nav>
+      </header>
 
-        {/* Right spacer */}
-        <div className="w-14" />
-      </nav>
+      <div
+        className={`excel-menu-scrim${menuOpen ? " is-open" : ""}`}
+        aria-hidden="true"
+        onClick={closeAndRestoreFocus}
+      />
 
-      {/* Mobile: Unified Chamfered Obsidian Top Bar connecting Logo & Menu Toggle */}
-      <nav
-        aria-label="Mobile Primary"
-        className="pointer-events-auto md:hidden flex items-center justify-between px-5 py-2 backdrop-blur-md"
-        style={{
-          clipPath:
-            "polygon(14px 0%, calc(100% - 14px) 0%, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0% 50%)",
-          background:
-            "linear-gradient(90deg, rgba(12, 4, 16, 0.82) 0%, rgba(28, 10, 34, 0.70) 50%, rgba(12, 4, 16, 0.82) 100%)",
-          boxShadow:
-            "inset 0 1px 0 rgba(245, 165, 205, 0.28), inset 0 -1px 0 rgba(160, 110, 220, 0.20), 0 10px 28px rgba(0, 0, 0, 0.65)",
+      <div
+        id="excel-desktop-navigation-menu"
+        ref={desktopMenuRef}
+        className={`excel-menu-overlay desktop-menu-overlay${menuOpen ? " is-open" : ""}`}
+        role="dialog"
+        aria-modal={menuOpen ? true : undefined}
+        aria-label="Primary navigation"
+        aria-hidden={!menuOpen}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setMenuOpen(false);
         }}
       >
-        <a
-          href="#home"
-          onClick={() => setActive("Home")}
-          className="flex items-center shrink-0 focus:outline-none"
-        >
-          <Image
-            src={logoImg}
-            alt="EXCEL Logo"
-            priority
-            className="h-11 w-auto object-contain select-none drop-shadow-[0_0_10px_rgba(235,95,160,0.4)]"
-          />
-        </a>
-        <button
-          type="button"
-          aria-label="Toggle navigation menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((prev) => !prev)}
-          className="w-9 h-9 flex flex-col items-center justify-center gap-1.5 border border-pink-200/25 bg-black/55 cursor-pointer"
-          style={{
-            clipPath: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
-          }}
-        >
-          <span className="w-3.5 h-[1px] bg-pink-100/85" />
-          <span className="w-2.5 h-[1px] bg-pink-200/70" />
-        </button>
-      </nav>
-
-      {/* Mobile dropdown */}
-      {menuOpen && (
-        <div
-          className="pointer-events-auto md:hidden mt-2 mx-2 p-3 border border-pink-200/15 backdrop-blur-md flex flex-col gap-1"
-          style={{
-            background: "rgba(10, 4, 14, 0.88)",
-            boxShadow: "0 14px 36px rgba(0, 0, 0, 0.75)",
-          }}
-        >
-          {NAV_ITEMS.map((item) => {
-            const isActive = active === item;
-            return (
-              <button
-                key={item}
-                type="button"
-                onClick={() => {
-                  setActive(item);
-                  setMenuOpen(false);
-                }}
-                className={`w-full text-left px-4 py-2.5 text-xs uppercase tracking-[0.2em] transition-colors cursor-pointer ${
-                  isActive
-                    ? "text-white font-medium border-l-2 border-pink-300/80 bg-pink-500/10"
-                    : "text-white/60 hover:text-white"
-                }`}
+        <div className="excel-menu-panel">
+          <div className="excel-menu-heading"><Brand /></div>
+          <nav className="excel-menu-links" aria-label="Site sections">
+            {NAV_ITEMS.map(({ label, href }, index) => (
+              <a
+                key={label}
+                href={href}
+                aria-current={active === label ? "location" : undefined}
+                className={active === label ? "is-active" : ""}
+                onClick={() => selectLink(label)}
+                style={{ "--menu-index": index } as React.CSSProperties}
               >
-                {item}
-              </button>
-            );
-          })}
+                <span className="excel-menu-number">0{index + 1}</span>
+                <span className="excel-menu-label">{label}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+              </a>
+            ))}
+          </nav>
         </div>
-      )}
-    </header>
+      </div>
+    </>
   );
 }
