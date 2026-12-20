@@ -58,6 +58,8 @@ html {
   transform: none;
   aspect-ratio: 605 / 169;
   overflow: visible;
+  perspective: 1500px;
+  perspective-origin: 50% 50%;
 }
 
 .scene-crystals-wide,

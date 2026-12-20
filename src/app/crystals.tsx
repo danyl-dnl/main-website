@@ -154,6 +154,10 @@ export default function Crystals() {
                 } as React.CSSProperties
               }
             >
+              <div
+                data-crystal-parallax
+                style={{ position: "absolute", left: 0, top: 0, width: 0, height: "100%" }}
+              >
               {/* 1px hanging cord from top edge */}
               <div
                 data-cord={c.id}
@@ -181,6 +185,7 @@ export default function Crystals() {
                   mixBlendMode: "screen",
                 }}
               />
+              </div>
             </div>
           );
         })}
@@ -229,6 +234,10 @@ export default function Crystals() {
             }
           >
             <div
+              data-crystal-parallax
+              style={{ position: "absolute", left: 0, top: 0, width: 0, height: "100%" }}
+            >
+            <div
               style={{
                 position: "absolute",
                 left: "var(--compact-crystal-cord-left, -0.5px)",
@@ -253,6 +262,7 @@ export default function Crystals() {
               className="compact-crystal-asset compact-crystal-asset-mobile max-w-none select-none pointer-events-none"
               style={imageStyle}
             />
+            </div>
           </div>
           );
         })}
