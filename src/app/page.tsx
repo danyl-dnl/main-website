@@ -6,6 +6,8 @@ import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
+import { getHeroScrollLength, setupHeroScrollProgress } from "./scroll-camera";
+import { scrollProgress } from "./scroll-progress";
 
 const CONFIG = {
   horizon: 0.2295,
@@ -701,7 +703,24 @@ function createProgram(gl: WebGL2RenderingContext) {
 /* ------------------------------------------------------------------ */
 export default function Page() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const homeSectionRef = useRef<HTMLElement>(null);
+  const progressReadoutRef = useRef<HTMLOutputElement>(null);
   const [layout, setLayout] = useState<SceneLayout>("desktop");
+  const [debugMode, setDebugMode] = useState(false);
+
+  useEffect(() => {
+    setDebugMode(new URLSearchParams(window.location.search).get("debug") === "1");
+  }, []);
+
+  useEffect(() => {
+    const hero = homeSectionRef.current;
+    if (!hero) return;
+    return setupHeroScrollProgress(hero, layout, (progress) => {
+      if (progressReadoutRef.current) {
+        progressReadoutRef.current.textContent = `p ${progress.toFixed(3)}`;
+      }
+    });
+  }, [layout]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -759,6 +778,10 @@ export default function Page() {
     const start = performance.now();
     const draw = (now = performance.now()) => {
       const elapsed = (now - start) * 0.001;
+      const progress = scrollProgress.current;
+      if (progressReadoutRef.current) {
+        progressReadoutRef.current.textContent = `p ${progress.toFixed(3)}`;
+      }
       const compact = sceneLayout === "tablet" || sceneLayout === "mobile";
       const aspect = window.innerWidth / Math.max(document.documentElement.clientHeight, 1);
       const compactProgress = Math.max(0, Math.min(1, (aspect - 0.75) / 0.70));
@@ -1098,12 +1121,33 @@ export default function Page() {
         </div>
       </main>
       <Navbar layout={layout} />
+      {debugMode && (
+        <output
+          ref={progressReadoutRef}
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            right: 12,
+            bottom: 12,
+            zIndex: 100,
+            color: "rgba(255,255,255,.8)",
+            background: "rgba(0,0,0,.65)",
+            padding: "4px 7px",
+            borderRadius: 4,
+            font: "12px/1.2 var(--font-geist-mono), monospace",
+            pointerEvents: "none",
+          }}
+        >
+          p 0.000
+        </output>
+      )}
       <section
+        ref={homeSectionRef}
         id="home"
         aria-labelledby="home-heading"
         tabIndex={-1}
         className="relative z-10"
-        style={{ height: "100svh" }}
+        style={{ height: `${getHeroScrollLength(layout)}svh` }}
       >
         <h1 id="home-heading" className="sr-only">
           EXCEL Tech Fest
