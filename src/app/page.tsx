@@ -51,6 +51,7 @@ precision highp float;
 
 uniform vec2  uRes;
 uniform float uTime;
+uniform float uProgress;
 uniform float uMobile;
 uniform float uLayout;
 uniform float uWispEnabled;
@@ -158,18 +159,32 @@ void main() {
   float responsiveCloudTop = mix(0.30, 0.3101, compactProgress) + 0.08 * belowMd;
   float sceneScaleX = mix(1.0, responsiveCloudRatio * ax / 0.9544444, compactLayout);
   float floorAx = mix(ax, ax / sceneScaleX, compactLayout);
+  float viewProgress = smoothstep(0.0, 1.0, clamp(uProgress, 0.0, 1.0));
+  float highAngle = 1.0 - viewProgress;
+  // Keep the original projection path untouched at p=1; only p<1 uses the overhead view.
+  float floorHorizon = uHorizon;
+  float floorCameraHeight = uCamH;
+  float floorProjectionScale = 1.0;
+  if (highAngle > 0.0) {
+    floorHorizon = mix(0.94, uHorizon, viewProgress);
+    floorCameraHeight = mix(0.83, uCamH, viewProgress);
+    floorProjectionScale = mix(0.90, 1.0, viewProgress);
+  }
 
-  float poolY = uHorizon - uCamH;
+  float poolY = floorHorizon - floorCameraHeight;
   vec3 col = vec3(0.0);
-  float below = uHorizon - uv.y;
+  float below = floorHorizon - uv.y;
 
   /* ================= FLOOR ================= */
-  float zSafe = min(uCamH / max(below, 0.035), 4.0);
-  float rSafe = length(vec2((uv.x - 0.5) * floorAx * zSafe, zSafe - 1.0));
+  float zSafe = min(floorCameraHeight / max(below, 0.035), 4.0);
+  vec2 safeFloorPosition = vec2((uv.x - 0.5) * floorAx * zSafe, zSafe - 1.0);
+  if (highAngle > 0.0) safeFloorPosition *= floorProjectionScale;
+  float rSafe = length(safeFloorPosition);
   float rFw = clamp(fwidth(rSafe), 0.0, 0.25);
   if ((compactLayout < 0.5 && below > 0.040) || (compactLayout > 0.5 && below > 0.0)) {
     float z = zSafe;
     vec2 p = vec2((uv.x - 0.5) * floorAx * z, z - 1.0);
+    if (highAngle > 0.0) p *= floorProjectionScale;
     float r = length(p);
     vec2 q = p + vec2(t * 0.731, t * 0.417);
 
@@ -554,6 +569,12 @@ void main() {
     float cloudCy = mix(desktopCloudCy, 1.0 - responsiveCloudTop, mobileMix);
     float responsiveCloudH = responsiveCloudRatio * (287.0 / 859.0) * aspect;
     float cloudH = mix(desktopCloudH, responsiveCloudH, mobileMix);
+    if (highAngle > 0.0) {
+      float cloudScale = mix(1.015, 1.0, viewProgress);
+      cloudW *= cloudScale;
+      cloudH *= cloudScale;
+      cloudCy += 0.005 * highAngle;
+    }
     float cloudAx = mix(uRes.x / (900.0 * desktopStageScale), ax, mobileMix);
 
     float cloudBx = (uv.x - 0.5) * cloudAx;
@@ -654,7 +675,7 @@ void main() {
               + exp(-(bs.x * bs.x / 0.006 + bs.y * bs.y / 0.0005)) * 0.5;
   col += vec3(0.85, 0.38, 0.8) * bloom;
 
-  float above = uv.y - (uHorizon - 0.060);
+  float above = uv.y - (floorHorizon - 0.060);
   float haze = exp(-max(above, 0.0) / 0.03) * exp(-bs.x * bs.x / 0.5) * smoothstep(-0.03, 0.0, above);
   col += vec3(0.35, 0.12, 0.45) * haze * 0.12;
 
@@ -715,7 +736,7 @@ export default function Page() {
   useEffect(() => {
     const hero = homeSectionRef.current;
     if (!hero) return;
-    return setupHeroScrollProgress(hero, layout, (progress) => {
+    return setupHeroScrollProgress(hero, (progress) => {
       if (progressReadoutRef.current) {
         progressReadoutRef.current.textContent = `p ${progress.toFixed(3)}`;
       }
@@ -752,6 +773,7 @@ export default function Page() {
     gl.useProgram(prog);
     const uRes = gl.getUniformLocation(prog, "uRes");
     const uTime = gl.getUniformLocation(prog, "uTime");
+    const uProgress = gl.getUniformLocation(prog, "uProgress");
     const uMobile = gl.getUniformLocation(prog, "uMobile");
     const uLayout = gl.getUniformLocation(prog, "uLayout");
     const uWispEnabled = gl.getUniformLocation(prog, "uWispEnabled");
@@ -776,9 +798,19 @@ export default function Page() {
     let rafId = 0;
     let lastSmallFrame = 0;
     const start = performance.now();
+    let lastProgressTime = start;
+    let smoothedProgress = scrollProgress.current;
     const draw = (now = performance.now()) => {
       const elapsed = (now - start) * 0.001;
       const progress = scrollProgress.current;
+      const progressDelta = Math.min(Math.max((now - lastProgressTime) * 0.001, 0), 0.1);
+      lastProgressTime = now;
+      if (forceFrozenFrame || reducedMotion) {
+        smoothedProgress = progress;
+      } else {
+        const smoothing = 1.0 - Math.exp(-progressDelta / 0.085);
+        smoothedProgress += (progress - smoothedProgress) * smoothing;
+      }
       if (progressReadoutRef.current) {
         progressReadoutRef.current.textContent = `p ${progress.toFixed(3)}`;
       }
@@ -797,6 +829,7 @@ export default function Page() {
       }
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, CONFIG.seed);
+      gl.uniform1f(uProgress, smoothedProgress);
       gl.uniform1f(uMobile, compact ? 1.0 : 0.0);
       gl.uniform1f(uLayout, sceneLayout === "mobile" ? 2.0 : sceneLayout === "tablet" ? 1.0 : 0.0);
       gl.uniform1f(uWispEnabled, new URLSearchParams(window.location.search).get("noWisp") === "1" ? 0.0 : 1.0);
@@ -1127,8 +1160,8 @@ export default function Page() {
           aria-hidden="true"
           style={{
             position: "fixed",
-            right: 12,
-            bottom: 12,
+            left: 12,
+            top: layout === "tablet" || layout === "mobile" ? 76 : 12,
             zIndex: 100,
             color: "rgba(255,255,255,.8)",
             background: "rgba(0,0,0,.65)",

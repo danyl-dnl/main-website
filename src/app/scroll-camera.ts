@@ -17,12 +17,15 @@ export function getHeroScrollLength(layout: SceneLayout) {
   return SCROLL_LENGTH_SVH[layout];
 }
 
-export function setupHeroScrollProgress(
-  hero: HTMLElement,
-  layout: SceneLayout,
-  onProgress?: (progress: number) => void,
-) {
+export function setupHeroScrollProgress(hero: HTMLElement, onProgress?: (progress: number) => void) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const query = new URLSearchParams(window.location.search);
+  const requestedProgress = query.get("debug") === "1" && query.has("p")
+    ? Number(query.get("p"))
+    : Number.NaN;
+  const frozenProgress = Number.isFinite(requestedProgress)
+    ? Math.max(0, Math.min(1, requestedProgress))
+    : null;
   let lenis: Lenis | null = null;
   let trigger: ScrollTrigger | null = null;
   let tickerCallback: ((time: number) => void) | null = null;
@@ -53,6 +56,11 @@ export function setupHeroScrollProgress(
     tickerCallback = (time) => lenis?.raf(time * 1000);
     gsap.ticker.add(tickerCallback);
     gsap.ticker.lagSmoothing(0);
+
+    if (frozenProgress !== null) {
+      updateProgress(frozenProgress);
+      return;
+    }
 
     trigger = ScrollTrigger.create({
       trigger: hero,
