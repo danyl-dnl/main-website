@@ -166,9 +166,9 @@ void main() {
   float floorCameraHeight = uCamH;
   float floorProjectionScale = 1.0;
   if (highAngle > 0.0) {
-    floorHorizon = mix(0.94, uHorizon, viewProgress);
-    floorCameraHeight = mix(0.83, uCamH, viewProgress);
-    floorProjectionScale = mix(0.90, 1.0, viewProgress);
+    floorHorizon = mix(0.98, uHorizon, viewProgress);
+    floorCameraHeight = mix(0.63, uCamH, viewProgress);
+    floorProjectionScale = mix(2.4, 1.0, viewProgress);
   }
 
   float poolY = floorHorizon - floorCameraHeight;
@@ -407,7 +407,10 @@ void main() {
       vec2 dc = (s - vec2(1110.0, 812.0)) / vec2(230.0, 38.0);
       floorCol += vec3(0.95, 0.10, 0.18) * exp(-dot(dc, dc)) * (0.45 + veins * 0.7);
 
-      float spread = smoothstep(760.0, 790.0, s.y) * (1.0 - smoothstep(380.0, 720.0, abs(s.x - 800.0)));
+      float stageSpread = smoothstep(760.0, 790.0, s.y) * (1.0 - smoothstep(380.0, 720.0, abs(s.x - 800.0)));
+      float overheadSpread = smoothstep(0.08, 0.24, -p.y) * (1.0 - smoothstep(1.45, 1.90, r));
+      float stageSpreadMix = smoothstep(0.94, 1.0, viewProgress);
+      float spread = mix(overheadSpread, stageSpread, stageSpreadMix);
       float glint = step(0.996, hash12(floor(s / vec2(3.0, 2.0)))) * noise(s / vec2(40.0, 14.0));
       floorCol += vec3(0.85, 0.55, 0.90) * glint * spread * 0.35;
       floorCol += vec3(0.40, 0.14, 0.45) * pow(ridged(v * 1.6 + 11.0), 4.0) * spread * 0.30;
