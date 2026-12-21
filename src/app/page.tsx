@@ -489,7 +489,7 @@ void main() {
       vec2 origin = (uRes - vec2(1600.0, 900.0) * scale) * 0.5;
       vec2 s = (vec2(frag.x, uRes.y - frag.y) - origin) / scale;
       vec2 discCenter = mix(vec2(800.0, 700.0), vec2(807.0, 800.0), viewProgress);
-      vec2 discRadius = mix(vec2(580.0, 235.0), vec2(760.0, 92.0), viewProgress);
+      vec2 discRadius = mix(vec2(580.0, 235.0), vec2(1050.0, 92.0), viewProgress);
       float discR = length((s - discCenter) / discRadius);
       float discMask = 1.0 - smoothstep(0.98, 1.035, discR);
       vec2 poolCenter = mix(vec2(800.0, 584.0), vec2(807.0, 743.0), viewProgress);
@@ -502,9 +502,11 @@ void main() {
       float cracks = pow(ridged(s / vec2(43.0, 24.0) + fbm(s / 75.0) * 2.4), 24.0);
       float vignette = 1.0 - 0.65 * smoothstep(0.48, 1.0, discR);
       vec3 rose = mix(vec3(0.58, 0.16, 0.34), vec3(0.39, 0.26, 0.30), 0.72);
-      vec3 surface = mix(vec3(0.030, 0.026, 0.030), vec3(0.105, 0.095, 0.105), viewProgress)
+      vec3 surface = mix(vec3(0.030, 0.026, 0.030), vec3(0.145, 0.132, 0.142), viewProgress)
                    * (0.55 + grain * 0.85 - 0.12 * cracks);
       surface += rose * wash * (0.72 + 0.56 * grain - 0.25 * cracks) * mix(1.15, 0.95, viewProgress);
+      vec2 shadowWashP = (s - vec2(810.0, 786.0)) / vec2(400.0, 57.0);
+      surface += rose * exp(-dot(shadowWashP, shadowWashP)) * 0.45 * viewProgress;
       surface *= vignette * discMask;
       float rim = exp(-pow((discR - 0.995) / 0.0035, 2.0));
       surface += vec3(0.045, 0.035, 0.042) * rim;
@@ -530,7 +532,7 @@ void main() {
         }
         float shadow = mask * smoothstep(-0.04, 0.10, ty) * (1.0 - smoothstep(0.88, 1.04, ty));
         surface = mix(surface, surface * vec3(0.33, 0.28, 0.35) + vec3(0.012, 0.009, 0.014),
-                      shadow * (0.58 + 0.06 * grain));
+                      shadow * (0.72 + 0.06 * grain));
       }
       floorCol = surface;
     }
