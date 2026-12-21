@@ -109,20 +109,20 @@ function CompetitionCard({
         opacity,
         zIndex,
         background: isCenter
-          ? "linear-gradient(180deg, rgba(24, 12, 30, 0.94) 0%, rgba(12, 6, 17, 0.98) 70%, rgba(44, 14, 48, 0.96) 100%)"
-          : "linear-gradient(180deg, rgba(20, 10, 26, 0.92) 0%, rgba(11, 5, 16, 0.97) 75%, rgba(36, 12, 40, 0.94) 100%)",
+          ? "radial-gradient(ellipse 90% 42% at 50% 96%, rgba(162, 68, 118, 0.38), transparent 72%), linear-gradient(180deg, rgba(19, 10, 20, 0.96) 0%, rgba(10, 5, 12, 0.98) 65%, rgba(28, 10, 22, 0.98) 100%)"
+          : "radial-gradient(ellipse 85% 40% at 50% 96%, rgba(128, 52, 94, 0.26), transparent 72%), linear-gradient(180deg, rgba(16, 8, 18, 0.94) 0%, rgba(9, 4, 11, 0.97) 70%, rgba(22, 8, 18, 0.96) 100%)",
         borderColor: isCenter
-          ? "rgba(255, 195, 232, 0.55)"
+          ? "rgba(220, 140, 184, 0.48)"
           : Math.abs(offset) === 1
-            ? "rgba(255, 205, 236, 0.30)"
-            : "rgba(255, 205, 236, 0.20)",
+            ? "rgba(210, 130, 175, 0.28)"
+            : "rgba(200, 120, 165, 0.18)",
         boxShadow: isCenter
-          ? "0 24px 70px rgba(0, 0, 0, 0.72), 0 0 38px rgba(242, 77, 204, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16)"
-          : "0 18px 42px rgba(0, 0, 0, 0.56), 0 0 22px rgba(242, 77, 204, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.08)",
+          ? "0 24px 70px rgba(0, 0, 0, 0.8), 0 0 34px rgba(198, 108, 158, 0.18), inset 0 1px 0 rgba(255, 220, 238, 0.14)"
+          : "0 18px 42px rgba(0, 0, 0, 0.65), 0 0 20px rgba(198, 108, 158, 0.08), inset 0 1px 0 rgba(255, 210, 232, 0.07)",
       }}
     >
       <div style={{ fontFamily: "var(--font-josefin-sans), sans-serif" }}>
-        <p className="text-xs font-medium uppercase tracking-[0.22em] text-[#e7a8cf]/85 sm:text-[13px]">
+        <p className="text-xs font-medium uppercase tracking-[0.22em] text-[#d98ab4] sm:text-[13px]">
           {item.category}
         </p>
         <h3 className="mt-2 text-[26px] font-normal leading-tight tracking-tight text-white sm:text-[31px]">
@@ -132,7 +132,7 @@ function CompetitionCard({
         <div className="mt-3.5 flex items-center gap-3.5 text-sm text-white/85 sm:text-base">
           <span className="inline-flex items-center gap-1.5">
             <svg
-              className="h-4 w-4 text-[#f24dcc]"
+              className="h-4 w-4 text-[#cc78a6]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -149,7 +149,7 @@ function CompetitionCard({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <svg
-              className="h-4 w-4 text-[#f24dcc]"
+              className="h-4 w-4 text-[#cc78a6]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
