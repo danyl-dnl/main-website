@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import cloudsImg from "@/app/assets/clouds.webp";
+import petalWaveLeft from "@/app/assets/petal-wave-left.webp";
+import petalWaveRight from "@/app/assets/petal-wave-right.webp";
 import {
   COMPETITIONS_DATA,
   type CompetitionCategory,
@@ -45,7 +46,7 @@ function getCardTransform(offset: number, viewport: ViewportSize) {
   }
 
   if (abs === 1) {
-    const x = viewport === "compact" ? 185 : viewport === "medium" ? 265 : 312;
+    const x = viewport === "compact" ? 205 : viewport === "medium" ? 300 : 356;
     const y = viewport === "compact" ? 4 : 6;
     const rotY = sign * -26;
     const scale = viewport === "compact" ? 0.78 : viewport === "medium" ? 0.82 : 0.86;
@@ -57,7 +58,7 @@ function getCardTransform(offset: number, viewport: ViewportSize) {
   }
 
   if (abs === 2) {
-    const x = viewport === "compact" ? 310 : viewport === "medium" ? 465 : 546;
+    const x = viewport === "compact" ? 345 : viewport === "medium" ? 525 : 622;
     const y = viewport === "compact" ? 10 : 12;
     const rotY = sign * -36;
     const scale = viewport === "compact" ? 0.62 : viewport === "medium" ? 0.68 : 0.72;
@@ -105,7 +106,7 @@ function CompetitionCard({
           : undefined
       }
       aria-label={!isCenter ? `Focus ${item.title}` : item.title}
-      className={`absolute left-1/2 top-1/2 -ml-[136px] -mt-[155px] flex h-[310px] w-[272px] flex-col justify-between overflow-hidden rounded-[22px] border p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:-ml-[156px] sm:-mt-[175px] sm:h-[350px] sm:w-[312px] sm:p-6 ${isCenter ? "cursor-default" : "cursor-pointer hover:brightness-110"
+      className={`absolute left-1/2 top-1/2 -ml-[146px] -mt-[172px] flex h-[344px] w-[292px] flex-col justify-between overflow-hidden rounded-[24px] border p-6 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:-ml-[178px] sm:-mt-[204px] sm:h-[408px] sm:w-[356px] sm:p-7 ${isCenter ? "cursor-default" : "cursor-pointer hover:brightness-110"
         }`}
       style={{
         transform,
@@ -125,17 +126,17 @@ function CompetitionCard({
       }}
     >
       <div style={{ fontFamily: "var(--font-josefin-sans), sans-serif" }}>
-        <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#e7a8cf]/80">
+        <p className="text-xs font-medium uppercase tracking-[0.22em] text-[#e7a8cf]/85 sm:text-[13px]">
           {item.category}
         </p>
-        <h3 className="mt-2 text-2xl font-normal tracking-tight text-white sm:text-[26px]">
+        <h3 className="mt-2 text-[26px] font-normal leading-tight tracking-tight text-white sm:text-[31px]">
           {item.title}
         </h3>
 
-        <div className="mt-3 flex items-center gap-3 text-xs text-white/80 sm:text-sm">
+        <div className="mt-3.5 flex items-center gap-3.5 text-sm text-white/85 sm:text-base">
           <span className="inline-flex items-center gap-1.5">
             <svg
-              className="h-3.5 w-3.5 text-[#f24dcc]"
+              className="h-4 w-4 text-[#f24dcc]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -152,7 +153,7 @@ function CompetitionCard({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <svg
-              className="h-3.5 w-3.5 text-[#f24dcc]"
+              className="h-4 w-4 text-[#f24dcc]"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -167,51 +168,10 @@ function CompetitionCard({
         </div>
       </div>
 
-      <div className="relative mt-3 flex h-[155px] w-full items-center justify-center sm:h-[182px]">
+      <div className="relative mt-4 flex h-[172px] w-full items-center justify-center sm:h-[214px]">
         {item.artwork}
       </div>
     </article>
-  );
-}
-
-function CloudPetalsBackdrop() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute left-1/2 top-24 flex w-[min(98vw,1120px)] -translate-x-1/2 items-center justify-center sm:top-24"
-      style={{ mixBlendMode: "screen" }}
-    >
-      <svg className="absolute h-0 w-0" aria-hidden="true">
-        <defs>
-          <filter id="clouds-alpha-matte" colorInterpolationFilters="sRGB">
-            <feColorMatrix
-              type="matrix"
-              values="1.08 0 0 0 0
-                      0 1.05 0 0 0
-                      0 0 1.08 0 0
-                      1.4 1.2 1.4 0 -0.08"
-            />
-          </filter>
-        </defs>
-      </svg>
-      <div
-        className="w-full"
-        style={{
-          filter: "url(#clouds-alpha-matte)",
-          maskImage:
-            "radial-gradient(ellipse 22% 54% at 50% 50%, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.72) 55%, black 100%)",
-          WebkitMaskImage:
-            "radial-gradient(ellipse 22% 54% at 50% 50%, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.72) 55%, black 100%)",
-        }}
-      >
-        <Image
-          src={cloudsImg}
-          alt=""
-          draggable={false}
-          className="h-[190px] w-full object-contain sm:h-[270px]"
-        />
-      </div>
-    </div>
   );
 }
 
@@ -507,22 +467,59 @@ export default function Competitions() {
       }}
     >
       <MultiverseBackdrop pointerRef={pointerRef} />
-      <CloudPetalsBackdrop />
 
-      {/* Heading */}
-      <div className="relative flex w-full items-center justify-center py-8 sm:py-12">
-        <h2
-          className="relative z-10 select-none text-center text-4xl font-normal tracking-[0.08em] text-white drop-shadow-[0_2px_22px_rgba(242,77,204,0.28)] sm:text-5xl md:text-[54px]"
-          style={{ fontFamily: "var(--font-belanosima), sans-serif" }}
+      {/* Heading flanked by left & right transparent petal waves */}
+      <div className="relative z-20 flex w-full max-w-[1480px] items-center justify-center py-4 sm:py-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none -mr-6 flex min-w-0 flex-1 items-center justify-end sm:-mr-14 md:-mr-16"
         >
+          <Image
+            src={petalWaveLeft}
+            alt=""
+            draggable={false}
+            className="h-auto w-full max-w-[460px] object-contain opacity-95 md:max-w-[520px]"
+          />
+        </div>
+
+        <div className="relative z-10 shrink-0">
           <span
-            className="mr-[0.06em] inline-block text-[1.45em] font-normal leading-none text-[#ffd9ee]"
-            style={{ fontFamily: "var(--font-great-vibes), cursive" }}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-28 w-[115%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl sm:h-36"
+            style={{
+              background:
+                "radial-gradient(ellipse at center, rgba(6, 2, 14, 0.72) 0%, rgba(36, 10, 52, 0.36) 52%, transparent 80%)",
+            }}
+          />
+          <h2
+            className="relative z-10 select-none whitespace-nowrap text-center text-3xl font-normal tracking-[0.08em] text-white sm:text-5xl md:text-[54px]"
+            style={{
+              fontFamily: "var(--font-belanosima), sans-serif",
+              textShadow:
+                "0 6px 28px rgba(6, 2, 14, 0.92), 0 0 42px rgba(242, 77, 204, 0.42), 0 0 18px rgba(99, 102, 241, 0.3)",
+            }}
           >
-            C
-          </span>
-          ompetitions
-        </h2>
+            <span
+              className="mr-[0.06em] inline-block text-[1.45em] font-normal leading-none text-[#ffd9ee]"
+              style={{ fontFamily: "var(--font-great-vibes), cursive" }}
+            >
+              C
+            </span>
+            ompetitions
+          </h2>
+        </div>
+
+        <div
+          aria-hidden="true"
+          className="pointer-events-none -ml-6 flex min-w-0 flex-1 items-center justify-start sm:-ml-14 md:-ml-16"
+        >
+          <Image
+            src={petalWaveRight}
+            alt=""
+            draggable={false}
+            className="h-auto w-full max-w-[460px] object-contain opacity-95 md:max-w-[520px]"
+          />
+        </div>
       </div>
 
       {/* Filter & Search Bar */}
@@ -710,7 +707,7 @@ export default function Competitions() {
 
       {/* 3D Perspective Carousel */}
       {filteredCompetitions.length > 0 ? (
-        <div className="relative mt-16 flex w-full max-w-[1400px] flex-col items-center sm:mt-20">
+        <div className="relative mt-16 flex w-full max-w-[1520px] flex-col items-center sm:mt-20">
           <div className="relative flex w-full items-center justify-center">
             <button
               type="button"
@@ -735,7 +732,7 @@ export default function Competitions() {
               </svg>
             </button>
 
-            <div className="relative h-[380px] w-full sm:h-[420px]">
+            <div className="relative h-[410px] w-full sm:h-[476px]">
               {filteredCompetitions.map((item, index) => {
                 const offset = getRelativeOffset(
                   index,
