@@ -659,6 +659,8 @@ void main() {
       float topCoreGain = 0.065 * (1.0 - smoothstep(20.0, 80.0, beamY));
       spineCol *= lowerCoreDimming * (1.0 + topCoreGain);
       spineCol *= 0.72 * outerFade;
+      // Fade the white spine toward the front view without narrowing its envelope.
+      spineCol *= 1.0 - 0.35 * viewProgress * (1.0 - uMobile);
 
       beamCol = (sideCol * 0.94 + spineCol) * vMask;
       float outerBeamStart = mix(0.120, 0.134, belowMd);

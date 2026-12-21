@@ -349,6 +349,11 @@ export default function ExcelWordmark() {
         }
       });
 
+      const wideStrings = root.querySelector<SVGSVGElement>(".wordmark-strings-wide");
+      if (wideStrings) {
+        wideStrings.style.opacity = String(1 - 0.35 * groupEase);
+      }
+
       const parallaxY = isAssembled ? 0 : (1 - groupEase) * (layout === "mobile" ? 2 : layout === "tablet" ? 3 : 4);
       parallaxNodes.forEach((node) => {
         if (isAssembled) node.style.removeProperty("transform");
@@ -484,7 +489,7 @@ export default function ExcelWordmark() {
             x2={s.endX}
             y2={s.endY}
             stroke={`url(#excel-string-grad-${s.id})`}
-            strokeWidth={1}
+            strokeWidth={0.75}
             vectorEffect="non-scaling-stroke"
           />
         ))}
