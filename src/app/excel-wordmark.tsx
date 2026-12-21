@@ -1,9 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
 import Image, { type StaticImageData } from "next/image";
-import { LETTER_POSE_CONFIG, type LetterId, type LetterPose } from "./letter-poses";
-import { getSceneLayout } from "./scene-layout";
-import { scrollProgress } from "./scroll-progress";
 import letterELeftImage from "./assets/letters/letter-e-left.png";
 import letterXImage from "./assets/letters/letter-x.png";
 import letterCImage from "./assets/letters/letter-c.png";
@@ -194,188 +191,18 @@ export default function ExcelWordmark() {
     if (!root) return;
     const apply = () => layoutCompactStrings(root);
     apply();
+    const frame = requestAnimationFrame(apply);
     const observer = new ResizeObserver(apply);
     observer.observe(root);
     const main = root.closest("main");
     if (main) observer.observe(main);
     window.addEventListener("resize", apply);
     window.addEventListener("orientationchange", apply);
-
-    const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
-    const smoothstep = (value: number) => value * value * (3 - 2 * value);
-    const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-    const transformElementPoint = (element: HTMLElement, x: number, y: number, z: number) => {
-      const style = getComputedStyle(element);
-      const matrix = new DOMMatrix(style.transform === "none" ? undefined : style.transform);
-      const origin = style.transformOrigin.split(" ");
-      const originX = Number.parseFloat(origin[0] ?? "0") || 0;
-      const originY = Number.parseFloat(origin[1] ?? "0") || 0;
-      const originZ = Number.parseFloat(origin[2] ?? "0") || 0;
-      const point = new DOMPoint(x - originX, y - originY, z - originZ).matrixTransform(matrix);
-      return { x: point.x + originX, y: point.y + originY, z: point.z + originZ };
-    };
-    const translation = (x: number, y: number, z = 0) => new DOMMatrix().translate(x, y, z);
-    const rotationX = (degrees: number) => new DOMMatrix().rotateAxisAngle(1, 0, 0, degrees);
-    const rotationY = (degrees: number) => new DOMMatrix().rotateAxisAngle(0, 1, 0, degrees);
-    const rotationZ = (degrees: number) => new DOMMatrix().rotateAxisAngle(0, 0, 1, degrees);
-
-    const letterNodes = Array.from(root.querySelectorAll<HTMLImageElement>("[data-letter]"));
-    const wireNodes = Array.from(root.querySelectorAll<SVGLineElement>("[data-wire-letter]"));
-    const parallaxNodes = Array.from(document.querySelectorAll<HTMLElement>("[data-crystal-parallax]"));
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    let alive = true;
-    const animate = () => {
-      if (!alive || document.hidden) return;
-      const rect = root.getBoundingClientRect();
-      const height = Math.max(document.documentElement.clientHeight, 1);
-      const scene = getSceneLayout(window.innerWidth, height);
-      const layout = scene === "mobile" ? "mobile" : scene === "tablet" ? "tablet" : "desktop";
-      const progress = reducedMotion.matches ? 1 : clamp01(scrollProgress.current);
-      const groupEase = smoothstep(progress);
-      const scatter = LETTER_POSE_CONFIG.scatter[layout];
-      const rotation = LETTER_POSE_CONFIG.rotation[layout];
-      const startSize = LETTER_POSE_CONFIG.startSize[layout];
-      const groupTilt = LETTER_POSE_CONFIG.cameraTilt[layout] * rotation * (1 - groupEase);
-      const isAssembled = progress >= 1;
-
-      if (isAssembled) {
-        root.style.perspective = "none";
-        root.style.removeProperty("will-change");
-      } else {
-        root.style.perspective = `${LETTER_POSE_CONFIG.perspectivePx}px`;
-        root.style.willChange = "transform";
-      }
-
-      const endpoints = new Map<string, { x: number; y: number }>();
-      letterNodes.forEach((image) => {
-        const id = image.dataset.letter as LetterId;
-        const track = LETTER_POSE_CONFIG.letters[id];
-        const localT = isAssembled
-          ? 1
-          : smoothstep(clamp01((progress - track.stagger) / (1 - track.stagger)));
-        const pose: LetterPose = {
-          x: mix(track.start.x, track.end.x, localT) * scatter,
-          y: mix(track.start.y, track.end.y, localT) * scatter,
-          z: mix(track.start.z, track.end.z, localT) * scatter,
-          rotateX: mix(track.start.rotateX, track.end.rotateX, localT) * rotation,
-          rotateY: mix(track.start.rotateY, track.end.rotateY, localT) * rotation,
-          rotateZ: mix(track.start.rotateZ, track.end.rotateZ, localT) * rotation,
-          scale: mix((1 + (track.start.scale - 1) * scatter) * startSize, track.end.scale, localT),
-        };
-
-        if (isAssembled) {
-          image.style.removeProperty("transform");
-          image.style.removeProperty("transform-origin");
-        } else {
-          const layout = translation(image.offsetLeft, image.offsetTop);
-          const imageCenter = translation(image.offsetWidth / 2, image.offsetHeight / 2);
-          const inverseImageCenter = translation(-image.offsetWidth / 2, -image.offsetHeight / 2);
-          const imagePose = translation(pose.x * rect.width, pose.y * rect.height, pose.z * rect.width)
-            .multiply(imageCenter)
-            .multiply(rotationZ(pose.rotateZ))
-            .multiply(rotationY(pose.rotateY))
-            .multiply(rotationX(pose.rotateX))
-            .multiply(new DOMMatrix().scale(pose.scale))
-            .multiply(inverseImageCenter);
-          const cameraTilt = translation(rect.width / 2, rect.height / 2)
-            .multiply(rotationX(groupTilt))
-            .multiply(translation(-rect.width / 2, -rect.height / 2));
-          const fullTransform = translation(-image.offsetLeft, -image.offsetTop)
-            .multiply(cameraTilt)
-            .multiply(layout)
-            .multiply(imagePose);
-          image.style.transformOrigin = "0 0 0";
-          image.style.transform = fullTransform.toString();
-        }
-
-        const stageLeft = Number(image.dataset.stageLeft);
-        const stageTop = Number(image.dataset.stageTop);
-        const stageWidth = Number(image.dataset.stageWidth);
-        const stageHeight = Number(image.dataset.stageHeight);
-        const perspectiveOrigin = getComputedStyle(root).perspectiveOrigin.split(" ").map((part) => Number.parseFloat(part) || 0);
-        const perspectiveX = perspectiveOrigin[0] ?? rect.width / 2;
-        const perspectiveY = perspectiveOrigin[1] ?? rect.height / 2;
-        wireNodes.filter((line) => line.dataset.wireLetter === id).forEach((line) => {
-          const anchorX = Number(line.dataset.anchorX);
-          const anchorY = Number(line.dataset.anchorY);
-          if (isAssembled) {
-            endpoints.set(line.dataset.wireString ?? "", { x: anchorX, y: anchorY });
-            return;
-          }
-          const localX = ((anchorX - stageLeft) / stageWidth) * image.offsetWidth;
-          const localY = ((anchorY - stageTop) / stageHeight) * image.offsetHeight;
-          const point = transformElementPoint(image, localX, localY, 0);
-          const projection = LETTER_POSE_CONFIG.perspectivePx /
-            (LETTER_POSE_CONFIG.perspectivePx - point.z);
-          const endpoint = {
-            x: (perspectiveX + (image.offsetLeft + point.x - perspectiveX) * projection) * (BOX_W / rect.width),
-            y: (perspectiveY + (image.offsetTop + point.y - perspectiveY) * projection) * (BOX_H / rect.height),
-          };
-          endpoints.set(line.dataset.wireString ?? "", endpoint);
-        });
-      });
-
-      wireNodes.forEach((line) => {
-        const endpoint = endpoints.get(line.dataset.wireString ?? "");
-        if (!endpoint) return;
-        const originalTopX = Number(line.dataset.topX);
-        const originalTopY = Number(line.dataset.topY);
-        const splay = (line.dataset.wireString ?? "").charCodeAt(0) % 2 === 0 ? 1 : -1;
-        const topX = mix(originalTopX, endpoint.x + (endpoint.y - originalTopY) * 0.0524 * splay, 1 - groupEase);
-        const topY = isAssembled
-          ? originalTopY
-          : mix(originalTopY, Number(line.dataset.edgeY), 1 - groupEase);
-        if (!line.hasAttribute("data-mobile-string")) {
-          line.setAttribute("x1", topX.toFixed(3));
-          line.setAttribute("y1", topY.toFixed(3));
-        }
-        line.setAttribute("x2", endpoint.x.toFixed(3));
-        line.setAttribute("y2", endpoint.y.toFixed(3));
-        const stringId = line.dataset.string;
-        if (stringId) {
-          const gradient = root.querySelector<SVGLinearGradientElement>(`#excel-string-grad-${stringId}`);
-          gradient?.setAttribute("x1", topX.toFixed(3));
-          gradient?.setAttribute("y1", topY.toFixed(3));
-          gradient?.setAttribute("x2", endpoint.x.toFixed(3));
-          gradient?.setAttribute("y2", endpoint.y.toFixed(3));
-        }
-        if (line.hasAttribute("data-mobile-string")) {
-          const segments = root.querySelectorAll<SVGLineElement>(`[data-mobile-string="${line.dataset.wireString}"]`);
-          segments.forEach((segment) => {
-            segment.setAttribute("x1", topX.toFixed(3));
-            segment.setAttribute("x2", segment.dataset.seg === "3" ? endpoint.x.toFixed(3) : topX.toFixed(3));
-          });
-        }
-      });
-
-      const wideStrings = root.querySelector<SVGSVGElement>(".wordmark-strings-wide");
-      if (wideStrings) {
-        wideStrings.style.opacity = String(1 - 0.35 * groupEase);
-      }
-
-      const parallaxY = isAssembled ? 0 : (1 - groupEase) * (layout === "mobile" ? 2 : layout === "tablet" ? 3 : 4);
-      parallaxNodes.forEach((node) => {
-        if (isAssembled) node.style.removeProperty("transform");
-        else node.style.transform = `translate3d(0, ${parallaxY}px, 0)`;
-      });
-      frame = requestAnimationFrame(animate);
-    };
-    const onVisibilityChange = () => {
-      cancelAnimationFrame(frame);
-      if (document.hidden) return;
-      animate();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    frame = requestAnimationFrame(animate);
-
     return () => {
-      alive = false;
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.removeEventListener("resize", apply);
       window.removeEventListener("orientationchange", apply);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 
@@ -405,10 +232,6 @@ export default function ExcelWordmark() {
       const mobFadeEndT = Math.min(mobEmergeT + 24 / mobSpan, 0.94);
       return {
         id: st.id,
-        letterId: spec.id,
-        anchorX: st.x - BOX_X,
-        anchorY: st.attachY - BOX_Y,
-        cloudEdgeY: st.cloudEdgeY - BOX_Y,
         topX: st.x - BOX_X,
         topY,
         mobTopY,
@@ -477,19 +300,12 @@ export default function ExcelWordmark() {
           <line
             key={s.id}
             data-string={s.id}
-            data-wire-letter={s.letterId}
-            data-wire-string={s.id}
-            data-anchor-x={s.anchorX}
-            data-anchor-y={s.anchorY}
-            data-top-x={s.topX}
-            data-top-y={s.topY}
-            data-edge-y={s.cloudEdgeY}
             x1={s.topX}
             y1={s.topY}
             x2={s.endX}
             y2={s.endY}
             stroke={`url(#excel-string-grad-${s.id})`}
-            strokeWidth={0.75}
+            strokeWidth={1}
             vectorEffect="non-scaling-stroke"
           />
         ))}
@@ -523,13 +339,6 @@ export default function ExcelWordmark() {
                 key={`${s.id}-${k}`}
                 data-mobile-string={s.id}
                 data-seg={k}
-                data-wire-letter={k === 3 ? s.letterId : undefined}
-                data-wire-string={k === 3 ? s.id : undefined}
-                data-anchor-x={s.anchorX}
-                data-anchor-y={s.anchorY}
-                data-top-x={s.topX}
-                data-top-y={from}
-                data-edge-y={s.cloudEdgeY}
                 x1={s.topX}
                 y1={from}
                 x2={s.endX}
@@ -550,10 +359,6 @@ export default function ExcelWordmark() {
           aria-hidden
           priority
           data-letter={id}
-          data-stage-left={pngLeft - BOX_X}
-          data-stage-top={pngTop - BOX_Y}
-          data-stage-width={pngW}
-          data-stage-height={pngH}
           className="max-w-none select-none pointer-events-none"
           style={{
             position: "absolute",

@@ -1,9 +1,9 @@
 import Image, { type StaticImageData } from "next/image";
-import crystal1Image from "./assets/crystals/crystal-1-transparent.webp";
-import crystal2Image from "./assets/crystals/crystal-2-transparent.webp";
-import crystal3Image from "./assets/crystals/crystal-3-transparent.webp";
-import crystal4Image from "./assets/crystals/crystal-4-transparent.webp";
-import crystal5Image from "./assets/crystals/crystal-5-transparent.webp";
+import crystal1Image from "./assets/crystals/crystal-1.png";
+import crystal2Image from "./assets/crystals/crystal-2.png";
+import crystal3Image from "./assets/crystals/crystal-3.png";
+import crystal4Image from "./assets/crystals/crystal-4.png";
+import crystal5Image from "./assets/crystals/crystal-5.png";
 import crystal1MobileImage from "./assets/crystals/mobile/crystal-1.png";
 import crystal2MobileImage from "./assets/crystals/mobile/crystal-2.png";
 import crystal3MobileImage from "./assets/crystals/mobile/crystal-3.png";
@@ -11,7 +11,6 @@ import crystal4MobileImage from "./assets/crystals/mobile/crystal-4.png";
 import crystal5MobileImage from "./assets/crystals/mobile/crystal-5.png";
 
 const STAGE_W = 1600;
-const SHOW_CRYSTALS = false;
 const PX_TO_CQW = 100 / STAGE_W; // 0.0625cqw per 1600x900 reference pixel
 
 interface CrystalSpec {
@@ -113,12 +112,10 @@ const COMPACT_CRYSTALS = [
 
 /** Renders the hanging polyhedron crystals (C1-C5 desktop and compact layouts). */
 export default function Crystals() {
-  if (!SHOW_CRYSTALS) return null;
   return (
     <>
       <div
         aria-hidden="true"
-        data-show-crystals={SHOW_CRYSTALS}
         className="scene-crystals-wide pointer-events-none select-none absolute inset-0 z-10"
         style={{ containerType: "size" }}
       >
@@ -150,16 +147,13 @@ export default function Crystals() {
                   left: `${(c.cordX / STAGE_W) * 100}%`,
                   height: `${bottomY * PX_TO_CQW}cqw`,
                   transformOrigin: "top center",
+                  mixBlendMode: "screen",
                   "--sway-deg": c.swayDeg,
                   "--sway-dur": c.swayDur,
                   "--sway-delay": c.swayDelay,
                 } as React.CSSProperties
               }
             >
-              <div
-                data-crystal-parallax
-                style={{ position: "absolute", left: 0, top: 0, width: 0, height: "100%" }}
-              >
               {/* 1px hanging cord from top edge */}
               <div
                 data-cord={c.id}
@@ -184,9 +178,9 @@ export default function Crystals() {
                   top: `${c.cropY * PX_TO_CQW}cqw`,
                   width: `${c.cropW * PX_TO_CQW}cqw`,
                   height: `${c.cropH * PX_TO_CQW}cqw`,
+                  mixBlendMode: "screen",
                 }}
               />
-              </div>
             </div>
           );
         })}
@@ -195,7 +189,6 @@ export default function Crystals() {
       {/* Compact layouts keep all five crystals in the safe band above the cloud. */}
       <div
         aria-hidden="true"
-        data-show-crystals={SHOW_CRYSTALS}
         className="scene-crystals-compact pointer-events-none select-none absolute inset-0 z-10"
         style={{ containerType: "size" }}
       >
@@ -236,10 +229,6 @@ export default function Crystals() {
             }
           >
             <div
-              data-crystal-parallax
-              style={{ position: "absolute", left: 0, top: 0, width: 0, height: "100%" }}
-            >
-            <div
               style={{
                 position: "absolute",
                 left: "var(--compact-crystal-cord-left, -0.5px)",
@@ -264,7 +253,6 @@ export default function Crystals() {
               className="compact-crystal-asset compact-crystal-asset-mobile max-w-none select-none pointer-events-none"
               style={imageStyle}
             />
-            </div>
           </div>
           );
         })}
