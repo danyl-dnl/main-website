@@ -59,6 +59,7 @@ uniform float uCamH;
 uniform float uExposure;
 uniform float uCloudMotion;
 uniform float uCloudAnimate;
+uniform vec3 uCloudPointer;
 uniform float uReflectionEnabled;
 uniform float uNavBottom;
 uniform sampler2D uTextTex;
@@ -558,23 +559,28 @@ void main() {
     float qx = (cloudBx - cloudCx) / cloudW + 0.5;
     float qy = (cloudCy - uv.y) / cloudH + 0.5;
 
-    float ct = uCloudMotion;
+    // A slower continuous clock gives the folds a smooth, floating cadence.
+    float ct = uCloudMotion * 0.45;
     float animMask = uCloudAnimate * smoothstep(-0.08, 0.14, qx) * smoothstep(1.08, 0.86, qx)
                    * smoothstep(-0.12, 0.16, qy) * smoothstep(1.12, 0.84, qy);
 
-    // Gentle breathing float (~2-3px) + organic wing undulation when motion is enabled
-    float floatX = sin(ct * 0.32) * 0.0022 * uCloudAnimate;
-    float floatY = sin(ct * 0.46) * 0.0048 * uCloudAnimate;
+    // Slow drift and a traveling fold keep the veil visibly in motion.
+    float floatX = sin(ct * 0.38) * 0.006 * uCloudAnimate;
+    float floatY = sin(ct * 0.52) * 0.016 * uCloudAnimate;
 
     vec2 warpFlow = vec2(ct * 0.13, -ct * 0.09);
     float wA = fbm3(vec2(qx * 2.4, qy * 1.8) + warpFlow);
     float wB = fbm3(vec2(qx * 2.6 + 4.3, qy * 2.0 + 1.9) - warpFlow * 0.8);
     vec2 warpOffset = vec2(
-      (wA - 0.5) * 0.010 + sin(qy * 5.2 + ct * 0.60) * 0.0020,
-      (wB - 0.5) * 0.014 + sin(qx * 6.4 - ct * 0.52) * 0.0028
+      (wA - 0.5) * 0.025 + sin(qy * 5.2 + ct * 0.60) * 0.006,
+      (wB - 0.5) * 0.040 + sin(qx * 6.4 - ct * 0.72) * 0.018
     ) * animMask;
 
     vec2 sampleQ = vec2(qx + floatX, qy + floatY) + warpOffset;
+    // Local, soft displacement follows the cursor across the veil.
+    vec2 pointerDelta = (uv - uCloudPointer.xy) * vec2(aspect, 1.0);
+    float pointerInfluence = exp(-dot(pointerDelta, pointerDelta) / 0.024) * uCloudPointer.z;
+    sampleQ += vec2(pointerDelta.x * 0.20, -pointerDelta.y * 0.32 - 0.012) * pointerInfluence;
     // Map [0,1] artwork box onto tight crop (193..1903, 38..606) inside 2048x768 texture,
     // allowing smooth sampling into built-in black margins so edges never clip.
     vec2 cloudUv = vec2(0.0942383 + sampleQ.x * 0.8354492, 0.0494792 + sampleQ.y * 0.7408854);
@@ -585,7 +591,8 @@ void main() {
                     * smoothstep(0.005, 0.045, cloudUv.y) * smoothstep(0.995, 0.955, cloudUv.y);
       float rawLum = max(rawCloud.r, max(rawCloud.g, rawCloud.b));
       float blackClean = smoothstep(0.008, 0.032, rawLum);
-      vec3 cloudRgb = rawCloud * (texEdge * blackClean);
+      float foldLight = 1.0 + 0.045 * sin(qx * 8.0 - ct * 0.72) * uCloudAnimate;
+      vec3 cloudRgb = rawCloud * (texEdge * blackClean) * foldLight;
       // Let opaque cloud petals veil the wider rear beam so their colors stay rich rather than washed out
       float cloudVeil = smoothstep(0.025, 0.22, rawLum) * texEdge;
       col *= (1.0 - 0.62 * cloudVeil);
@@ -740,6 +747,7 @@ export default function Page() {
     const uDpr = gl.getUniformLocation(prog, "uDpr");
     const uCloudMotion = gl.getUniformLocation(prog, "uCloudMotion");
     const uCloudAnimate = gl.getUniformLocation(prog, "uCloudAnimate");
+    const uCloudPointer = gl.getUniformLocation(prog, "uCloudPointer");
     const uReflectionEnabled = gl.getUniformLocation(prog, "uReflectionEnabled");
     const uNavBottom = gl.getUniformLocation(prog, "uNavBottom");
     const uHorizon = gl.getUniformLocation(prog, "uHorizon");
@@ -750,6 +758,30 @@ export default function Page() {
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     const forceFrozenFrame = new URLSearchParams(window.location.search).get("freeze") === "1";
     let reducedMotion = forceFrozenFrame || reducedMotionQuery.matches;
+    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const pointer = { x: 0.5, y: 0.5, strength: 0 };
+    const pointerTarget = { x: 0.5, y: 0.5, strength: 0 };
+    let lastPointerFrame = 0;
+    const clearCloudPointer = () => { pointerTarget.strength = 0; };
+    const moveCloudPointer = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || !finePointer.matches || reducedMotion) return;
+      if (event.target instanceof Element && event.target.closest("nav, a, button, section:not(#home)")) {
+        clearCloudPointer();
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      pointerTarget.x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      pointerTarget.y = Math.max(0, Math.min(1, 1 - (event.clientY - rect.top) / rect.height));
+      if (pointer.strength < 0.01) {
+        pointer.x = pointerTarget.x;
+        pointer.y = pointerTarget.y;
+      }
+      pointerTarget.strength = 1;
+    };
+    window.addEventListener("pointermove", moveCloudPointer, { passive: true });
+    window.addEventListener("pointerleave", clearCloudPointer);
+    window.addEventListener("blur", clearCloudPointer);
     let sceneLayout = getSceneLayout(window.innerWidth, document.documentElement.clientHeight);
     setLayout(sceneLayout);
 
@@ -786,6 +818,14 @@ export default function Page() {
       gl.uniform1f(uMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudAnimate, reducedMotion ? 0.0 : 1.0);
+      const pointerDt = lastPointerFrame ? Math.min(0.1, (now - lastPointerFrame) * 0.001) : 0;
+      lastPointerFrame = now;
+      const follow = 1 - Math.exp(-pointerDt / 0.14);
+      const fade = 1 - Math.exp(-pointerDt / 0.32);
+      pointer.x += (pointerTarget.x - pointer.x) * follow;
+      pointer.y += (pointerTarget.y - pointer.y) * follow;
+      pointer.strength = reducedMotion ? 0 : pointer.strength + (pointerTarget.strength - pointer.strength) * fade;
+      gl.uniform3f(uCloudPointer, pointer.x, pointer.y, pointer.strength);
       gl.uniform1f(uDpr, dpr);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
@@ -977,6 +1017,8 @@ export default function Page() {
     };
     const onMotionChange = (ev: MediaQueryListEvent) => {
       reducedMotion = forceFrozenFrame || ev.matches;
+      clearCloudPointer();
+      lastPointerFrame = 0;
       draw();
       if (reducedMotion) stopLoop();
       else startLoop();
@@ -1059,6 +1101,9 @@ export default function Page() {
       stopLoop();
       ro.disconnect();
       reducedMotionQuery.removeEventListener("change", onMotionChange);
+      window.removeEventListener("pointermove", moveCloudPointer);
+      window.removeEventListener("pointerleave", clearCloudPointer);
+      window.removeEventListener("blur", clearCloudPointer);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("orientationchange", onResize);
       document.removeEventListener("visibilitychange", onVisibilityChange);
