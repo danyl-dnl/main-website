@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import wordmarkReflectionTexture from "./assets/wordmark-reflection-texture.webp";
-import cloudsImg from "./assets/clouds.webp";
+import cloudsImg from "./assets/petals/clouds.webp";
 import Navbar from "../components/navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";

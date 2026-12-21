@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import petalWaveLeft from "@/app/assets/petal-wave-left.webp";
-import petalWaveRight from "@/app/assets/petal-wave-right.webp";
+import petalWaveLeft from "@/app/assets/petals/left.webp";
+import petalWaveRight from "@/app/assets/petals/right.webp";
 import {
   COMPETITIONS_DATA,
   type CompetitionCategory,
@@ -106,7 +106,7 @@ function CompetitionCard({
           : undefined
       }
       aria-label={!isCenter ? `Focus ${item.title}` : item.title}
-      className={`absolute left-1/2 top-1/2 -ml-[146px] -mt-[172px] flex h-[344px] w-[292px] flex-col justify-between overflow-hidden rounded-[24px] border p-6 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:-ml-[178px] sm:-mt-[204px] sm:h-[408px] sm:w-[356px] sm:p-7 ${isCenter ? "cursor-default" : "cursor-pointer hover:brightness-110"
+      className={`absolute left-1/2 top-1/2 -ml-[146px] -mt-[158px] flex h-[316px] w-[292px] flex-col justify-between overflow-hidden rounded-[24px] border p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:-ml-[178px] sm:-mt-[188px] sm:h-[376px] sm:w-[356px] sm:p-7 ${isCenter ? "cursor-default" : "cursor-pointer hover:brightness-110"
         }`}
       style={{
         transform,
@@ -168,7 +168,7 @@ function CompetitionCard({
         </div>
       </div>
 
-      <div className="relative mt-4 flex h-[172px] w-full items-center justify-center sm:h-[214px]">
+      <div className="relative mt-3 flex h-[156px] w-full items-center justify-center sm:h-[192px]">
         {item.artwork}
       </div>
     </article>
@@ -460,7 +460,7 @@ export default function Competitions() {
       tabIndex={-1}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative z-10 flex min-h-screen flex-col items-center justify-start overflow-hidden px-4 pb-24 pt-28 sm:px-8 sm:pt-32"
+      className="relative z-10 flex h-[100svh] flex-col items-center justify-start overflow-hidden px-4 pb-4 pt-28 sm:px-8 sm:pb-5 sm:pt-32"
       style={{
         background:
           "radial-gradient(ellipse 80% 45% at 50% 18%, rgba(99, 102, 241, 0.16), transparent 68%), radial-gradient(ellipse 75% 45% at 50% 70%, rgba(168, 36, 132, 0.18), transparent 72%), linear-gradient(180deg, rgba(6, 2, 10, 0.94) 0%, #050208 100%)",
@@ -468,21 +468,22 @@ export default function Competitions() {
     >
       <MultiverseBackdrop pointerRef={pointerRef} />
 
-      {/* Heading flanked by left & right transparent petal waves */}
-      <div className="relative z-20 flex w-full max-w-[1480px] items-center justify-center py-4 sm:py-8">
+      {/* Heading flanked by left & right petal waves */}
+      <div className="relative flex w-full max-w-[1480px] shrink-0 items-center justify-center py-1 sm:py-2">
         <div
           aria-hidden="true"
-          className="pointer-events-none -mr-6 flex min-w-0 flex-1 items-center justify-end sm:-mr-14 md:-mr-16"
+          className="pointer-events-none -mr-20 flex min-w-0 flex-1 items-center justify-end sm:-mr-32 md:-mr-36"
+          style={{ mixBlendMode: "screen" }}
         >
           <Image
             src={petalWaveLeft}
             alt=""
             draggable={false}
-            className="h-auto w-full max-w-[460px] object-contain opacity-95 md:max-w-[520px]"
+            className="h-auto max-h-[136px] w-full max-w-[580px] object-contain opacity-95 sm:max-h-[188px] md:max-h-[210px] md:max-w-[660px]"
           />
         </div>
 
-        <div className="relative z-10 shrink-0">
+        <div className="relative z-10 shrink-0 translate-x-2 sm:translate-x-4">
           <span
             aria-hidden="true"
             className="pointer-events-none absolute left-1/2 top-1/2 h-28 w-[115%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl sm:h-36"
@@ -511,20 +512,21 @@ export default function Competitions() {
 
         <div
           aria-hidden="true"
-          className="pointer-events-none -ml-6 flex min-w-0 flex-1 items-center justify-start sm:-ml-14 md:-ml-16"
+          className="pointer-events-none -ml-8 flex min-w-0 flex-1 items-center justify-start sm:-ml-16 md:-ml-20"
+          style={{ mixBlendMode: "screen" }}
         >
           <Image
             src={petalWaveRight}
             alt=""
             draggable={false}
-            className="h-auto w-full max-w-[460px] object-contain opacity-95 md:max-w-[520px]"
+            className="h-auto max-h-[136px] w-full max-w-[520px] object-contain opacity-95 sm:max-h-[188px] md:max-h-[210px] md:max-w-[620px]"
           />
         </div>
       </div>
 
       {/* Filter & Search Bar */}
       <div
-        className="relative z-40 mt-10 flex w-full max-w-4xl flex-col items-stretch justify-between gap-4 sm:mt-14 sm:flex-row sm:items-center"
+        className="relative z-40 mt-2 flex w-full max-w-4xl shrink-0 flex-col items-stretch justify-between gap-3 sm:mt-3 sm:flex-row sm:items-center"
         style={{ fontFamily: "var(--font-josefin-sans), sans-serif" }}
       >
         <div ref={filterRef} className="relative">
@@ -707,7 +709,7 @@ export default function Competitions() {
 
       {/* 3D Perspective Carousel */}
       {filteredCompetitions.length > 0 ? (
-        <div className="relative mt-16 flex w-full max-w-[1520px] flex-col items-center sm:mt-20">
+        <div className="relative mt-2 flex min-h-0 w-full max-w-[1520px] flex-1 flex-col items-center justify-center sm:mt-3">
           <div className="relative flex w-full items-center justify-center">
             <button
               type="button"
@@ -732,7 +734,7 @@ export default function Competitions() {
               </svg>
             </button>
 
-            <div className="relative h-[410px] w-full sm:h-[476px]">
+            <div className="relative h-[340px] w-full sm:h-[404px]">
               {filteredCompetitions.map((item, index) => {
                 const offset = getRelativeOffset(
                   index,
