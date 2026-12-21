@@ -459,8 +459,7 @@ export default function Competitions() {
       onPointerLeave={handlePointerLeave}
       className="relative z-10 flex h-[100svh] flex-col items-center justify-start overflow-hidden px-4 pb-4 pt-28 sm:px-8 sm:pb-5 sm:pt-32"
       style={{
-        background:
-          "radial-gradient(ellipse 80% 45% at 50% 18%, rgba(99, 102, 241, 0.16), transparent 68%), radial-gradient(ellipse 75% 45% at 50% 70%, rgba(168, 36, 132, 0.18), transparent 72%), linear-gradient(180deg, rgba(6, 2, 10, 0.94) 0%, #050208 100%)",
+        background: "#000000",
       }}
     >
       <MultiverseBackdrop pointerRef={pointerRef} />
