@@ -3,14 +3,13 @@
 import { useEffect, useState } from "react";
 import { COMPETITION_DETAILS_DUMMY, type CompetitionItem } from "../data";
 
-type ModalTab = "ABOUT" | "FORMAT" | "RULES" | "CONTACT" | "RESULTS";
+type ModalTab = "ABOUT" | "FORMAT" | "RULES" | "CONTACT";
 
 const TABS: Array<{ id: ModalTab; keyNum: string }> = [
   { id: "ABOUT", keyNum: "1" },
   { id: "FORMAT", keyNum: "2" },
   { id: "RULES", keyNum: "3" },
   { id: "CONTACT", keyNum: "4" },
-  { id: "RESULTS", keyNum: "5" },
 ];
 
 export default function CompetitionModal({
@@ -57,7 +56,7 @@ export default function CompetitionModal({
       }}
     >
       <div
-        className="relative flex max-h-[92svh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border"
+        className="relative flex h-[min(560px,88svh)] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border"
         style={{
           fontFamily: "var(--font-josefin-sans), sans-serif",
           background:
@@ -87,8 +86,53 @@ export default function CompetitionModal({
           </svg>
         </button>
 
-        {/* Inner Multiverse Viewport */}
-        <div className="relative flex min-h-[380px] flex-1 flex-col overflow-hidden">
+        {/* Main split layout: left section rail + right content */}
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
+          {/* Left Section Rail */}
+          <aside
+            className="relative z-10 flex shrink-0 flex-row gap-2 overflow-x-auto border-b px-3 py-3 sm:w-52 sm:flex-col sm:justify-center sm:gap-2.5 sm:overflow-visible sm:border-b-0 sm:border-r sm:px-4 sm:py-6"
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(28, 13, 52, 0.90) 0%, rgba(16, 8, 30, 0.94) 100%)",
+              borderColor: "rgba(242, 77, 204, 0.22)",
+            }}
+            role="tablist"
+            aria-label="Competition sections"
+          >
+            {TABS.map(({ id, keyNum }) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(id)}
+                  className={`group relative flex shrink-0 items-center justify-between overflow-hidden rounded-xl border px-3.5 py-2.5 text-left text-[11px] font-medium tracking-[0.15em] transition-all duration-300 ease-out sm:py-3 ${
+                    isActive
+                      ? "border-[#f24dcc]/80 bg-[#f24dcc]/22 text-white shadow-[0_0_20px_rgba(242,77,204,0.28)] sm:w-[calc(100%+12px)] sm:pl-4 sm:pr-4"
+                      : "border-white/12 bg-white/[0.04] text-white/65 hover:border-white/30 hover:bg-white/[0.07] hover:text-white sm:w-full"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full transition-all duration-300 ${
+                        isActive
+                          ? "scale-125 bg-[#ffdeee] shadow-[0_0_10px_#f24dcc]"
+                          : "bg-white/25 group-hover:bg-white/50"
+                      }`}
+                    />
+                    <span>{id}</span>
+                  </span>
+                  <span className="ml-2 text-[9px] text-white/45">[{keyNum}]</span>
+                </button>
+              );
+            })}
+          </aside>
+
+          {/* Right Inner Multiverse Viewport */}
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           {/* Subtle rotating orbital ring watermark */}
           <svg
             aria-hidden="true"
@@ -151,6 +195,7 @@ export default function CompetitionModal({
             </p>
             <div className="my-4 h-px w-full bg-gradient-to-r from-[#f24dcc]/45 via-indigo-400/25 to-transparent" />
 
+            <div key={activeTab} className="card-page-unfold">
             {activeTab === "ABOUT" && (
               <div className="space-y-6">
                 <p className="max-w-3xl text-sm leading-7 text-white/80 sm:text-base">
@@ -253,65 +298,10 @@ export default function CompetitionModal({
                 ))}
               </div>
             )}
-
-            {activeTab === "RESULTS" && (
-              <div
-                className="flex flex-col items-center justify-center rounded-2xl border px-6 py-12 text-center"
-                style={{
-                  background: "rgba(18, 9, 32, 0.72)",
-                  borderColor: "rgba(242, 77, 204, 0.22)",
-                }}
-              >
-                <span className="mb-3 h-3 w-3 animate-pulse rounded-full bg-[#f24dcc] shadow-[0_0_16px_#f24dcc]" />
-                <p className="text-xs uppercase tracking-[0.24em] text-[#e7a8cf]/80">
-                  Awaiting Signal
-                </p>
-                <p className="mt-3 max-w-md text-sm leading-6 text-white/75 sm:text-base">
-                  {details.resultsMessage}
-                </p>
-              </div>
-            )}
+            </div>
           </div>
 
         
-        </div>
-
-        {/* Multiverse Control Dock */}
-        <div
-          className="flex flex-wrap items-center justify-center gap-3 border-t px-4 py-3.5 sm:px-6"
-          style={{
-            background:
-              "linear-gradient(90deg, rgba(28, 13, 52, 0.96) 0%, rgba(44, 14, 48, 0.94) 50%, rgba(22, 16, 54, 0.96) 100%)",
-            borderColor: "rgba(242, 77, 204, 0.24)",
-          }}
-        >
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5" role="tablist">
-            {TABS.map(({ id, keyNum }) => {
-              const isActive = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setActiveTab(id)}
-                  className={`relative flex flex-col items-center rounded-xl border px-3.5 py-2 text-[11px] font-medium tracking-[0.14em] transition sm:px-4 ${isActive
-                      ? "border-[#f24dcc]/80 bg-[#f24dcc]/22 text-white shadow-[0_0_18px_rgba(242,77,204,0.32)]"
-                      : "border-white/15 bg-white/[0.04] text-white/70 hover:border-white/30 hover:text-white"
-                    }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`mb-1 h-1.5 w-1.5 rounded-full transition ${isActive
-                        ? "bg-[#ffdeee] shadow-[0_0_8px_#f24dcc]"
-                        : "bg-white/25"
-                      }`}
-                  />
-                  <span>{id}</span>
-                  <span className="mt-0.5 text-[9px] text-white/45">[{keyNum}]</span>
-                </button>
-              );
-            })}
           </div>
         </div>
       </div>
