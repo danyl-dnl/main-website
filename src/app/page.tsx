@@ -677,9 +677,15 @@ void main() {
       float lowerFold = smoothstep(0.60, 0.92, qy) * (1.0 - centerFold);
       float foldMask = 1.0 - 0.55 * highAngle * (1.0 - compactLayout) * lowerFold;
       float sheer = highAngle * (1.0 - compactLayout);
-      vec3 liftedCloud = mix(rawCloud, sqrt(max(rawCloud, vec3(0.0))) * 0.70, sheer * 0.42);
+      // A small vertical filter lets the two folds meet through the dark gap.
+      vec3 foldBridge = max(texture(uCloudsTex, cloudUv + vec2(0.0, 0.018)).rgb,
+                            texture(uCloudsTex, cloudUv - vec2(0.0, 0.018)).rgb);
+      float bridge = sheer * centerFold * smoothstep(0.35, 0.62, qy) * 0.32;
+      vec3 litCloud = mix(rawCloud, max(rawCloud, foldBridge), bridge);
+      vec3 liftedCloud = mix(litCloud, sqrt(max(litCloud, vec3(0.0))) * 0.86, sheer * 0.62);
+      liftedCloud *= 1.0 + sheer * centerFold * 0.22;
       float feather = mix(1.0, smoothstep(0.008, 0.075, rawLum), sheer);
-      vec3 cloudRgb = liftedCloud * (texEdge * blackClean * foldMask) * (1.0 - 0.25 * sheer) * feather;
+      vec3 cloudRgb = liftedCloud * (texEdge * blackClean * foldMask) * (1.0 - 0.12 * sheer) * feather;
       // Let opaque cloud petals veil the wider rear beam so their colors stay rich rather than washed out
       float cloudVeil = smoothstep(0.025, 0.22, rawLum) * texEdge * foldMask * (1.0 - 0.25 * sheer) * feather;
       col *= (1.0 - 0.62 * cloudVeil);
