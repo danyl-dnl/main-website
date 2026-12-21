@@ -182,7 +182,7 @@ void main() {
   float floorProjectionScaleY = 1.0;
   if (highAngle > 0.0) {
     floorHorizon = mix(0.98, uHorizon, viewProgress);
-    floorCameraHeight = mix(mix(0.331, 0.76, compactLayout), uCamH, viewProgress);
+    floorCameraHeight = mix(mix(0.629, 0.76, compactLayout), uCamH, viewProgress);
     floorProjectionScaleX = mix(mix(1.40, 2.4, compactLayout), 1.0, viewProgress);
     floorProjectionScaleY = mix(2.4, 1.0, viewProgress);
   }
