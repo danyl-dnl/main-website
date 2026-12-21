@@ -113,6 +113,7 @@ const COMPACT_CRYSTALS = [
 
 /** Renders the hanging polyhedron crystals (C1-C5 desktop and compact layouts). */
 export default function Crystals() {
+  if (!SHOW_CRYSTALS) return null;
   return (
     <>
       <div
