@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Belanosima, Great_Vibes, Josefin_Sans, Urbanist } from "next/font/google";
+import { Bodoni_Moda, Josefin_Sans, Pinyon_Script, Urbanist } from "next/font/google";
 import "./globals.css";
 
 const urbanist = Urbanist({
@@ -12,14 +12,13 @@ const josefinSans = Josefin_Sans({
   subsets: ["latin"],
 });
 
-const belanosima = Belanosima({
-  variable: "--font-belanosima",
-  weight: ["400", "600"],
+const bodoniModa = Bodoni_Moda({
+  variable: "--font-bodoni-moda",
   subsets: ["latin"],
 });
 
-const greatVibes = Great_Vibes({
-  variable: "--font-great-vibes",
+const pinyonScript = Pinyon_Script({
+  variable: "--font-pinyon-script",
   weight: "400",
   subsets: ["latin"],
 });
@@ -42,7 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${urbanist.variable} ${josefinSans.variable} ${belanosima.variable} ${greatVibes.variable} h-full antialiased`}
+      className={`${urbanist.variable} ${josefinSans.variable} ${bodoniModa.variable} ${pinyonScript.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

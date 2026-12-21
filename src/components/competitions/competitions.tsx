@@ -47,7 +47,7 @@ function getCardTransform(offset: number, viewport: ViewportSize) {
   }
 
   if (abs === 1) {
-    const x = viewport === "compact" ? 205 : viewport === "medium" ? 300 : 356;
+    const x = viewport === "compact" ? 215 : viewport === "medium" ? 325 : 392;
     const y = viewport === "compact" ? 4 : 6;
     const rotY = sign * -26;
     const scale = viewport === "compact" ? 0.78 : viewport === "medium" ? 0.82 : 0.86;
@@ -59,7 +59,7 @@ function getCardTransform(offset: number, viewport: ViewportSize) {
   }
 
   if (abs === 2) {
-    const x = viewport === "compact" ? 345 : viewport === "medium" ? 525 : 622;
+    const x = viewport === "compact" ? 365 : viewport === "medium" ? 565 : 678;
     const y = viewport === "compact" ? 10 : 12;
     const rotY = sign * -36;
     const scale = viewport === "compact" ? 0.62 : viewport === "medium" ? 0.68 : 0.72;
@@ -103,7 +103,7 @@ function CompetitionCard({
         }
       }}
       aria-label={isCenter ? `Open ${item.title} details` : `Focus ${item.title}`}
-      className={`absolute left-1/2 top-1/2 -ml-[146px] -mt-[158px] flex h-[316px] w-[292px] cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:brightness-110 sm:-ml-[178px] sm:-mt-[188px] sm:h-[376px] sm:w-[356px] sm:p-7`}
+      className={`absolute left-1/2 top-1/2 -ml-[153px] -mt-[176px] flex h-[352px] w-[306px] cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:brightness-110 sm:-ml-[196px] sm:-mt-[215px] sm:h-[430px] sm:w-[392px] sm:p-7`}
       style={{
         transform,
         opacity,
@@ -164,7 +164,7 @@ function CompetitionCard({
         </div>
       </div>
 
-      <div className="relative mt-3 flex h-[156px] w-full items-center justify-center sm:h-[192px]">
+      <div className="relative mt-3 flex h-[175px] w-full items-center justify-center sm:h-[230px]">
         {item.artwork}
       </div>
     </article>
@@ -466,7 +466,7 @@ export default function Competitions() {
       <MultiverseBackdrop pointerRef={pointerRef} />
 
       {/* Heading flanked by left & right petal waves */}
-      <div className="relative flex w-full max-w-[1480px] shrink-0 items-center justify-center py-1 sm:py-2">
+      <div className="relative flex w-full max-w-[1480px] shrink-0 items-center justify-center py-0 sm:py-1">
         <div
           aria-hidden="true"
           className="pointer-events-none -mr-20 flex min-w-0 flex-1 items-center justify-end sm:-mr-32 md:-mr-36"
@@ -490,16 +490,16 @@ export default function Competitions() {
             }}
           />
           <h2
-            className="relative z-10 select-none whitespace-nowrap text-center text-3xl font-normal tracking-[0.08em] text-white sm:text-5xl md:text-[54px]"
+            className="relative z-10 select-none whitespace-nowrap text-center text-4xl font-normal tracking-[0.08em] text-white sm:text-6xl md:text-[68px]"
             style={{
-              fontFamily: "var(--font-belanosima), sans-serif",
+              fontFamily: "var(--font-bodoni-moda), serif",
               textShadow:
                 "0 6px 28px rgba(6, 2, 14, 0.92), 0 0 42px rgba(242, 77, 204, 0.42), 0 0 18px rgba(99, 102, 241, 0.3)",
             }}
           >
             <span
               className="mr-[0.06em] inline-block text-[1.45em] font-normal leading-none text-[#ffd9ee]"
-              style={{ fontFamily: "var(--font-great-vibes), cursive" }}
+              style={{ fontFamily: "var(--font-pinyon-script), cursive" }}
             >
               C
             </span>
@@ -523,7 +523,7 @@ export default function Competitions() {
 
       {/* Filter & Search Bar */}
       <div
-        className="relative z-40 mt-2 flex w-full max-w-4xl shrink-0 flex-col items-stretch justify-between gap-3 sm:mt-3 sm:flex-row sm:items-center"
+        className="relative z-40 mt-0 flex w-full max-w-4xl shrink-0 flex-col items-stretch justify-between gap-3 sm:mt-1 sm:flex-row sm:items-center"
         style={{ fontFamily: "var(--font-josefin-sans), sans-serif" }}
       >
         <div ref={filterRef} className="relative">
@@ -706,7 +706,7 @@ export default function Competitions() {
 
       {/* 3D Perspective Carousel */}
       {filteredCompetitions.length > 0 ? (
-        <div className="relative mt-2 flex min-h-0 w-full max-w-[1520px] flex-1 flex-col items-center justify-center sm:mt-3">
+        <div className="relative mt-2 flex w-full max-w-[1560px] flex-col items-center justify-start sm:mt-4">
           <div className="relative flex w-full items-center justify-center">
             <button
               type="button"
@@ -731,7 +731,7 @@ export default function Competitions() {
               </svg>
             </button>
 
-            <div className="relative h-[340px] w-full sm:h-[404px]">
+            <div className="relative h-[370px] w-full sm:h-[462px]">
               {filteredCompetitions.map((item, index) => {
                 const offset = getRelativeOffset(
                   index,
