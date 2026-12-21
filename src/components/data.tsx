@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type CompetitionCategory = "GEN TECH" | "CS TECH" | "NON TECH";
+export type CompetitionCategory = "GEN TECH" | "CS TECH" | "NON TECH" | "OTHERS";
 
 export interface CompetitionItem {
   id: string;

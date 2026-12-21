@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import wordmarkReflectionTexture from "./assets/wordmark-reflection-texture.webp";
 import cloudsImg from "./assets/clouds.webp";
-import Navbar from "./navbar";
+import Navbar from "../components/navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";

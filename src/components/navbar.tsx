@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { SceneLayout } from "./scene-layout";
+import type { SceneLayout } from "../app/scene-layout";
 
 const NAV_ITEMS: ReadonlyArray<{ label: string; href?: string }> = [
   { label: "Home", href: "#home" },

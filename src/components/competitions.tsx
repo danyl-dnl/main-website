@@ -7,11 +7,12 @@ import {
   type CompetitionItem,
 } from "./data";
 
-const CATEGORIES: Array<"ALL" | CompetitionCategory> = [
-  "ALL",
-  "GEN TECH",
-  "CS TECH",
-  "NON TECH",
+const CATEGORIES: Array<{ label: string; value: "ALL" | CompetitionCategory }> = [
+  { label: "All", value: "ALL" },
+  { label: "GenTech", value: "GEN TECH" },
+  { label: "CSTech", value: "CS TECH" },
+  { label: "NonTech", value: "NON TECH" },
+  { label: "Others", value: "OTHERS" },
 ];
 
 function getRelativeOffset(index: number, activeIndex: number, length: number): number {
@@ -122,7 +123,7 @@ function CompetitionCard({
           : "0 18px 42px rgba(0, 0, 0, 0.56), 0 0 22px rgba(242, 77, 204, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.08)",
       }}
     >
-      <div>
+      <div style={{ fontFamily: "var(--font-josefin-sans), sans-serif" }}>
         <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#e7a8cf]/80">
           {item.category}
         </p>
@@ -325,10 +326,13 @@ export default function Competitions() {
       <div className="relative z-20 flex w-full items-center justify-center py-4 sm:py-6">
         <PetalSideRibbon side="left" />
         <PetalSideRibbon side="right" />
-        <h2 className="relative z-10 select-none text-center text-4xl font-medium tracking-tight text-white drop-shadow-[0_2px_22px_rgba(242,77,204,0.28)] sm:text-5xl md:text-[54px]">
+        <h2
+          className="relative z-10 select-none text-center text-4xl font-normal tracking-[0.08em] text-white drop-shadow-[0_2px_22px_rgba(242,77,204,0.28)] sm:text-5xl md:text-[54px]"
+          style={{ fontFamily: "var(--font-belanosima), sans-serif" }}
+        >
           <span
-            className="mr-[1px] inline-block text-[1.22em] font-normal italic text-[#ffd9ee]"
-            style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+            className="mr-[0.06em] inline-block text-[1.45em] font-normal leading-none text-[#ffd9ee]"
+            style={{ fontFamily: "var(--font-great-vibes), cursive" }}
           >
             C
           </span>
@@ -337,7 +341,10 @@ export default function Competitions() {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="relative z-40 mt-10 flex w-full max-w-4xl flex-col items-stretch justify-between gap-4 sm:mt-14 sm:flex-row sm:items-center">
+      <div
+        className="relative z-40 mt-10 flex w-full max-w-4xl flex-col items-stretch justify-between gap-4 sm:mt-14 sm:flex-row sm:items-center"
+        style={{ fontFamily: "var(--font-josefin-sans), sans-serif" }}
+      >
         <div ref={filterRef} className="relative">
           <button
             type="button"
@@ -361,7 +368,12 @@ export default function Competitions() {
               >
                 <path d="M4 5h16l-6.5 7.5v5.5l-3 1.5v-7L4 5Z" strokeLinejoin="round" />
               </svg>
-              <span>{selectedCategory === "ALL" ? "Filter" : selectedCategory}</span>
+              <span>
+                {selectedCategory === "ALL"
+                  ? "Filter"
+                  : CATEGORIES.find((c) => c.value === selectedCategory)?.label ??
+                    selectedCategory}
+              </span>
             </span>
             <svg
               className={`h-4 w-4 text-white/70 transition-transform ${filterOpen ? "rotate-180" : ""}`}
@@ -386,22 +398,22 @@ export default function Competitions() {
                 boxShadow: "0 18px 42px rgba(0, 0, 0, 0.65)",
               }}
             >
-              {CATEGORIES.map((category) => {
-                const active = selectedCategory === category;
+              {CATEGORIES.map(({ label, value }) => {
+                const active = selectedCategory === value;
                 return (
-                  <li key={category}>
+                  <li key={value}>
                     <button
                       type="button"
                       role="option"
                       aria-selected={active}
-                      onClick={() => handleCategoryChange(category)}
+                      onClick={() => handleCategoryChange(value)}
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs tracking-wider transition ${
                         active
                           ? "bg-[#f24dcc]/20 text-white"
                           : "text-white/75 hover:bg-white/5 hover:text-white"
                       }`}
                     >
-                      <span>{category === "ALL" ? "All Categories" : category}</span>
+                      <span>{label}</span>
                       {active && (
                         <span className="h-1.5 w-1.5 rounded-full bg-[#f24dcc]" />
                       )}
