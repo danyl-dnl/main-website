@@ -60,14 +60,19 @@ function blur(src, sigma) {
 // The 65px-radius percentile rejects dark shadow strokes. Masked pixels
 // never enter the percentile, preventing bright letters from leaking in.
 const light = new Float64Array(count);
+const smoothLight = blur(channels[0], 8);
 for (let y=0;y<H;y++) for(let x=0;x<W;x++) {
   const i=y*W+x;
   if (y*scale < 540 || mask[i]) continue;
   const values=[];
+  // Detrend the window before taking its percentile. Otherwise a steep
+  // light gradient biases the result toward the brighter side of the pool.
+  const gx=(smoothLight[y*W+Math.min(W-1,x+3)]-smoothLight[y*W+Math.max(0,x-3)])/6;
+  const gy=(smoothLight[Math.min(H-1,y+3)*W+x]-smoothLight[Math.max(0,y-3)*W+x])/6;
   for(let dy=-13;dy<=13;dy++) for(let dx=-13;dx<=13;dx++) {
     const xx=x+dx, yy=y+dy;
     if(dx*dx+dy*dy>169 || xx<0 || xx>=W || yy<108 || yy>=H || mask[yy*W+xx]) continue;
-    values.push(channels[0][yy*W+xx]);
+    values.push(channels[0][yy*W+xx] - gx*dx - gy*dy);
   }
   values.sort((a,b)=>a-b);
   light[i]=values[Math.floor((values.length-1)*0.85)] ?? 0;
@@ -94,6 +99,19 @@ for(let c=0;c<3;c++) {
     }
     field.set(next);
   }
+}
+// The obscured centre is a smooth projected light profile, not a flat
+// interpolation between the bright lower boundary and the dark upper one.
+for(let y=108;y<=136;y++) for(let x=98;x<=228;x++) {
+  const i=y*W+x;
+  const edge=Math.min(x*scale-490,1140-x*scale,y*scale-540,682-y*scale);
+  const t=Math.max(0,Math.min(1,edge/50));
+  const blend=t*t*(3-2*t);
+  const dx=(x*scale-807)/235, dy=(y*scale-650)/190;
+  const level=69*Math.exp(-0.95*dx*dx-0.70*dy*dy);
+  const chromaScale=Math.pow(level/69,0.35);
+  const model=[level,32*chromaScale,6*chromaScale];
+  for(let c=0;c<3;c++) fields[c][i]=fields[c][i]*(1-blend)+model[c]*blend;
 }
 const L = blur(light, 5);
 const a = blur(chroma[0], 3), b = blur(chroma[1], 3);
