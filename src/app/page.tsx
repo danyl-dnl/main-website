@@ -699,6 +699,12 @@ void main() {
       cloudCx = mix(cloudCx, mix(-0.044, 0.0, compactLayout), highAngle);
       cloudCy += mix(0.050, 0.0, compactLayout) * highAngle;
     }
+    // Extend the front-view drape above the frame while pinning its lower hem.
+    if (compactLayout < 0.5) {
+      float extraHeight = cloudH * 0.36 * viewProgress;
+      cloudH += extraHeight;
+      cloudCy += extraHeight * 0.5;
+    }
     float cloudAx = mix(uRes.x / (900.0 * desktopStageScale), ax, mobileMix);
 
     float cloudBx = (uv.x - 0.5) * cloudAx;
@@ -736,7 +742,7 @@ void main() {
       float blackClean = smoothstep(0.008, 0.032, rawLum);
       float lowerFold = smoothstep(0.60, 0.92, qy) * (1.0 - centerFold);
       float foldMask = 1.0 - 0.55 * highAngle * (1.0 - compactLayout) * lowerFold;
-      float sheer = highAngle * (1.0 - compactLayout);
+      float sheer = (highAngle + 0.70 * viewProgress) * (1.0 - compactLayout);
       // A small vertical filter lets the two folds meet through the dark gap.
       vec3 foldBridge = max(texture(uCloudsTex, cloudUv + vec2(0.0, 0.018)).rgb,
                             texture(uCloudsTex, cloudUv - vec2(0.0, 0.018)).rgb);
