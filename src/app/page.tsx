@@ -9,6 +9,7 @@ import floorLightMap from "./assets/floor-light-map.webp";
 import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
+import HeroSequence, { USE_SEQUENCE } from "./hero-sequence";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
 import { getHeroScrollLength, setupHeroScrollProgress } from "./scroll-camera";
 import { scrollProgress, setScrollProgress } from "./scroll-progress";
@@ -1424,6 +1425,7 @@ export default function Page() {
           overflow: "hidden",
         }}
       >
+        {USE_SEQUENCE ? <HeroSequence /> : <>
         <picture style={{ position: "absolute", inset: 0 }}>
           <source media="(max-aspect-ratio: 3/4)" srcSet={mobileHeroPoster.src} />
           {/* The canvas poster remains underneath the live scene while it loads. */}
@@ -1446,6 +1448,7 @@ export default function Page() {
           <Crystals />
           <ExcelWordmark />
         </div>
+        </>}
       </main>
       <Navbar layout={layout} />
       <div ref={scrollCueRef} className="excel-scroll-cue" aria-hidden="true">
