@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { SceneLayout } from "./scene-layout";
 
-const NAV_ITEMS = ["Home", "About", "Explore", "Contact"] as const;
+const NAV_ITEMS = ["Home", "Competitions", "Events", "Schedule", "Contact"] as const;
 
 function Brand() {
   return (

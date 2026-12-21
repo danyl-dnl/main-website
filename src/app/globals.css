@@ -185,21 +185,24 @@ html {
 
 .excel-desktop-links {
   position: relative;
-  display: grid;
-  width: 376px;
+  display: flex;
+  flex-wrap: nowrap;
+  width: auto;
   height: 44px;
-  grid-template-columns: repeat(4, 94px);
   align-items: center;
-  justify-items: center;
+  gap: 8px;
   isolation: isolate;
 }
+.excel-desktop-links > span:not(.excel-active-indicator),
 .excel-desktop-links a {
   z-index: 1;
   display: flex;
-  width: 90px;
+  min-width: 90px;
   height: 38px;
+  padding: 0 18px;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
   border-radius: 9999px;
   color: rgba(255, 255, 255, 0.80);
   font-size: 15px;
@@ -208,6 +211,7 @@ html {
   text-decoration: none;
   transition: color 180ms ease, text-shadow 180ms ease;
 }
+.excel-desktop-links > span:not(.excel-active-indicator).is-active,
 .excel-desktop-links a:hover { color: #fff; text-shadow: 0 0 12px rgba(255, 190, 228, 0.48); }
 .excel-desktop-links a:focus-visible { outline: 2px solid #f3d4e5; outline-offset: 2px; }
 .excel-desktop-links a.is-active { color: #fff; }
@@ -215,7 +219,7 @@ html {
   position: absolute;
   z-index: 0;
   top: 3px;
-  left: 2px;
+  left: 0;
   width: 90px;
   height: 38px;
   border: 1px solid color-mix(in srgb, var(--excel-magenta) 70%, white 30%);
