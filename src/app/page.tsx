@@ -499,17 +499,20 @@ void main() {
       vec2 grainP = s * vec2(0.42, 0.76);
       float grain = noise(grainP) * 0.30 + fbm(s / vec2(18.0, 10.0)) * 0.35
                   + fbm(s / vec2(65.0, 32.0)) * 0.35;
-      float cracks = pow(ridged(s / vec2(43.0, 24.0) + fbm(s / 75.0) * 2.4), 24.0);
+      float cracks = pow(ridged(s / vec2(43.0, 24.0) + fbm(s / 75.0) * 2.4), 12.0);
       float vignette = 1.0 - 0.65 * smoothstep(0.48, 1.0, discR);
       vec3 rose = mix(vec3(0.58, 0.16, 0.34), vec3(0.39, 0.26, 0.30), 0.72);
       vec3 surface = mix(vec3(0.030, 0.026, 0.030), vec3(0.145, 0.132, 0.142), viewProgress)
-                   * (0.55 + grain * 0.85 - 0.12 * cracks);
-      surface += rose * wash * (0.72 + 0.56 * grain - 0.25 * cracks) * mix(1.15, 0.95, viewProgress);
+                   * (0.55 + grain * 0.85 - 0.24 * cracks);
+      surface += rose * wash * (0.72 + 0.56 * grain - 0.35 * cracks) * mix(1.15, 0.95, viewProgress);
       vec2 shadowWashP = (s - vec2(810.0, 786.0)) / vec2(400.0, 57.0);
       surface += rose * exp(-dot(shadowWashP, shadowWashP)) * 0.45 * viewProgress;
       surface *= vignette * discMask;
       float rim = exp(-pow((discR - 0.995) / 0.0035, 2.0));
       surface += vec3(0.045, 0.035, 0.042) * rim;
+      vec2 innerR = (s - discCenter) / (discRadius * vec2(0.70, 0.72));
+      float innerRim = exp(-pow((length(innerR) - 1.0) / 0.004, 2.0));
+      surface += vec3(0.030, 0.024, 0.029) * innerRim * viewProgress;
       float poolR = length((s - poolCenter) / mix(vec2(135.0, 35.0), vec2(100.0, 15.0), viewProgress));
       surface += vec3(0.22, 0.11, 0.15) * exp(-pow((poolR - 1.0) / 0.035, 2.0));
       // A tinted, eroded and softly sampled mask retains the concrete grain.
@@ -521,14 +524,20 @@ void main() {
                        (s.y - 760.0 - 0.035 * (s.x - 497.0)) / 62.0, viewProgress);
         float mask = 0.0;
         vec2 uvShadow = vec2(tx + (ty - 0.5) * 0.025, ty);
-        for (int i = -1; i <= 1; i++) {
-          for (int j = -1; j <= 1; j++) {
-            vec2 sampleUv = uvShadow + vec2(float(i) * 0.009, float(j) * mix(0.025, 0.060, viewProgress));
+        float weightSum = 0.0;
+        if (tx > -0.03 && tx < 1.03 && ty > -0.06 && ty < 1.06) {
+        for (int i = -2; i <= 2; i++) {
+          for (int j = -2; j <= 2; j++) {
+            vec2 sampleUv = uvShadow + vec2(float(i) * 0.0035, float(j) * mix(0.012, 0.025, viewProgress));
             float a = texture(uShadowTex, clamp(sampleUv, 0.0, 1.0)).a;
             float inside = step(0.0, sampleUv.x) * step(sampleUv.x, 1.0)
                          * step(0.0, sampleUv.y) * step(sampleUv.y, 1.0);
-            mask += smoothstep(0.40, 0.88, a) * inside / 9.0;
+            float weight = exp(-0.35 * float(i * i + j * j));
+            mask += smoothstep(0.40, 0.88, a) * inside * weight;
+            weightSum += weight;
           }
+        }
+        mask /= max(weightSum, 1.0);
         }
         float shadow = mask * smoothstep(-0.04, 0.10, ty) * (1.0 - smoothstep(0.88, 1.04, ty));
         surface = mix(surface, surface * vec3(0.33, 0.28, 0.35) + vec3(0.012, 0.009, 0.014),
