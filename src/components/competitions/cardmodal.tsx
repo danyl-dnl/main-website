@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { COMPETITION_DETAILS_DUMMY, type CompetitionItem } from "../data";
+import { COMPETITION_DETAILS_DUMMY, type CompetitionItem } from "../../data/competitions";
 
 type ModalTab = "ABOUT" | "FORMAT" | "RULES" | "CONTACT";
 
@@ -108,20 +108,18 @@ export default function CompetitionModal({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setActiveTab(id)}
-                  className={`group relative flex shrink-0 items-center justify-between overflow-hidden rounded-xl border px-3.5 py-2.5 text-left text-[11px] font-medium tracking-[0.15em] transition-all duration-300 ease-out sm:py-3 ${
-                    isActive
+                  className={`group relative flex shrink-0 items-center justify-between overflow-hidden rounded-xl border px-3.5 py-2.5 text-left text-[11px] font-medium tracking-[0.15em] transition-all duration-300 ease-out sm:py-3 ${isActive
                       ? "border-[#f24dcc]/80 bg-[#f24dcc]/22 text-white shadow-[0_0_20px_rgba(242,77,204,0.28)] sm:w-[calc(100%+12px)] sm:pl-4 sm:pr-4"
                       : "border-white/12 bg-white/[0.04] text-white/65 hover:border-white/30 hover:bg-white/[0.07] hover:text-white sm:w-full"
-                  }`}
+                    }`}
                 >
                   <span className="flex items-center gap-2.5">
                     <span
                       aria-hidden="true"
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full transition-all duration-300 ${
-                        isActive
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full transition-all duration-300 ${isActive
                           ? "scale-125 bg-[#ffdeee] shadow-[0_0_10px_#f24dcc]"
                           : "bg-white/25 group-hover:bg-white/50"
-                      }`}
+                        }`}
                     />
                     <span>{id}</span>
                   </span>
@@ -133,175 +131,175 @@ export default function CompetitionModal({
 
           {/* Right Inner Multiverse Viewport */}
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          {/* Subtle rotating orbital ring watermark */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 400 400"
-            fill="none"
-            className="pointer-events-none absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 opacity-[0.12] sm:h-[440px] sm:w-[440px]"
-          >
-            <ellipse
-              cx="200"
-              cy="200"
-              rx="170"
-              ry="74"
-              transform="rotate(-24 200 200)"
-              stroke="#f24dcc"
-              strokeWidth="1.5"
-            />
-            <ellipse
-              cx="200"
-              cy="200"
-              rx="170"
-              ry="74"
-              transform="rotate(34 200 200)"
-              stroke="#818cf8"
-              strokeWidth="1.2"
-            />
-            <circle
-              cx="200"
-              cy="200"
-              r="112"
-              stroke="#ffdeee"
-              strokeWidth="0.9"
-              strokeDasharray="6 10"
-            />
-          </svg>
-
-          {/* Subtle EXCEL 2026 watermark */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-10 left-1/2 -translate-x-1/2 select-none whitespace-nowrap text-5xl font-bold tracking-[0.22em] text-white/[0.04] sm:text-6xl"
-          >
-            EXCEL 2026
-          </span>
-
-          
-
-          {/* Active Tab Content */}
-          <div className="relative z-10 flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
-            <h2
-              id="competition-modal-title"
-              className="text-3xl font-semibold uppercase tracking-[0.06em] text-white sm:text-4xl"
-              style={{
-                fontFamily: "var(--font-urbanist), sans-serif",
-                textShadow: "0 0 28px rgba(242, 77, 204, 0.3)",
-              }}
+            {/* Subtle rotating orbital ring watermark */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 400 400"
+              fill="none"
+              className="pointer-events-none absolute left-1/2 top-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 opacity-[0.12] sm:h-[440px] sm:w-[440px]"
             >
-              {item.title}
-            </h2>
-            <p className="mt-1.5 text-xs tracking-[0.16em] text-[#f24dcc]/85">
-              CATEGORY: {item.category}
-            </p>
-            <div className="my-4 h-px w-full bg-gradient-to-r from-[#f24dcc]/45 via-indigo-400/25 to-transparent" />
+              <ellipse
+                cx="200"
+                cy="200"
+                rx="170"
+                ry="74"
+                transform="rotate(-24 200 200)"
+                stroke="#f24dcc"
+                strokeWidth="1.5"
+              />
+              <ellipse
+                cx="200"
+                cy="200"
+                rx="170"
+                ry="74"
+                transform="rotate(34 200 200)"
+                stroke="#818cf8"
+                strokeWidth="1.2"
+              />
+              <circle
+                cx="200"
+                cy="200"
+                r="112"
+                stroke="#ffdeee"
+                strokeWidth="0.9"
+                strokeDasharray="6 10"
+              />
+            </svg>
 
-            <div key={activeTab} className="card-page-unfold">
-            {activeTab === "ABOUT" && (
-              <div className="space-y-6">
-                <p className="max-w-3xl text-sm leading-7 text-white/80 sm:text-base">
-                  {details.about}
-                </p>
+            {/* Subtle EXCEL 2026 watermark */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-10 left-1/2 -translate-x-1/2 select-none whitespace-nowrap text-5xl font-bold tracking-[0.22em] text-white/[0.04] sm:text-6xl"
+            >
+              EXCEL 2026
+            </span>
 
-                <div
-                  className="grid grid-cols-1 gap-x-8 gap-y-4 rounded-2xl border p-5 text-sm sm:grid-cols-2 sm:p-6"
-                  style={{
-                    background: "rgba(18, 9, 32, 0.72)",
-                    borderColor: "rgba(255, 222, 238, 0.14)",
-                  }}
-                >
-                  <div className="flex gap-2">
-                    <span className="text-[#e7a8cf]/70">DATE:</span>
-                    <span className="text-white">{item.date}, 2027</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="text-[#e7a8cf]/70">TIME:</span>
-                    <span className="text-white">{details.time}</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="text-[#e7a8cf]/70">VENUE:</span>
-                    <span className="text-white">{details.venue}</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="text-[#e7a8cf]/70">FEE:</span>
-                    <span className="text-white">{details.fee}</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="text-[#e7a8cf]/70">PRIZE POOL:</span>
-                    <span className="text-white">{item.prize}</span>
-                  </div>
-                  <div className="flex gap-2">
-                    <span className="text-[#e7a8cf]/70">TEAM SIZE:</span>
-                    <span className="text-white">{details.teamSize}</span>
-                  </div>
-                </div>
-              </div>
-            )}
 
-            {activeTab === "FORMAT" && (
-              <div className="grid gap-3.5">
-                {details.format.map(({ phase, title, detail }) => (
-                  <div
-                    key={phase}
-                    className="rounded-2xl border p-4 sm:p-5"
-                    style={{
-                      background: "rgba(18, 9, 32, 0.72)",
-                      borderColor: "rgba(242, 77, 204, 0.18)",
-                    }}
-                  >
-                    <p className="text-[11px] tracking-[0.22em] text-[#f24dcc]">
-                      {phase}
+
+            {/* Active Tab Content */}
+            <div className="relative z-10 flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
+              <h2
+                id="competition-modal-title"
+                className="text-3xl font-semibold uppercase tracking-[0.06em] text-white sm:text-4xl"
+                style={{
+                  fontFamily: "var(--font-urbanist), sans-serif",
+                  textShadow: "0 0 28px rgba(242, 77, 204, 0.3)",
+                }}
+              >
+                {item.title}
+              </h2>
+              <p className="mt-1.5 text-xs tracking-[0.16em] text-[#f24dcc]/85">
+                CATEGORY: {item.category}
+              </p>
+              <div className="my-4 h-px w-full bg-gradient-to-r from-[#f24dcc]/45 via-indigo-400/25 to-transparent" />
+
+              <div key={activeTab} className="card-page-unfold">
+                {activeTab === "ABOUT" && (
+                  <div className="space-y-6">
+                    <p className="max-w-3xl text-sm leading-7 text-white/80 sm:text-base">
+                      {details.about}
                     </p>
-                    <h3 className="mt-1 text-lg font-medium text-white">{title}</h3>
-                    <p className="mt-1.5 text-sm leading-6 text-white/75">{detail}</p>
-                  </div>
-                ))}
-              </div>
-            )}
 
-            {activeTab === "RULES" && (
-              <ul className="space-y-3 text-sm leading-6 text-white/80 sm:text-base">
-                {details.rules.map((rule, idx) => (
-                  <li
-                    key={rule}
-                    className="flex items-start gap-3 rounded-xl border px-4 py-3"
-                    style={{
-                      background: "rgba(18, 9, 32, 0.64)",
-                      borderColor: "rgba(255, 222, 238, 0.12)",
-                    }}
-                  >
-                    <span className="mt-0.5 text-xs font-semibold text-[#f24dcc]">
-                      0{idx + 1}
-                    </span>
-                    <span>{rule}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {activeTab === "CONTACT" && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {details.contacts.map(({ name, role, phone }) => (
-                  <div
-                    key={name}
-                    className="rounded-2xl border p-5"
-                    style={{
-                      background: "rgba(18, 9, 32, 0.72)",
-                      borderColor: "rgba(129, 140, 248, 0.28)",
-                    }}
-                  >
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-indigo-300/80">
-                      {role}
-                    </p>
-                    <h3 className="mt-1.5 text-lg font-medium text-white">{name}</h3>
-                    <p className="mt-2 text-sm text-[#ff9cd8]">{phone}</p>
+                    <div
+                      className="grid grid-cols-1 gap-x-8 gap-y-4 rounded-2xl border p-5 text-sm sm:grid-cols-2 sm:p-6"
+                      style={{
+                        background: "rgba(18, 9, 32, 0.72)",
+                        borderColor: "rgba(255, 222, 238, 0.14)",
+                      }}
+                    >
+                      <div className="flex gap-2">
+                        <span className="text-[#e7a8cf]/70">DATE:</span>
+                        <span className="text-white">{item.date}, 2027</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <span className="text-[#e7a8cf]/70">TIME:</span>
+                        <span className="text-white">{details.time}</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <span className="text-[#e7a8cf]/70">VENUE:</span>
+                        <span className="text-white">{details.venue}</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <span className="text-[#e7a8cf]/70">FEE:</span>
+                        <span className="text-white">{details.fee}</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <span className="text-[#e7a8cf]/70">PRIZE POOL:</span>
+                        <span className="text-white">{item.prize}</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <span className="text-[#e7a8cf]/70">TEAM SIZE:</span>
+                        <span className="text-white">{details.teamSize}</span>
+                      </div>
+                    </div>
                   </div>
-                ))}
+                )}
+
+                {activeTab === "FORMAT" && (
+                  <div className="grid gap-3.5">
+                    {details.format.map(({ phase, title, detail }) => (
+                      <div
+                        key={phase}
+                        className="rounded-2xl border p-4 sm:p-5"
+                        style={{
+                          background: "rgba(18, 9, 32, 0.72)",
+                          borderColor: "rgba(242, 77, 204, 0.18)",
+                        }}
+                      >
+                        <p className="text-[11px] tracking-[0.22em] text-[#f24dcc]">
+                          {phase}
+                        </p>
+                        <h3 className="mt-1 text-lg font-medium text-white">{title}</h3>
+                        <p className="mt-1.5 text-sm leading-6 text-white/75">{detail}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {activeTab === "RULES" && (
+                  <ul className="space-y-3 text-sm leading-6 text-white/80 sm:text-base">
+                    {details.rules.map((rule, idx) => (
+                      <li
+                        key={rule}
+                        className="flex items-start gap-3 rounded-xl border px-4 py-3"
+                        style={{
+                          background: "rgba(18, 9, 32, 0.64)",
+                          borderColor: "rgba(255, 222, 238, 0.12)",
+                        }}
+                      >
+                        <span className="mt-0.5 text-xs font-semibold text-[#f24dcc]">
+                          0{idx + 1}
+                        </span>
+                        <span>{rule}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {activeTab === "CONTACT" && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {details.contacts.map(({ name, role, phone }) => (
+                      <div
+                        key={name}
+                        className="rounded-2xl border p-5"
+                        style={{
+                          background: "rgba(18, 9, 32, 0.72)",
+                          borderColor: "rgba(129, 140, 248, 0.28)",
+                        }}
+                      >
+                        <p className="text-[11px] uppercase tracking-[0.2em] text-indigo-300/80">
+                          {role}
+                        </p>
+                        <h3 className="mt-1.5 text-lg font-medium text-white">{name}</h3>
+                        <p className="mt-2 text-sm text-[#ff9cd8]">{phone}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
             </div>
-          </div>
 
-        
+
           </div>
         </div>
       </div>

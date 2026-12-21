@@ -9,7 +9,7 @@ import {
   COMPETITIONS_DATA,
   type CompetitionCategory,
   type CompetitionItem,
-} from "../data";
+} from "../../data/competitions";
 
 const CATEGORIES: Array<{ label: string; value: "ALL" | CompetitionCategory }> = [
   { label: "All", value: "ALL" },
