@@ -182,7 +182,7 @@ void main() {
   float floorProjectionScaleY = 1.0;
   if (highAngle > 0.0) {
     floorHorizon = mix(0.98, uHorizon, viewProgress);
-    floorCameraHeight = mix(0.76, uCamH, viewProgress);
+    floorCameraHeight = mix(mix(0.331, 0.76, compactLayout), uCamH, viewProgress);
     floorProjectionScaleX = mix(mix(1.40, 2.4, compactLayout), 1.0, viewProgress);
     floorProjectionScaleY = mix(2.4, 1.0, viewProgress);
   }
@@ -367,12 +367,12 @@ void main() {
       vec2 stageOrigin = (uRes - vec2(1600.0, 900.0) * stageScale) * 0.5;
       vec2 s = (vec2(frag.x, uRes.y - frag.y) - stageOrigin) / stageScale;
       float ellipse = length((s - vec2(800.0, 700.0)) / vec2(580.0, 235.0));
-      float poolDist = length((s - vec2(800.0, 685.0)) / vec2(385.0, 150.0));
+      float poolDist = length((s - vec2(800.0, 584.0)) / vec2(385.0, 150.0));
       float poolGlow = exp(-poolDist * poolDist * 1.5);
       float grain = 0.72 + 0.28 * fbm(s / vec2(35.0, 20.0));
       float rim = exp(-pow((ellipse - 1.0) / 0.004, 2.0));
-      vec3 overhead = floorCol * (0.14 + 0.28 * poolGlow)
-        + vec3(0.58, 0.16, 0.34) * poolGlow * grain
+      vec3 overhead = floorCol * (0.08 + 0.14 * poolGlow)
+        + vec3(0.58, 0.16, 0.34) * poolGlow * grain * 1.65
         + vec3(0.07, 0.035, 0.05) * rim;
       floorCol = mix(floorCol, overhead, highAngle);
     }
@@ -397,15 +397,16 @@ void main() {
         float stageTop = (uRes.y - 900.0 * stageScale) * 0.5;
         float stageX = (frag.x - stageLeft) / stageScale;
         float stageY = (uRes.y - frag.y - stageTop) / stageScale;
-        flatShadowTx = (stageX - 480.0) / 690.0;
-        flatShadowTy = (stageY - 565.0 - 0.16 * (stageX - 480.0)) / 185.0;
+        flatShadowTx = (stageX - 433.0) / 840.0;
+        flatShadowTy = (stageY - 570.0 - 0.20 * (stageX - 433.0)) / 210.0;
         tx = mix(tx, flatShadowTx, highAngle);
         ty = mix(ty, flatShadowTy, highAngle);
       }
       if ((flatShadowActive || projectedShadowActive) && tx > -0.04 && tx < 1.04 && ty > -0.04 && ty < 1.04) {
         vec2 tuv = vec2(tx, ty);
-        vec2 r1 = vec2(0.00825, 0.0150);
-        vec2 r2 = vec2(0.01875, 0.0345);
+        float shadowSharpness = mix(1.0, mix(0.18, 0.48, clamp(ty, 0.0, 1.0)), highAngle * (1.0 - uMobile));
+        vec2 r1 = vec2(0.00825, 0.0150) * shadowSharpness;
+        vec2 r2 = vec2(0.01875, 0.0345) * shadowSharpness;
         float textAlpha = shadowSample(clamp(tuv, 0.0, 1.0)).a * 0.18;
         textAlpha += (shadowSample(clamp(tuv + vec2( r1.x,  0.0), 0.0, 1.0)).a
                     + shadowSample(clamp(tuv + vec2(-r1.x,  0.0), 0.0, 1.0)).a
@@ -427,7 +428,7 @@ void main() {
     }
 
     // Glossy specular glint reflecting across the shadowed center floor (like wet obsidian)
-    floorCol += vec3(1.00, 0.72, 0.88) * beamRefl * 0.18;
+    floorCol += vec3(1.00, 0.72, 0.88) * beamRefl * 0.18 * (1.0 - highAngle * (1.0 - uMobile));
 
     float horizonFade = mix(
       smoothstep(0.045, 0.075, below),
@@ -464,6 +465,14 @@ void main() {
     }
 
     floorCol *= 1.0 - 0.55 * textShadow;
+    if (uMobile < 0.5 && highAngle > 0.0) {
+      float scale = min(uRes.x / 1600.0, uRes.y / 900.0);
+      vec2 origin = (uRes - vec2(1600.0, 900.0) * scale) * 0.5;
+      vec2 screen = (vec2(frag.x, uRes.y - frag.y) - origin) / scale;
+      vec2 wash = (screen - vec2(800.0, 600.0)) / vec2(440.0, 220.0);
+      float surfaceGain = mix(0.18, 1.0, exp(-dot(wash, wash)));
+      floorCol *= mix(1.0, surfaceGain, highAngle);
+    }
 
     col += floorCol;
   }
@@ -722,6 +731,7 @@ void main() {
       float smokeAlpha = smokeShape * verticalFade * mix(0.15, 0.35, smoothstep(0.12, 0.74, (n1 + n2 + n3) / 3.0));
       smokeAlpha = min(smokeAlpha * mix(1.18, 1.35, belowMd), mix(0.42, 0.50, belowMd));
       smokeAlpha = min(smokeAlpha + belowMd * coneRim * smokeShape * 0.10, 0.58);
+      smokeAlpha *= 1.0 - highAngle * (1.0 - compactLayout);
       vec3 smokeTint = mix(vec3(0.55, 0.37, 0.46), vec3(0.84, 0.67, 0.74), clamp(n1 * 0.62 + n3 * 0.38, 0.0, 1.0));
       vec3 mobileSmokeTint = mix(vec3(0.88, 0.50, 0.70), vec3(1.00, 0.86, 0.93), clamp(n1 * 0.62 + n3 * 0.38, 0.0, 1.0));
       smokeTint = mix(smokeTint, mobileSmokeTint, belowMd);
@@ -735,11 +745,11 @@ void main() {
   vec2 bs = vec2((uv.x - 0.5) * floorAx, uv.y - poolY);
   float bloom = exp(-(bs.x * bs.x / 0.07 + bs.y * bs.y / 0.0035)) * 0.18
               + exp(-(bs.x * bs.x / 0.006 + bs.y * bs.y / 0.0005)) * 0.5;
-  col += vec3(0.85, 0.38, 0.8) * bloom;
+  col += vec3(0.85, 0.38, 0.8) * bloom * (1.0 - 0.92 * highAngle * (1.0 - compactLayout));
 
   float above = uv.y - (floorHorizon - 0.060);
   float haze = exp(-max(above, 0.0) / 0.03) * exp(-bs.x * bs.x / 0.5) * smoothstep(-0.03, 0.0, above);
-  col += vec3(0.35, 0.12, 0.45) * haze * 0.12;
+  col += vec3(0.35, 0.12, 0.45) * haze * 0.12 * (1.0 - highAngle * (1.0 - compactLayout));
 
   col = vec3(1.0) - exp(-col * uExposure);
   col += (hash12(frag) - 0.5) / 255.0;
