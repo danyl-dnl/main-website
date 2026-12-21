@@ -407,13 +407,15 @@ html {
     display: block !important;
     top: calc(35px + env(safe-area-inset-top, 0px));
     left: 50%;
-    width: min(71.375vw, 1142px);
+    width: min(1142px, max(900px, 71.375vw));
     height: auto;
     transform: translateX(-50%);
     container-type: normal;
   }
   .navbar-compact-header { display: none !important; }
   .excel-navbar-desktop {
+    display: flex;
+    justify-content: space-between;
     height: 60px;
     padding: 0 23px 0 35px;
     background:
@@ -427,7 +429,18 @@ html {
       linear-gradient(110deg, rgba(255, 255, 255, 0.18), rgba(242, 77, 204, 0.25) 53%, rgba(255, 255, 255, 0.10)) border-box;
   }
   .excel-navbar-desktop .excel-navbar-right { margin-right: -2px; }
-  .excel-navbar-desktop .excel-desktop-links { position: relative; left: -6px; }
+  .excel-navbar-desktop .excel-desktop-links {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-wrap: nowrap;
+    width: max-content;
+  }
+  .excel-navbar-desktop .excel-desktop-links a {
+    flex: 0 0 auto;
+  }
   .excel-menu-overlay.is-open { padding-top: calc(108px + env(safe-area-inset-top, 0px)); }
   .excel-menu-panel { width: min(560px, calc(100vw - 48px)); }
 }
