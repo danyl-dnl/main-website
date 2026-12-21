@@ -15,8 +15,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-urbanist);
+  --font-josefin: var(--font-josefin-sans);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,7 +29,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-urbanist), Arial, Helvetica, sans-serif;
   overflow-x: hidden;
 }
 
@@ -185,21 +185,24 @@ html {
 
 .excel-desktop-links {
   position: relative;
-  display: grid;
-  width: 376px;
+  display: flex;
+  flex-wrap: nowrap;
+  width: auto;
   height: 44px;
-  grid-template-columns: repeat(4, 94px);
   align-items: center;
-  justify-items: center;
+  gap: 8px;
   isolation: isolate;
 }
+.excel-desktop-links > span:not(.excel-active-indicator),
 .excel-desktop-links a {
   z-index: 1;
   display: flex;
-  width: 90px;
+  min-width: 90px;
   height: 38px;
+  padding: 0 18px;
   align-items: center;
   justify-content: center;
+  white-space: nowrap;
   border-radius: 9999px;
   color: rgba(255, 255, 255, 0.80);
   font-size: 15px;
@@ -208,6 +211,7 @@ html {
   text-decoration: none;
   transition: color 180ms ease, text-shadow 180ms ease;
 }
+.excel-desktop-links > span:not(.excel-active-indicator).is-active,
 .excel-desktop-links a:hover { color: #fff; text-shadow: 0 0 12px rgba(255, 190, 228, 0.48); }
 .excel-desktop-links a:focus-visible { outline: 2px solid #f3d4e5; outline-offset: 2px; }
 .excel-desktop-links a.is-active { color: #fff; }
@@ -215,14 +219,14 @@ html {
   position: absolute;
   z-index: 0;
   top: 3px;
-  left: 2px;
+  left: 0;
   width: 90px;
   height: 38px;
   border: 1px solid color-mix(in srgb, var(--excel-magenta) 70%, white 30%);
   border-radius: 9999px;
   background: linear-gradient(180deg, rgba(190, 60, 130, 0.35), rgba(110, 30, 80, 0.45));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 0 18px rgba(255,80,170,.40);
-  transition: transform 320ms cubic-bezier(.2,.8,.2,1);
+  transition: transform 320ms cubic-bezier(.2,.8,.2,1), width 320ms cubic-bezier(.2,.8,.2,1);
   pointer-events: none;
 }
 
@@ -652,4 +656,28 @@ html {
 @keyframes excel-mobile-menu-enter {
   from { opacity: 0; transform: translateY(10px); filter: blur(4px); }
   to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes card-page-unfold {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) rotateY(-22deg) scaleX(0.92);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1200px) rotateY(0deg) scaleX(1);
+    filter: blur(0);
+  }
+}
+
+.card-page-unfold {
+  transform-origin: left center;
+  animation: card-page-unfold 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-page-unfold {
+    animation: none;
+  }
 }
