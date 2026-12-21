@@ -90,7 +90,7 @@ export default function CompetitionModal({
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
           {/* Left Section Rail */}
           <aside
-            className="relative z-10 flex shrink-0 flex-row gap-2 overflow-x-auto border-b px-3 py-3 sm:w-52 sm:flex-col sm:justify-center sm:gap-2.5 sm:overflow-visible sm:border-b-0 sm:border-r sm:px-4 sm:py-6"
+            className="relative z-10 flex shrink-0 flex-row gap-2 overflow-x-auto border-b py-3 pl-3 pr-14 sm:w-52 sm:flex-col sm:justify-center sm:gap-2.5 sm:overflow-visible sm:border-b-0 sm:border-r sm:px-4 sm:py-6"
             style={{
               background:
                 "linear-gradient(180deg, rgba(28, 13, 52, 0.90) 0%, rgba(16, 8, 30, 0.94) 100%)",

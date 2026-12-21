@@ -38,34 +38,48 @@ function getCardTransform(offset: number, viewport: ViewportSize) {
   const sign = offset < 0 ? -1 : 1;
 
   if (offset === 0) {
+    const rotX = viewport === "compact" ? -11 : -13;
     return {
-      transform:
-        "perspective(760px) translate3d(0, 0, 0) rotateX(-13deg) rotateY(4deg) scale(1)",
+      transform: `perspective(760px) translate3d(0, 0, 0) rotateX(${rotX}deg) rotateY(4deg) scale(1)`,
       opacity: 1,
       zIndex: 30,
     };
   }
 
   if (abs === 1) {
-    const x = viewport === "compact" ? 215 : viewport === "medium" ? 325 : 392;
-    const y = viewport === "compact" ? 4 : 6;
+    if (viewport === "compact") {
+      const tx = sign < 0 ? "calc(-1 * clamp(124px, 34vw, 158px))" : "clamp(124px, 34vw, 158px)";
+      return {
+        transform: `perspective(760px) translate3d(${tx}, 6px, -40px) rotateX(-10deg) rotateY(${sign * -24}deg) scale(0.75)`,
+        opacity: 0.9,
+        zIndex: 20,
+      };
+    }
+    const x = viewport === "medium" ? 325 : 392;
     const rotY = sign * -26;
-    const scale = viewport === "compact" ? 0.78 : viewport === "medium" ? 0.82 : 0.86;
+    const scale = viewport === "medium" ? 0.82 : 0.86;
     return {
-      transform: `perspective(760px) translate3d(${sign * x}px, ${y}px, -40px) rotateX(-13deg) rotateY(${rotY}deg) scale(${scale})`,
-      opacity: viewport === "compact" ? 0.82 : 0.94,
+      transform: `perspective(760px) translate3d(${sign * x}px, 6px, -40px) rotateX(-13deg) rotateY(${rotY}deg) scale(${scale})`,
+      opacity: 0.94,
       zIndex: 20,
     };
   }
 
   if (abs === 2) {
-    const x = viewport === "compact" ? 365 : viewport === "medium" ? 565 : 678;
-    const y = viewport === "compact" ? 10 : 12;
+    if (viewport === "compact") {
+      return {
+        transform: `perspective(760px) translate3d(${sign * 340}px, 12px, -90px) scale(0.6)`,
+        opacity: 0,
+        zIndex: 0,
+      };
+    }
+    const x = viewport === "medium" ? 565 : 678;
+    const y = 12;
     const rotY = sign * -36;
-    const scale = viewport === "compact" ? 0.62 : viewport === "medium" ? 0.68 : 0.72;
+    const scale = viewport === "medium" ? 0.68 : 0.72;
     return {
       transform: `perspective(760px) translate3d(${sign * x}px, ${y}px, -90px) rotateX(-13deg) rotateY(${rotY}deg) scale(${scale})`,
-      opacity: viewport === "compact" ? 0.45 : 0.8,
+      opacity: 0.8,
       zIndex: 10,
     };
   }
@@ -103,7 +117,7 @@ function CompetitionCard({
         }
       }}
       aria-label={isCenter ? `Open ${item.title} details` : `Focus ${item.title}`}
-      className={`absolute left-1/2 top-1/2 -ml-[153px] -mt-[176px] flex h-[352px] w-[306px] cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:brightness-110 sm:-ml-[196px] sm:-mt-[215px] sm:h-[430px] sm:w-[392px] sm:p-7`}
+      className={`absolute left-1/2 top-1/2 -ml-[clamp(76px,22vw,103px)] -mt-[134px] flex h-[268px] w-[clamp(152px,44vw,206px)] cursor-pointer flex-col justify-between overflow-hidden rounded-[20px] border p-3.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:brightness-110 sm:-ml-[196px] sm:-mt-[215px] sm:h-[430px] sm:w-[392px] sm:rounded-[24px] sm:p-7`}
       style={{
         transform,
         opacity,
@@ -122,17 +136,17 @@ function CompetitionCard({
       }}
     >
       <div style={{ fontFamily: "var(--font-josefin-sans), sans-serif" }}>
-        <p className="text-xs font-medium uppercase tracking-[0.22em] text-[#d98ab4] sm:text-[13px]">
+        <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-[#d98ab4] sm:text-[13px] sm:tracking-[0.22em]">
           {item.category}
         </p>
-        <h3 className="mt-2 text-[26px] font-normal leading-tight tracking-tight text-white sm:text-[31px]">
+        <h3 className="mt-1 text-[17px] font-normal leading-snug tracking-tight text-white sm:mt-2 sm:text-[31px] sm:leading-tight">
           {item.title}
         </h3>
 
-        <div className="mt-3.5 flex items-center gap-3.5 text-sm text-white/85 sm:text-base">
-          <span className="inline-flex items-center gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-white/85 sm:mt-3.5 sm:gap-3.5 sm:text-base">
+          <span className="inline-flex items-center gap-1 sm:gap-1.5">
             <svg
-              className="h-4 w-4 text-[#cc78a6]"
+              className="h-3 w-3 text-[#cc78a6] sm:h-4 sm:w-4"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -147,9 +161,9 @@ function CompetitionCard({
           <span className="text-white/25" aria-hidden="true">
             |
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 sm:gap-1.5">
             <svg
-              className="h-4 w-4 text-[#cc78a6]"
+              className="h-3 w-3 text-[#cc78a6] sm:h-4 sm:w-4"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -164,7 +178,7 @@ function CompetitionCard({
         </div>
       </div>
 
-      <div className="relative mt-3 flex h-[175px] w-full items-center justify-center sm:h-[230px]">
+      <div className="relative mt-2 flex h-[106px] w-full items-center justify-center sm:mt-3 sm:h-[230px]">
         {item.artwork}
       </div>
     </article>
@@ -357,6 +371,7 @@ export default function Competitions() {
   const [viewport, setViewport] = useState<ViewportSize>("wide");
   const filterRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const touchStartXRef = useRef<number | null>(null);
   const pointerRef = useRef({ x: 0.5, y: 0.4, active: false });
 
   useEffect(() => {
@@ -457,7 +472,7 @@ export default function Competitions() {
       tabIndex={-1}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative z-10 flex h-[100svh] flex-col items-center justify-start overflow-hidden px-4 pb-4 pt-28 sm:px-8 sm:pb-5 sm:pt-32"
+      className="relative z-10 flex min-h-[100svh] flex-col items-center justify-evenly overflow-hidden px-3 pb-8 pt-24 sm:h-[100svh] sm:justify-start sm:px-8 sm:pb-5 sm:pt-32"
       style={{
         background: "#000000",
       }}
@@ -468,28 +483,28 @@ export default function Competitions() {
       <div className="relative flex w-full max-w-[1480px] shrink-0 items-center justify-center py-0 sm:py-1">
         <div
           aria-hidden="true"
-          className="pointer-events-none -mr-20 flex min-w-0 flex-1 items-center justify-end sm:-mr-32 md:-mr-36"
+          className="pointer-events-none -mr-6 flex min-w-0 flex-1 items-center justify-end sm:-mr-32 md:-mr-36"
           style={{ mixBlendMode: "screen" }}
         >
           <Image
             src={petalWaveLeft}
             alt=""
             draggable={false}
-            className="h-auto max-h-[136px] w-full max-w-[580px] object-contain opacity-95 sm:max-h-[188px] md:max-h-[210px] md:max-w-[660px]"
+            className="h-auto max-h-[82px] w-full max-w-[580px] object-contain opacity-95 sm:max-h-[188px] md:max-h-[210px] md:max-w-[660px]"
           />
         </div>
 
-        <div className="relative z-10 shrink-0 translate-x-2 sm:translate-x-4">
+        <div className="relative z-10 shrink-0 sm:translate-x-4">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 h-28 w-[115%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl sm:h-36"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-24 w-[115%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl sm:h-36"
             style={{
               background:
                 "radial-gradient(ellipse at center, rgba(6, 2, 14, 0.72) 0%, rgba(36, 10, 52, 0.36) 52%, transparent 80%)",
             }}
           />
           <h2
-            className="relative z-10 select-none whitespace-nowrap text-center text-4xl font-normal tracking-[0.08em] text-white sm:text-6xl md:text-[68px]"
+            className="relative z-10 select-none whitespace-nowrap text-center text-[clamp(26px,7.5vw,34px)] font-normal tracking-[0.06em] text-white sm:text-6xl sm:tracking-[0.08em] md:text-[68px]"
             style={{
               fontFamily: "var(--font-bodoni-moda), serif",
               textShadow:
@@ -508,21 +523,21 @@ export default function Competitions() {
 
         <div
           aria-hidden="true"
-          className="pointer-events-none -ml-8 flex min-w-0 flex-1 items-center justify-start sm:-ml-16 md:-ml-20"
+          className="pointer-events-none -ml-4 flex min-w-0 flex-1 items-center justify-start sm:-ml-16 md:-ml-20"
           style={{ mixBlendMode: "screen" }}
         >
           <Image
             src={petalWaveRight}
             alt=""
             draggable={false}
-            className="h-auto max-h-[136px] w-full max-w-[520px] object-contain opacity-95 sm:max-h-[188px] md:max-h-[210px] md:max-w-[620px]"
+            className="h-auto max-h-[82px] w-full max-w-[520px] object-contain opacity-95 sm:max-h-[188px] md:max-h-[210px] md:max-w-[620px]"
           />
         </div>
       </div>
 
       {/* Filter & Search Bar */}
       <div
-        className="relative z-40 mt-1 flex w-full max-w-xl shrink-0 flex-col items-stretch justify-center gap-3 rounded-full border px-3 py-1.5 backdrop-blur-md sm:mt-2 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-4 sm:px-4"
+        className="relative z-40 mt-1.5 flex w-full max-w-sm shrink-0 flex-col items-stretch justify-center gap-2 rounded-2xl border px-2.5 py-2 backdrop-blur-md sm:mt-2 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-4 sm:rounded-full sm:px-4 sm:py-1.5"
         style={{
           fontFamily: "var(--font-josefin-sans), sans-serif",
           background: "rgba(12, 6, 20, 0.42)",
@@ -717,9 +732,9 @@ export default function Competitions() {
               onClick={goPrev}
               disabled={filteredCompetitions.length <= 1}
               aria-label="Previous competition"
-              className="absolute left-0 z-40 flex h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:left-3"
+              className="absolute left-3 z-40 hidden h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:flex"
               style={{
-                background: "rgba(16, 8, 22, 0.78)",
+                background: "rgba(16, 8, 22, 0.85)",
                 borderColor: "rgba(255, 222, 238, 0.22)",
               }}
             >
@@ -735,7 +750,20 @@ export default function Competitions() {
               </svg>
             </button>
 
-            <div className="relative h-[370px] w-full sm:h-[462px]">
+            <div
+              className="relative h-[290px] w-full touch-pan-y sm:h-[462px]"
+              onTouchStart={(event) => {
+                touchStartXRef.current = event.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(event) => {
+                if (touchStartXRef.current === null) return;
+                const endX = event.changedTouches[0]?.clientX ?? touchStartXRef.current;
+                const delta = endX - touchStartXRef.current;
+                touchStartXRef.current = null;
+                if (delta > 45) goPrev();
+                else if (delta < -45) goNext();
+              }}
+            >
               {filteredCompetitions.map((item, index) => {
                 const offset = getRelativeOffset(
                   index,
@@ -763,9 +791,9 @@ export default function Competitions() {
               onClick={goNext}
               disabled={filteredCompetitions.length <= 1}
               aria-label="Next competition"
-              className="absolute right-0 z-40 flex h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:right-4"
+              className="absolute right-4 z-40 hidden h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:flex"
               style={{
-                background: "rgba(16, 8, 22, 0.78)",
+                background: "rgba(16, 8, 22, 0.85)",
                 borderColor: "rgba(255, 222, 238, 0.22)",
               }}
             >
@@ -782,25 +810,73 @@ export default function Competitions() {
             </button>
           </div>
 
-          {/* Pagination Dots */}
-          <div className="mt-4 flex items-center gap-2.5" role="tablist" aria-label="Competition slides">
-            {filteredCompetitions.map((item, index) => {
-              const isActive = index === safeActiveIndex;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={`Go to ${item.title}`}
-                  onClick={() => setActiveIndex(index)}
-                  className={`h-2 rounded-full transition-all duration-300 ${isActive
-                    ? "w-2.5 bg-[#f24dcc] shadow-[0_0_12px_rgba(242,77,204,0.8)]"
-                    : "w-2 bg-white/25 hover:bg-white/45"
-                    }`}
-                />
-              );
-            })}
+          {/* Pagination Dots (+ mobile prev/next controls) */}
+          <div className="mt-4 flex items-center gap-3.5 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={goPrev}
+              disabled={filteredCompetitions.length <= 1}
+              aria-label="Previous competition"
+              className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:hidden"
+              style={{
+                background: "rgba(16, 8, 22, 0.85)",
+                borderColor: "rgba(255, 222, 238, 0.22)",
+              }}
+            >
+              <svg
+                className="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+
+            <div className="flex items-center gap-2.5" role="tablist" aria-label="Competition slides">
+              {filteredCompetitions.map((item, index) => {
+                const isActive = index === safeActiveIndex;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Go to ${item.title}`}
+                    onClick={() => setActiveIndex(index)}
+                    className={`h-2 rounded-full transition-all duration-300 ${isActive
+                      ? "w-2.5 bg-[#f24dcc] shadow-[0_0_12px_rgba(242,77,204,0.8)]"
+                      : "w-2 bg-white/25 hover:bg-white/45"
+                      }`}
+                  />
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={goNext}
+              disabled={filteredCompetitions.length <= 1}
+              aria-label="Next competition"
+              className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:hidden"
+              style={{
+                background: "rgba(16, 8, 22, 0.85)",
+                borderColor: "rgba(255, 222, 238, 0.22)",
+              }}
+            >
+              <svg
+                className="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
           </div>
         </div>
       ) : (
