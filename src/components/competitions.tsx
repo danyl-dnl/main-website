@@ -172,6 +172,63 @@ function CompetitionCard({
   );
 }
 
+const PETAL_STRANDS = Array.from({ length: 14 }, (_, i) => i);
+
+function PetalSideRibbon({ side }: { side: "left" | "right" }) {
+  const isRight = side === "right";
+  const gradId = `petal-grad-${side}`;
+  const glowId = `petal-glow-${side}`;
+
+  return (
+    <svg
+      viewBox="0 0 560 180"
+      fill="none"
+      aria-hidden="true"
+      className={`pointer-events-none absolute top-1/2 h-[150px] w-[340px] opacity-90 sm:h-[185px] sm:w-[540px] ${
+        isRight ? "left-1/2 ml-16 sm:ml-28" : "right-1/2 mr-16 sm:mr-28"
+      }`}
+      style={{
+        transform: isRight ? "translateY(-50%) scaleX(-1)" : "translateY(-50%)",
+      }}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="40" y1="90" x2="540" y2="90" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#5a2fd8" stopOpacity="0" />
+          <stop offset="28%" stopColor="#813ae6" stopOpacity="0.45" />
+          <stop offset="68%" stopColor="#f24dcc" stopOpacity="0.68" />
+          <stop offset="94%" stopColor="#ff9cd8" stopOpacity="0.42" />
+          <stop offset="100%" stopColor="#f24dcc" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={glowId} cx="72%" cy="62%" r="48%">
+          <stop offset="0%" stopColor="#f24dcc" stopOpacity="0.34" />
+          <stop offset="55%" stopColor="#7a2cd8" stopOpacity="0.14" />
+          <stop offset="100%" stopColor="#050208" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+
+      <ellipse cx="385" cy="108" rx="180" ry="62" fill={`url(#${glowId})`} />
+
+      {PETAL_STRANDS.map((i) => {
+        const t = i / (PETAL_STRANDS.length - 1);
+        const yStart = 58 + t * 44;
+        const c1y = 148 - t * 118;
+        const c2y = 12 + t * 135;
+        const yEnd = 152 - t * 38;
+        const c3y = 165 - t * 55;
+        return (
+          <path
+            key={i}
+            d={`M 18 ${yStart} C 135 ${c1y}, 255 ${c2y}, 372 ${92 + (t - 0.5) * 46} S 485 ${c3y}, 548 ${yEnd}`}
+            stroke={`url(#${gradId})`}
+            strokeWidth={0.85 + (1 - Math.abs(t - 0.5) * 1.4) * 0.6}
+            strokeOpacity={0.28 + (1 - Math.abs(t - 0.5) * 1.6) * 0.45}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
 export default function Competitions() {
   const [selectedCategory, setSelectedCategory] = useState<"ALL" | CompetitionCategory>("ALL");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -258,14 +315,29 @@ export default function Competitions() {
       id="competitions"
       aria-label="Competitions"
       tabIndex={-1}
-      className="relative z-10 flex min-h-screen flex-col items-center justify-center overflow-hidden px-4 pb-20 pt-28 sm:px-8"
+      className="relative z-10 flex min-h-screen flex-col items-center justify-start overflow-hidden px-4 pb-20 pt-28 sm:px-8 sm:pt-32"
       style={{
         background:
-          "radial-gradient(ellipse 75% 45% at 50% 62%, rgba(168, 36, 132, 0.16), transparent 72%), linear-gradient(180deg, rgba(6, 2, 10, 0.94) 0%, #050208 100%)",
+          "radial-gradient(ellipse 75% 45% at 50% 66%, rgba(168, 36, 132, 0.16), transparent 72%), linear-gradient(180deg, rgba(6, 2, 10, 0.94) 0%, #050208 100%)",
       }}
     >
+      {/* Heading with flanking petal mesh ribbons */}
+      <div className="relative z-20 flex w-full items-center justify-center py-4 sm:py-6">
+        <PetalSideRibbon side="left" />
+        <PetalSideRibbon side="right" />
+        <h2 className="relative z-10 select-none text-center text-4xl font-medium tracking-tight text-white drop-shadow-[0_2px_22px_rgba(242,77,204,0.28)] sm:text-5xl md:text-[54px]">
+          <span
+            className="mr-[1px] inline-block text-[1.22em] font-normal italic text-[#ffd9ee]"
+            style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+          >
+            C
+          </span>
+          ompetitions
+        </h2>
+      </div>
+
       {/* Filter & Search Bar */}
-      <div className="relative z-40 flex w-full max-w-4xl flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="relative z-40 mt-10 flex w-full max-w-4xl flex-col items-stretch justify-between gap-4 sm:mt-14 sm:flex-row sm:items-center">
         <div ref={filterRef} className="relative">
           <button
             type="button"
@@ -372,7 +444,7 @@ export default function Competitions() {
 
       {/* 3D Perspective Carousel */}
       {filteredCompetitions.length > 0 ? (
-        <div className="relative mt-10 flex w-full max-w-[1400px] flex-col items-center">
+        <div className="relative mt-12 flex w-full max-w-[1400px] flex-col items-center sm:mt-14">
           <div className="relative flex w-full items-center justify-center">
             <button
               type="button"
