@@ -38,7 +38,7 @@ function getCardTransform(offset: number, viewport: ViewportSize) {
   if (offset === 0) {
     return {
       transform:
-        "perspective(1000px) translate3d(0, 0, 0) rotateX(4deg) rotateY(4deg) scale(1)",
+        "perspective(760px) translate3d(0, 0, 0) rotateX(-13deg) rotateY(4deg) scale(1)",
       opacity: 1,
       zIndex: 30,
     };
@@ -50,7 +50,7 @@ function getCardTransform(offset: number, viewport: ViewportSize) {
     const rotY = sign * -26;
     const scale = viewport === "compact" ? 0.78 : viewport === "medium" ? 0.82 : 0.86;
     return {
-      transform: `perspective(1000px) translate3d(${sign * x}px, ${y}px, -40px) rotateX(4deg) rotateY(${rotY}deg) scale(${scale})`,
+      transform: `perspective(760px) translate3d(${sign * x}px, ${y}px, -40px) rotateX(-13deg) rotateY(${rotY}deg) scale(${scale})`,
       opacity: viewport === "compact" ? 0.82 : 0.94,
       zIndex: 20,
     };
@@ -62,14 +62,14 @@ function getCardTransform(offset: number, viewport: ViewportSize) {
     const rotY = sign * -36;
     const scale = viewport === "compact" ? 0.62 : viewport === "medium" ? 0.68 : 0.72;
     return {
-      transform: `perspective(1000px) translate3d(${sign * x}px, ${y}px, -90px) rotateX(4deg) rotateY(${rotY}deg) scale(${scale})`,
+      transform: `perspective(760px) translate3d(${sign * x}px, ${y}px, -90px) rotateX(-13deg) rotateY(${rotY}deg) scale(${scale})`,
       opacity: viewport === "compact" ? 0.45 : 0.8,
       zIndex: 10,
     };
   }
 
   return {
-    transform: `perspective(1000px) translate3d(${sign * 760}px, 20px, -160px) scale(0.55)`,
+    transform: `perspective(760px) translate3d(${sign * 760}px, 20px, -160px) rotateX(-13deg) scale(0.55)`,
     opacity: 0,
     zIndex: 0,
   };
@@ -97,17 +97,16 @@ function CompetitionCard({
       onKeyDown={
         !isCenter
           ? (event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onSelect();
-              }
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              onSelect();
             }
+          }
           : undefined
       }
       aria-label={!isCenter ? `Focus ${item.title}` : item.title}
-      className={`absolute left-1/2 top-1/2 -ml-[136px] -mt-[155px] flex h-[310px] w-[272px] flex-col justify-between overflow-hidden rounded-[22px] border p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:-ml-[156px] sm:-mt-[175px] sm:h-[350px] sm:w-[312px] sm:p-6 ${
-        isCenter ? "cursor-default" : "cursor-pointer hover:brightness-110"
-      }`}
+      className={`absolute left-1/2 top-1/2 -ml-[136px] -mt-[155px] flex h-[310px] w-[272px] flex-col justify-between overflow-hidden rounded-[22px] border p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:-ml-[156px] sm:-mt-[175px] sm:h-[350px] sm:w-[312px] sm:p-6 ${isCenter ? "cursor-default" : "cursor-pointer hover:brightness-110"
+        }`}
       style={{
         transform,
         opacity,
@@ -537,40 +536,110 @@ export default function Competitions() {
             onClick={() => setFilterOpen((open) => !open)}
             aria-expanded={filterOpen}
             aria-haspopup="listbox"
-            className="inline-flex h-10 items-center justify-between gap-4 rounded-full border px-4 text-sm text-white/85 backdrop-blur-md transition hover:border-[#f24dcc]/50 hover:text-white"
-            style={{
-              background: "rgba(14, 7, 20, 0.78)",
-              borderColor: "rgba(255, 222, 238, 0.18)",
-            }}
+            className="group relative inline-flex h-12 items-center gap-3 pr-4 text-sm text-white/90 transition hover:text-white focus:outline-none"
           >
-            <span className="inline-flex items-center gap-2.5">
+            {/* Glowing Planet Sphere with Orbital Ring & Star (Schedule/Account style) */}
+            <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+              {/* Outer thin orbital arc + orbiting star/dot */}
               <svg
-                className="h-4 w-4 text-[#f24dcc]"
-                viewBox="0 0 24 24"
+                className={`pointer-events-none absolute inset-0 h-12 w-12 transition-transform duration-700 ${filterOpen ? "rotate-90" : "group-hover:rotate-45"
+                  }`}
+                viewBox="0 0 48 48"
                 fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
                 aria-hidden="true"
               >
-                <path d="M4 5h16l-6.5 7.5v5.5l-3 1.5v-7L4 5Z" strokeLinejoin="round" />
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="21.5"
+                  stroke="url(#filter-orbit-grad)"
+                  strokeWidth="1"
+                  strokeDasharray="88 48"
+                />
+                <defs>
+                  <linearGradient id="filter-orbit-grad" x1="4" y1="6" x2="44" y2="42" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#ff9cd8" stopOpacity="0.85" />
+                    <stop offset="55%" stopColor="#f24dcc" stopOpacity="0.5" />
+                    <stop offset="100%" stopColor="#6366f1" stopOpacity="0.1" />
+                  </linearGradient>
+                </defs>
+                {/* 4-point star on the orbit */}
+                <path
+                  d="M24 0.5C24.3 2.1 24.9 2.7 26.5 3C24.9 3.3 24.3 3.9 24 5.5C23.7 3.9 23.1 3.3 21.5 3C23.1 2.7 23.7 2.1 24 0.5Z"
+                  fill="#ffdeee"
+                />
+                {/* Orbiting moon dot */}
+                <circle cx="42" cy="35" r="1.8" fill="#f24dcc" />
               </svg>
-              <span>
+
+              {/* Planet sphere */}
+              <span
+                className="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border transition-all duration-300 group-hover:scale-105"
+                style={{
+                  borderColor: filterOpen
+                    ? "rgba(255, 195, 232, 0.72)"
+                    : "rgba(242, 77, 204, 0.45)",
+                  background:
+                    "radial-gradient(circle at 32% 30%, rgba(255, 222, 238, 0.35), rgba(242, 77, 204, 0.48) 42%, rgba(88, 28, 135, 0.72) 76%, rgba(12, 5, 20, 0.96) 100%)",
+                  boxShadow: filterOpen
+                    ? "0 0 22px rgba(242, 77, 204, 0.52), inset -4px -5px 10px rgba(10, 3, 18, 0.85)"
+                    : "0 0 14px rgba(242, 77, 204, 0.28), inset -4px -5px 10px rgba(10, 3, 18, 0.85)",
+                }}
+              >
+                {/* Subtle misty wisps inside planet */}
+                <svg viewBox="0 0 32 32" className="h-full w-full opacity-75" fill="none" aria-hidden="true">
+                  <path
+                    d="M-2 20 C 7 12, 16 24, 34 14"
+                    stroke="#ff9cd8"
+                    strokeOpacity="0.45"
+                    strokeWidth="1.2"
+                  />
+                  <path
+                    d="M-2 25 C 10 18, 20 27, 34 20"
+                    stroke="#c084fc"
+                    strokeOpacity="0.35"
+                    strokeWidth="1"
+                  />
+                </svg>
+              </span>
+            </span>
+
+            {/* Angled / sleek label capsule next to planet */}
+            <span
+              className="inline-flex h-8 items-center gap-2.5 border px-3.5 text-sm backdrop-blur-md transition"
+              style={{
+                transform: "skewX(-12deg)",
+                borderRadius: "8px",
+                background: filterOpen
+                  ? "rgba(242, 77, 204, 0.14)"
+                  : "rgba(14, 7, 20, 0.76)",
+                borderColor: filterOpen
+                  ? "rgba(242, 77, 204, 0.55)"
+                  : "rgba(255, 222, 238, 0.20)",
+                boxShadow: filterOpen
+                  ? "0 0 18px rgba(242, 77, 204, 0.2)"
+                  : undefined,
+              }}
+            >
+              <span style={{ transform: "skewX(12deg)" }}>
                 {selectedCategory === "ALL"
                   ? "Filter"
                   : CATEGORIES.find((c) => c.value === selectedCategory)?.label ??
-                    selectedCategory}
+                  selectedCategory}
               </span>
+              <svg
+                className={`h-3.5 w-3.5 text-white/75 transition-transform duration-300 ${filterOpen ? "rotate-180 text-[#ff9cd8]" : ""
+                  }`}
+                style={{ transform: filterOpen ? "skewX(12deg) rotate(180deg)" : "skewX(12deg)" }}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </span>
-            <svg
-              className={`h-4 w-4 text-white/70 transition-transform ${filterOpen ? "rotate-180" : ""}`}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              aria-hidden="true"
-            >
-              <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
           </button>
 
           {filterOpen && (
@@ -593,11 +662,10 @@ export default function Competitions() {
                       role="option"
                       aria-selected={active}
                       onClick={() => handleCategoryChange(value)}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs tracking-wider transition ${
-                        active
-                          ? "bg-[#f24dcc]/20 text-white"
-                          : "text-white/75 hover:bg-white/5 hover:text-white"
-                      }`}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs tracking-wider transition ${active
+                        ? "bg-[#f24dcc]/20 text-white"
+                        : "text-white/75 hover:bg-white/5 hover:text-white"
+                        }`}
                     >
                       <span>{label}</span>
                       {active && (
@@ -723,11 +791,10 @@ export default function Competitions() {
                   aria-selected={isActive}
                   aria-label={`Go to ${item.title}`}
                   onClick={() => setActiveIndex(index)}
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    isActive
-                      ? "w-2.5 bg-[#f24dcc] shadow-[0_0_12px_rgba(242,77,204,0.8)]"
-                      : "w-2 bg-white/25 hover:bg-white/45"
-                  }`}
+                  className={`h-2 rounded-full transition-all duration-300 ${isActive
+                    ? "w-2.5 bg-[#f24dcc] shadow-[0_0_12px_rgba(242,77,204,0.8)]"
+                    : "w-2 bg-white/25 hover:bg-white/45"
+                    }`}
                 />
               );
             })}
