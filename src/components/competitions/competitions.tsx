@@ -4,11 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import petalWaveLeft from "@/app/assets/petals/left.webp";
 import petalWaveRight from "@/app/assets/petals/right.webp";
+import CompetitionModal from "./cardmodal";
 import {
   COMPETITIONS_DATA,
   type CompetitionCategory,
   type CompetitionItem,
-} from "./data";
+} from "../data";
 
 const CATEGORIES: Array<{ label: string; value: "ALL" | CompetitionCategory }> = [
   { label: "All", value: "ALL" },
@@ -92,22 +93,17 @@ function CompetitionCard({
 
   return (
     <article
-      onClick={!isCenter ? onSelect : undefined}
-      role={!isCenter ? "button" : undefined}
-      tabIndex={!isCenter ? 0 : undefined}
-      onKeyDown={
-        !isCenter
-          ? (event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              onSelect();
-            }
-          }
-          : undefined
-      }
-      aria-label={!isCenter ? `Focus ${item.title}` : item.title}
-      className={`absolute left-1/2 top-1/2 -ml-[146px] -mt-[158px] flex h-[316px] w-[292px] flex-col justify-between overflow-hidden rounded-[24px] border p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:-ml-[178px] sm:-mt-[188px] sm:h-[376px] sm:w-[356px] sm:p-7 ${isCenter ? "cursor-default" : "cursor-pointer hover:brightness-110"
-        }`}
+      onClick={onSelect}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
+      aria-label={isCenter ? `Open ${item.title} details` : `Focus ${item.title}`}
+      className={`absolute left-1/2 top-1/2 -ml-[146px] -mt-[158px] flex h-[316px] w-[292px] cursor-pointer flex-col justify-between overflow-hidden rounded-[24px] border p-5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:brightness-110 sm:-ml-[178px] sm:-mt-[188px] sm:h-[376px] sm:w-[356px] sm:p-7`}
       style={{
         transform,
         opacity,
@@ -357,6 +353,7 @@ export default function Competitions() {
   const [filterOpen, setFilterOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(2);
+  const [selectedItem, setSelectedItem] = useState<CompetitionItem | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>("wide");
   const filterRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
@@ -748,7 +745,10 @@ export default function Competitions() {
                     item={item}
                     offset={offset}
                     viewport={viewport}
-                    onSelect={() => setActiveIndex(index)}
+                    onSelect={() => {
+                      if (offset === 0) setSelectedItem(item);
+                      else setActiveIndex(index);
+                    }}
                   />
                 );
               })}
@@ -820,6 +820,13 @@ export default function Competitions() {
             Reset Filters
           </button>
         </div>
+      )}
+
+      {selectedItem && (
+        <CompetitionModal
+          item={selectedItem}
+          onClose={() => setSelectedItem(null)}
+        />
       )}
     </section>
   );

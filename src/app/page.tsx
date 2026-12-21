@@ -6,7 +6,7 @@ import Navbar from "../components/navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
-import Competitions from "@/components/competitions";
+import Competitions from "@/components/competitions/competitions";
 
 const CONFIG = {
   horizon: 0.2295,

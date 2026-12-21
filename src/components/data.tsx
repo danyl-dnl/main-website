@@ -2,6 +2,68 @@ import type { ReactNode } from "react";
 
 export type CompetitionCategory = "GEN TECH" | "CS TECH" | "NON TECH" | "OTHERS";
 
+export interface CompetitionDetails {
+  code: string;
+  status: string;
+  date: string;
+  time: string;
+  venue: string;
+  fee: string;
+  prizePool: string;
+  teamSize: string;
+  about: string;
+  format: Array<{ phase: string; title: string; detail: string }>;
+  rules: string[];
+  contacts: Array<{ name: string; role: string; phone: string }>;
+  resultsMessage: string;
+}
+
+export const COMPETITION_DETAILS_DUMMY: CompetitionDetails = {
+  code: "EX-013",
+  status: "REGISTRATION OPEN",
+  date: "January 9, 2027",
+  time: "01:30 PM",
+  venue: "SDPK, Media Hall",
+  fee: "₹350",
+  prizePool: "₹6,000",
+  teamSize: "Up to 5",
+  about:
+    "A strategic multiverse-inspired challenge where squads acquire resources, decode cross-dimensional briefs, and build functional prototypes under tight time constraints.",
+  format: [
+    {
+      phase: "PHASE 01",
+      title: "Portal Briefing & Prelims",
+      detail:
+        "Teams receive the mission brief and clear a rapid-fire strategy round to unlock their build coordinates.",
+    },
+    {
+      phase: "PHASE 02",
+      title: "Bidding & Core Build",
+      detail:
+        "Qualified squads bid for limited modules and assemble a working solution within the allotted window.",
+    },
+    {
+      phase: "PHASE 03",
+      title: "Final Convergence",
+      detail:
+        "Live demos before the judges focusing on innovation, execution, feasibility, and presentation.",
+    },
+  ],
+  rules: [
+    "Each team can have up to 5 participants from any recognized institution.",
+    "Valid college ID cards are mandatory during on-site check-in.",
+    "All builds must be created strictly during the official event window.",
+    "External pre-built kits or unauthorized assistance will result in disqualification.",
+    "Judges' decisions on scoring and tie-breakers are final and binding.",
+  ],
+  contacts: [
+    { name: "Ananya Nair", role: "Event Head", phone: "+91 98765 43210" },
+    { name: "Rohan Menon", role: "Technical Coordinator", phone: "+91 91234 56789" },
+  ],
+  resultsMessage:
+    "Transmission pending — final standings will be beamed here once the convergence concludes.",
+};
+
 export interface CompetitionItem {
   id: string;
   title: string;
