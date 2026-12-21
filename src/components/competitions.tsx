@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
+import cloudsImg from "@/app/assets/clouds.webp";
 import {
   COMPETITIONS_DATA,
   type CompetitionCategory,
@@ -173,60 +175,221 @@ function CompetitionCard({
   );
 }
 
-const PETAL_STRANDS = Array.from({ length: 14 }, (_, i) => i);
+function CloudPetalsBackdrop() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute left-1/2 top-24 flex w-[min(98vw,1120px)] -translate-x-1/2 items-center justify-center sm:top-24"
+      style={{ mixBlendMode: "screen" }}
+    >
+      <svg className="absolute h-0 w-0" aria-hidden="true">
+        <defs>
+          <filter id="clouds-alpha-matte" colorInterpolationFilters="sRGB">
+            <feColorMatrix
+              type="matrix"
+              values="1.08 0 0 0 0
+                      0 1.05 0 0 0
+                      0 0 1.08 0 0
+                      1.4 1.2 1.4 0 -0.08"
+            />
+          </filter>
+        </defs>
+      </svg>
+      <div
+        className="w-full"
+        style={{
+          filter: "url(#clouds-alpha-matte)",
+          maskImage:
+            "radial-gradient(ellipse 22% 54% at 50% 50%, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.72) 55%, black 100%)",
+          WebkitMaskImage:
+            "radial-gradient(ellipse 22% 54% at 50% 50%, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.72) 55%, black 100%)",
+        }}
+      >
+        <Image
+          src={cloudsImg}
+          alt=""
+          draggable={false}
+          className="h-[190px] w-full object-contain sm:h-[270px]"
+        />
+      </div>
+    </div>
+  );
+}
 
-function PetalSideRibbon({ side }: { side: "left" | "right" }) {
-  const isRight = side === "right";
-  const gradId = `petal-grad-${side}`;
-  const glowId = `petal-glow-${side}`;
+interface StarParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  depth: number;
+  size: number;
+  alpha: number;
+  phase: number;
+  color: string;
+}
+
+function MultiverseBackdrop({
+  pointerRef,
+}: {
+  pointerRef: React.MutableRefObject<{ x: number; y: number; active: boolean }>;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const palette = ["#8b5cf6", "#f24dcc", "#6366f1", "#ffdeee", "#ec4899"];
+    const stars: StarParticle[] = Array.from({ length: 68 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.00018,
+      vy: (Math.random() - 0.5) * 0.00014,
+      depth: 0.35 + (i % 5) * 0.18,
+      size: 0.9 + (i % 3) * 0.7,
+      alpha: 0.25 + (i % 4) * 0.16,
+      phase: i * 0.7,
+      color: palette[i % palette.length],
+    }));
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let visible = true;
+    let rafId = 0;
+    let smoothX = 0.5;
+    let smoothY = 0.4;
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      width = Math.max(1, rect.width);
+      height = Math.max(1, rect.height);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    resize();
+    window.addEventListener("resize", resize);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.02 },
+    );
+    observer.observe(canvas);
+
+    const drawFrame = (now: number) => {
+      if (visible) {
+        const target = pointerRef.current;
+        smoothX += (target.x - smoothX) * 0.06;
+        smoothY += (target.y - smoothY) * 0.06;
+        const offsetX = (smoothX - 0.5) * 34;
+        const offsetY = (smoothY - 0.5) * 24;
+        const time = now * 0.001;
+
+        ctx.clearRect(0, 0, width, height);
+
+        // Dimensional portal rings
+        const portalX = width * 0.5 + offsetX * 0.45;
+        const portalY = height * 0.48 + offsetY * 0.45;
+        const ringRadii = [
+          Math.min(width, height) * 0.24,
+          Math.min(width, height) * 0.38,
+          Math.min(width, height) * 0.54,
+        ];
+
+        ringRadii.forEach((radius, idx) => {
+          ctx.save();
+          ctx.translate(portalX, portalY);
+          ctx.rotate((idx % 2 === 0 ? 1 : -1) * (0.14 + time * 0.015 * (idx + 1) * 0.35));
+          ctx.scale(1.45, 0.56);
+          ctx.beginPath();
+          ctx.arc(0, 0, radius, 0, Math.PI * 2);
+          ctx.strokeStyle =
+            idx === 1
+              ? "rgba(242, 77, 204, 0.12)"
+              : idx === 0
+                ? "rgba(139, 92, 246, 0.14)"
+                : "rgba(99, 102, 241, 0.09)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash(idx === 1 ? [10, 14] : [4, 10]);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Multiverse particles + interactive constellation links near pointer
+        const cursorPxX = smoothX * width;
+        const cursorPxY = smoothY * height;
+        const linkRadius = 155;
+
+        for (const star of stars) {
+          if (!reducedMotion) {
+            star.x = (star.x + star.vx + 1) % 1;
+            star.y = (star.y + star.vy + 1) % 1;
+          }
+          const sx = star.x * width + offsetX * star.depth;
+          const sy = star.y * height + offsetY * star.depth;
+          const twinkle = 0.65 + 0.35 * Math.sin(time * 1.4 + star.phase);
+
+          ctx.beginPath();
+          ctx.arc(sx, sy, star.size, 0, Math.PI * 2);
+          ctx.fillStyle = star.color;
+          ctx.globalAlpha = star.alpha * twinkle;
+          ctx.fill();
+
+          if (target.active) {
+            const dx = sx - cursorPxX;
+            const dy = sy - cursorPxY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < linkRadius) {
+              ctx.beginPath();
+              ctx.moveTo(sx, sy);
+              ctx.lineTo(cursorPxX, cursorPxY);
+              ctx.strokeStyle = "#f24dcc";
+              ctx.globalAlpha = (1 - dist / linkRadius) * 0.22;
+              ctx.lineWidth = 0.8;
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      if (!reducedMotion) {
+        rafId = window.requestAnimationFrame(drawFrame);
+      }
+    };
+
+    if (reducedMotion) {
+      drawFrame(0);
+    } else {
+      rafId = window.requestAnimationFrame(drawFrame);
+    }
+
+    return () => {
+      window.removeEventListener("resize", resize);
+      observer.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [pointerRef]);
 
   return (
-    <svg
-      viewBox="0 0 560 180"
-      fill="none"
-      aria-hidden="true"
-      className={`pointer-events-none absolute top-1/2 h-[150px] w-[340px] opacity-90 sm:h-[185px] sm:w-[540px] ${
-        isRight ? "left-1/2 ml-16 sm:ml-28" : "right-1/2 mr-16 sm:mr-28"
-      }`}
-      style={{
-        transform: isRight ? "translateY(-50%) scaleX(-1)" : "translateY(-50%)",
-      }}
-    >
-      <defs>
-        <linearGradient id={gradId} x1="40" y1="90" x2="540" y2="90" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5a2fd8" stopOpacity="0" />
-          <stop offset="28%" stopColor="#813ae6" stopOpacity="0.45" />
-          <stop offset="68%" stopColor="#f24dcc" stopOpacity="0.68" />
-          <stop offset="94%" stopColor="#ff9cd8" stopOpacity="0.42" />
-          <stop offset="100%" stopColor="#f24dcc" stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id={glowId} cx="72%" cy="62%" r="48%">
-          <stop offset="0%" stopColor="#f24dcc" stopOpacity="0.34" />
-          <stop offset="55%" stopColor="#7a2cd8" stopOpacity="0.14" />
-          <stop offset="100%" stopColor="#050208" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      <ellipse cx="385" cy="108" rx="180" ry="62" fill={`url(#${glowId})`} />
-
-      {PETAL_STRANDS.map((i) => {
-        const t = i / (PETAL_STRANDS.length - 1);
-        const yStart = 58 + t * 44;
-        const c1y = 148 - t * 118;
-        const c2y = 12 + t * 135;
-        const yEnd = 152 - t * 38;
-        const c3y = 165 - t * 55;
-        return (
-          <path
-            key={i}
-            d={`M 18 ${yStart} C 135 ${c1y}, 255 ${c2y}, 372 ${92 + (t - 0.5) * 46} S 485 ${c3y}, 548 ${yEnd}`}
-            stroke={`url(#${gradId})`}
-            strokeWidth={0.85 + (1 - Math.abs(t - 0.5) * 1.4) * 0.6}
-            strokeOpacity={0.28 + (1 - Math.abs(t - 0.5) * 1.6) * 0.45}
-          />
-        );
-      })}
-    </svg>
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        className="absolute inset-0 transition-opacity duration-500"
+        style={{
+          background:
+            "radial-gradient(540px circle at var(--mx, 50%) var(--my, 42%), rgba(242, 77, 204, 0.14), rgba(108, 56, 217, 0.08) 45%, transparent 75%)",
+        }}
+      />
+      <canvas ref={canvasRef} className="h-full w-full" />
+    </div>
   );
 }
 
@@ -237,6 +400,8 @@ export default function Competitions() {
   const [activeIndex, setActiveIndex] = useState(2);
   const [viewport, setViewport] = useState<ViewportSize>("wide");
   const filterRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const pointerRef = useRef({ x: 0.5, y: 0.4, active: false });
 
   useEffect(() => {
     const update = () => {
@@ -311,21 +476,42 @@ export default function Competitions() {
     );
   };
 
+  const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const nx = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const ny = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    pointerRef.current = { x: nx, y: ny, active: true };
+    el.style.setProperty("--mx", `${(nx * 100).toFixed(2)}%`);
+    el.style.setProperty("--my", `${(ny * 100).toFixed(2)}%`);
+  };
+
+  const handlePointerLeave = () => {
+    pointerRef.current = { x: 0.5, y: 0.4, active: false };
+    sectionRef.current?.style.setProperty("--mx", "50%");
+    sectionRef.current?.style.setProperty("--my", "42%");
+  };
+
   return (
     <section
+      ref={sectionRef}
       id="competitions"
       aria-label="Competitions"
       tabIndex={-1}
-      className="relative z-10 flex min-h-screen flex-col items-center justify-start overflow-hidden px-4 pb-20 pt-28 sm:px-8 sm:pt-32"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className="relative z-10 flex min-h-screen flex-col items-center justify-start overflow-hidden px-4 pb-24 pt-28 sm:px-8 sm:pt-32"
       style={{
         background:
-          "radial-gradient(ellipse 75% 45% at 50% 66%, rgba(168, 36, 132, 0.16), transparent 72%), linear-gradient(180deg, rgba(6, 2, 10, 0.94) 0%, #050208 100%)",
+          "radial-gradient(ellipse 80% 45% at 50% 18%, rgba(99, 102, 241, 0.16), transparent 68%), radial-gradient(ellipse 75% 45% at 50% 70%, rgba(168, 36, 132, 0.18), transparent 72%), linear-gradient(180deg, rgba(6, 2, 10, 0.94) 0%, #050208 100%)",
       }}
     >
-      {/* Heading with flanking petal mesh ribbons */}
-      <div className="relative z-20 flex w-full items-center justify-center py-4 sm:py-6">
-        <PetalSideRibbon side="left" />
-        <PetalSideRibbon side="right" />
+      <MultiverseBackdrop pointerRef={pointerRef} />
+      <CloudPetalsBackdrop />
+
+      {/* Heading */}
+      <div className="relative flex w-full items-center justify-center py-8 sm:py-12">
         <h2
           className="relative z-10 select-none text-center text-4xl font-normal tracking-[0.08em] text-white drop-shadow-[0_2px_22px_rgba(242,77,204,0.28)] sm:text-5xl md:text-[54px]"
           style={{ fontFamily: "var(--font-belanosima), sans-serif" }}
@@ -456,7 +642,7 @@ export default function Competitions() {
 
       {/* 3D Perspective Carousel */}
       {filteredCompetitions.length > 0 ? (
-        <div className="relative mt-12 flex w-full max-w-[1400px] flex-col items-center sm:mt-14">
+        <div className="relative mt-16 flex w-full max-w-[1400px] flex-col items-center sm:mt-20">
           <div className="relative flex w-full items-center justify-center">
             <button
               type="button"
