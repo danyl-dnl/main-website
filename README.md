@@ -45,3 +45,43 @@ Lenis and GSAP ScrollTrigger map the hero's scroll distance to `scrollProgress.c
 Edit `src/app/letter-poses.ts` to tune each letter's starting translation, rotation and scale. Translation values are relative to the wordmark wrapper and angles are in degrees. Check the result with `?debug=1&p=0.5`; add `&freeze=1` for a frozen shader frame. `?nogl=1` forces the poster fallback. `?debug=1&slow=1` simulates slow frames for the quality guard.
 
 To regenerate the canvas posters, build and start the site, install the Playwright Chromium browser if needed, then run `node scripts/regenerate-posters.mjs` from the project root. Set `POSTER_URL` to use a different preview address. The script replaces the two WebP files in `src/app/assets/` with canvas-only captures at progress 1.
+
+## Scroll sequence
+
+`USE_SEQUENCE` in `src/app/hero-sequence.tsx` switches between the image
+sequence and the existing live WebGL scene. The HTML navbar, scroll cue and
+sections remain available in either mode. Frames should contain scene artwork
+only, with no navigation or text UI baked into the video.
+
+The checked-in sequence is a temporary 60-frame cross-fade of the reference
+images. Regenerate it with
+
+```sh
+npm run sequence:placeholder
+```
+
+To replace it with a rendered video, install FFmpeg and FFprobe with the
+`libwebp` encoder available on PATH, then run
+
+```sh
+npm run sequence:extract -- path/to/hero.mp4
+npm run build
+npm start
+```
+
+Extraction replaces `public/sequence/desktop/`, `mobile/` and
+`manifest.json`. Desktop frames are capped at 1920×1080 without upscaling.
+The mobile set samples every other frame at up to 1280px wide. Rebuild after
+changing the manifest or frames. Commit generated sets only when appropriate
+for the repository and deployment size limits.
+
+The canvas cover-fits the source. A 390×844 portrait viewport shows about 26%
+of a 16:9 frame's width, centered horizontally. Supply a portrait composition
+or safe central framing in the final video if the complete scene must remain
+visible on phones. Data-saving and 2G/3G connections use the mobile set.
+Reduced motion shows the last frame, and a loading failure returns to frame 1.
+
+With `?debug=1`, the canvas exposes frame, draw-time, decoded-cache and visible
+width metrics as data attributes. The reported draw time measures the
+main-thread `drawImage` call, including scheduling overhead, and excludes
+asynchronous GPU work and image decoding.
