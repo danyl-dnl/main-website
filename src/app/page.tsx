@@ -6,6 +6,7 @@ import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
+import Competitions from "@/components/competitions";
 
 const CONFIG = {
   horizon: 0.2295,
@@ -1088,6 +1089,7 @@ export default function Page() {
           EXCEL Tech Fest
         </h1>
       </section>
+      <Competitions />
     </>
   );
 }

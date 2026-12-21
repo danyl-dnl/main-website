@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { SceneLayout } from "./scene-layout";
 
-const NAV_ITEMS = ["Home", "Competitions", "Events", "Schedule", "Contact"] as const;
+const NAV_ITEMS: ReadonlyArray<{ label: string; href?: string }> = [
+  { label: "Home", href: "#home" },
+  { label: "Competitions", href: "#competitions" },
+  { label: "Events" },
+  { label: "Schedule" },
+  { label: "Contact" },
+];
 
 function Brand() {
   return (
@@ -47,21 +53,41 @@ function MenuToggle({
 }
 
 export default function Navbar({ layout }: { layout: SceneLayout }) {
-  const active = "Home";
+  const [active, setActive] = useState("Home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [indicator, setIndicator] = useState({ left: 0, width: 90 });
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const desktopMenuRef = useRef<HTMLDivElement>(null);
   const desktopToggleRef = useRef<HTMLButtonElement>(null);
   const compactToggleRef = useRef<HTMLButtonElement>(null);
-  const activeIndex = 0;
+  const desktopLinkRefs = useRef<Record<string, HTMLElement | null>>({});
 
   useEffect(() => {
-    const updateScroll = () => setScrolled(window.scrollY > 12);
+    const updateScroll = () => {
+      setScrolled(window.scrollY > 12);
+      const compEl = document.getElementById("competitions");
+      if (compEl) {
+        const rect = compEl.getBoundingClientRect();
+        setActive(rect.top <= window.innerHeight * 0.45 ? "Competitions" : "Home");
+      }
+    };
     updateScroll();
     window.addEventListener("scroll", updateScroll, { passive: true });
     return () => window.removeEventListener("scroll", updateScroll);
   }, []);
+
+  useEffect(() => {
+    const updateIndicator = () => {
+      const el = desktopLinkRefs.current[active];
+      if (el) {
+        setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+      }
+    };
+    updateIndicator();
+    window.addEventListener("resize", updateIndicator);
+    return () => window.removeEventListener("resize", updateIndicator);
+  }, [active]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -70,7 +96,7 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
     const menu = mobile ? mobileMenuRef.current : desktopMenuRef.current;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const firstFocusable = menu?.querySelector<HTMLElement>('button:not([disabled])');
+    const firstFocusable = menu?.querySelector<HTMLElement>('a[href], button:not([disabled])');
     requestAnimationFrame(() => firstFocusable?.focus());
 
     const closeMenu = () => {
@@ -121,6 +147,16 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
     });
   };
 
+  const selectLink = (label: string, href?: string) => {
+    if (!href) return;
+    setActive(label);
+    setMenuOpen(false);
+    const target = document.getElementById(href.slice(1));
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   return (
     <>
       <header className="navbar-wide-header" data-layout={layout}>
@@ -130,16 +166,40 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
             <span
               className="excel-active-indicator"
               aria-hidden="true"
-              style={{ transform: `translateX(${activeIndex * 94}px)` }}
+              style={{
+                transform: `translateX(${indicator.left}px)`,
+                width: `${indicator.width}px`,
+              }}
             />
-            {NAV_ITEMS.map((label) => (
-              <span
-                key={label}
-                className={active === label ? "is-active" : ""}
-              >
-                {label}
-              </span>
-            ))}
+            {NAV_ITEMS.map(({ label, href }) =>
+              href ? (
+                <a
+                  key={label}
+                  ref={(el) => {
+                    desktopLinkRefs.current[label] = el;
+                  }}
+                  href={href}
+                  aria-current={active === label ? "location" : undefined}
+                  className={active === label ? "is-active" : ""}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    selectLink(label, href);
+                  }}
+                >
+                  {label}
+                </a>
+              ) : (
+                <span
+                  key={label}
+                  ref={(el) => {
+                    desktopLinkRefs.current[label] = el;
+                  }}
+                  className={active === label ? "is-active" : ""}
+                >
+                  {label}
+                </span>
+              ),
+            )}
           </div>
           <div className="excel-navbar-right">
             <MenuToggle open={menuOpen} onClick={toggle} buttonRef={desktopToggleRef} controls="excel-desktop-navigation-menu" />
@@ -165,17 +225,35 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
             aria-hidden={!menuOpen}
           >
             <nav className="excel-menu-links excel-mobile-menu-links" aria-label="Site sections">
-              {NAV_ITEMS.map((label, index) => (
-                <span
-                  key={label}
-                  className={active === label ? "is-active" : ""}
-                  style={{ "--menu-index": index } as React.CSSProperties}
-                >
-                  <span className="excel-menu-number">0{index + 1}</span>
-                  <span className="excel-menu-label">{label}</span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
-                </span>
-              ))}
+              {NAV_ITEMS.map(({ label, href }, index) =>
+                href ? (
+                  <a
+                    key={label}
+                    href={href}
+                    aria-current={active === label ? "location" : undefined}
+                    className={active === label ? "is-active" : ""}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      selectLink(label, href);
+                    }}
+                    style={{ "--menu-index": index } as React.CSSProperties}
+                  >
+                    <span className="excel-menu-number">0{index + 1}</span>
+                    <span className="excel-menu-label">{label}</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                  </a>
+                ) : (
+                  <span
+                    key={label}
+                    className={active === label ? "is-active" : ""}
+                    style={{ "--menu-index": index } as React.CSSProperties}
+                  >
+                    <span className="excel-menu-number">0{index + 1}</span>
+                    <span className="excel-menu-label">{label}</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                  </span>
+                ),
+              )}
             </nav>
           </div>
         </nav>
@@ -202,17 +280,35 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
         <div className="excel-menu-panel">
           <div className="excel-menu-heading"><Brand /></div>
           <nav className="excel-menu-links" aria-label="Site sections">
-            {NAV_ITEMS.map((label, index) => (
-              <span
-                key={label}
-                className={active === label ? "is-active" : ""}
-                style={{ "--menu-index": index } as React.CSSProperties}
-              >
-                <span className="excel-menu-number">0{index + 1}</span>
-                <span className="excel-menu-label">{label}</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
-              </span>
-            ))}
+            {NAV_ITEMS.map(({ label, href }, index) =>
+              href ? (
+                <a
+                  key={label}
+                  href={href}
+                  aria-current={active === label ? "location" : undefined}
+                  className={active === label ? "is-active" : ""}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    selectLink(label, href);
+                  }}
+                  style={{ "--menu-index": index } as React.CSSProperties}
+                >
+                  <span className="excel-menu-number">0{index + 1}</span>
+                  <span className="excel-menu-label">{label}</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                </a>
+              ) : (
+                <span
+                  key={label}
+                  className={active === label ? "is-active" : ""}
+                  style={{ "--menu-index": index } as React.CSSProperties}
+                >
+                  <span className="excel-menu-number">0{index + 1}</span>
+                  <span className="excel-menu-label">{label}</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                </span>
+              ),
+            )}
           </nav>
         </div>
       </div>
