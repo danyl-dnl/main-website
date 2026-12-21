@@ -187,7 +187,7 @@ void main() {
     floorProjectionScaleY = mix(2.4, 1.0, viewProgress);
   }
 
-  float poolY = floorHorizon - floorCameraHeight;
+  float poolY = floorHorizon - floorCameraHeight + 0.039 * viewProgress * (1.0 - uMobile);
   vec3 col = vec3(0.0);
   float below = floorHorizon - uv.y;
 
@@ -197,7 +197,7 @@ void main() {
   if (highAngle > 0.0) safeFloorPosition *= vec2(floorProjectionScaleX, floorProjectionScaleY);
   float rSafe = length(safeFloorPosition);
   float rFw = clamp(fwidth(rSafe), 0.0, 0.25);
-  if ((compactLayout < 0.5 && below > 0.040) || (compactLayout > 0.5 && below > 0.0)) {
+  if ((compactLayout < 0.5 && below > 0.0) || (compactLayout > 0.5 && below > 0.0)) {
     float z = zSafe;
     vec2 p = vec2((uv.x - 0.5) * floorAx * z, z - 1.0);
     if (highAngle > 0.0) p *= vec2(floorProjectionScaleX, floorProjectionScaleY);
@@ -483,6 +483,57 @@ void main() {
       floorCol.r -= redExcess * patchFade * 0.92;
     }
 
+    // Desktop stage lighting shares one surface throughout the camera move.
+    if (uMobile < 0.5) {
+      float scale = min(uRes.x / 1600.0, uRes.y / 900.0);
+      vec2 origin = (uRes - vec2(1600.0, 900.0) * scale) * 0.5;
+      vec2 s = (vec2(frag.x, uRes.y - frag.y) - origin) / scale;
+      vec2 discCenter = mix(vec2(800.0, 700.0), vec2(807.0, 800.0), viewProgress);
+      vec2 discRadius = mix(vec2(580.0, 235.0), vec2(760.0, 92.0), viewProgress);
+      float discR = length((s - discCenter) / discRadius);
+      float discMask = 1.0 - smoothstep(0.98, 1.035, discR);
+      vec2 poolCenter = mix(vec2(800.0, 584.0), vec2(807.0, 743.0), viewProgress);
+      vec2 poolRadius = mix(vec2(578.0, 225.0), vec2(175.0, 32.0), viewProgress);
+      vec2 poolP = (s - poolCenter) / poolRadius;
+      float wash = exp(-dot(poolP, poolP) * 1.5);
+      vec2 grainP = s * vec2(0.42, 0.76);
+      float grain = noise(grainP) * 0.30 + fbm(s / vec2(18.0, 10.0)) * 0.35
+                  + fbm(s / vec2(65.0, 32.0)) * 0.35;
+      float cracks = pow(ridged(s / vec2(43.0, 24.0) + fbm(s / 75.0) * 2.4), 24.0);
+      float vignette = 1.0 - 0.65 * smoothstep(0.48, 1.0, discR);
+      vec3 rose = mix(vec3(0.58, 0.16, 0.34), vec3(0.39, 0.26, 0.30), 0.72);
+      vec3 surface = mix(vec3(0.030, 0.026, 0.030), vec3(0.105, 0.095, 0.105), viewProgress)
+                   * (0.55 + grain * 0.85 - 0.12 * cracks);
+      surface += rose * wash * (0.72 + 0.56 * grain - 0.25 * cracks) * mix(1.15, 0.95, viewProgress);
+      surface *= vignette * discMask;
+      float rim = exp(-pow((discR - 0.995) / 0.0035, 2.0));
+      surface += vec3(0.045, 0.035, 0.042) * rim;
+      float poolR = length((s - poolCenter) / mix(vec2(135.0, 35.0), vec2(100.0, 15.0), viewProgress));
+      surface += vec3(0.22, 0.11, 0.15) * exp(-pow((poolR - 1.0) / 0.035, 2.0));
+      // A tinted, eroded and softly sampled mask retains the concrete grain.
+      if (uHasText > 0.5 && uReflectionEnabled > 0.5) {
+        float left = mix(433.0, 497.0, viewProgress);
+        float width = mix(840.0, 683.0, viewProgress);
+        float tx = (s.x - left) / width;
+        float ty = mix((s.y - 570.0 - 0.20 * (s.x - 433.0)) / 210.0,
+                       (s.y - 760.0 - 0.035 * (s.x - 497.0)) / 62.0, viewProgress);
+        float mask = 0.0;
+        vec2 uvShadow = vec2(tx + (ty - 0.5) * 0.025, ty);
+        for (int i = -1; i <= 1; i++) {
+          for (int j = -1; j <= 1; j++) {
+            vec2 sampleUv = uvShadow + vec2(float(i) * 0.009, float(j) * mix(0.025, 0.060, viewProgress));
+            float a = texture(uShadowTex, clamp(sampleUv, 0.0, 1.0)).a;
+            float inside = step(0.0, sampleUv.x) * step(sampleUv.x, 1.0)
+                         * step(0.0, sampleUv.y) * step(sampleUv.y, 1.0);
+            mask += smoothstep(0.40, 0.88, a) * inside / 9.0;
+          }
+        }
+        float shadow = mask * smoothstep(-0.04, 0.10, ty) * (1.0 - smoothstep(0.88, 1.04, ty));
+        surface = mix(surface, surface * vec3(0.33, 0.28, 0.35) + vec3(0.012, 0.009, 0.014),
+                      shadow * (0.58 + 0.06 * grain));
+      }
+      floorCol = surface;
+    }
     col += floorCol;
   }
 
