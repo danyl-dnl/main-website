@@ -126,19 +126,11 @@ html {
   color: var(--excel-silver-pink);
   text-decoration: none;
 }
-.excel-nav-brand svg {
+.excel-nav-logo {
   display: block;
-  width: 26px;
-  height: 26px;
-  overflow: visible;
-  fill: var(--excel-chrome);
-  filter: drop-shadow(0 0 6px rgba(255, 220, 240, 0.46));
-}
-.excel-nav-brand span {
-  font-size: 13px;
-  font-weight: 300;
-  letter-spacing: 0.30em;
-  line-height: 1;
+  width: 120px;
+  height: auto;
+  object-fit: contain;
 }
 
 .excel-menu-toggle {
@@ -265,7 +257,6 @@ html {
   backdrop-filter: blur(6px);
 }
 .excel-menu-heading { margin-bottom: 26px; }
-.excel-menu-heading .excel-nav-brand svg { width: 26px; height: 26px; }
 .excel-menu-links { display: flex; flex-direction: column; }
 .excel-menu-links a {
   position: relative;
@@ -431,9 +422,6 @@ html {
       linear-gradient(180deg, color-mix(in srgb, var(--excel-night) 76%, transparent), color-mix(in srgb, var(--excel-night) 80%, transparent)) padding-box,
       linear-gradient(110deg, rgba(255, 255, 255, 0.18), rgba(242, 77, 204, 0.25) 53%, rgba(255, 255, 255, 0.10)) border-box;
   }
-  .excel-navbar-desktop .excel-nav-brand { gap: 14px; }
-  .excel-navbar-desktop .excel-nav-brand svg { width: 32px; height: 32px; }
-  .excel-navbar-desktop .excel-nav-brand span { font-size: 16px; }
   .excel-navbar-desktop .excel-navbar-right { margin-right: -2px; }
   .excel-navbar-desktop .excel-desktop-links { position: relative; left: -6px; }
   .excel-menu-overlay.is-open { padding-top: calc(108px + env(safe-area-inset-top, 0px)); }
@@ -504,9 +492,7 @@ html {
     outline: none;
     box-shadow: none;
   }
-  .excel-navbar-compact .excel-nav-brand { gap: 11px; }
-  .excel-navbar-compact .excel-nav-brand svg { width: 24px; height: 24px; }
-  .excel-navbar-compact .excel-nav-brand span { font-size: 13px; }
+  .excel-navbar-compact .excel-nav-logo { width: 104px; }
   .excel-navbar-compact .excel-menu-toggle:before { inset: 2px; }
   .excel-mobile-menu-content {
     min-height: 0;

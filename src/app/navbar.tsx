@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import excelLogo from "./assets/excel-2026-logo.webp";
 import type { SceneLayout } from "./scene-layout";
 
 const NAV_ITEMS = [
@@ -12,11 +14,10 @@ const NAV_ITEMS = [
 
 function Brand() {
   return (
-    <a className="excel-nav-brand" href="#home" aria-label="EXCEL home">
-      <svg viewBox="0 0 33 32" aria-hidden="true">
-        <path d="M16.5 0C17.2 12.2 20.6 15.3 33 16C20.6 16.7 17.2 19.8 16.5 32C15.8 19.8 12.4 16.7 0 16C12.4 15.3 15.8 12.2 16.5 0Z" />
-      </svg>
-      <span>EXCEL</span>
+    <a className="excel-nav-brand" href="#home" aria-label="EXCEL 2026 home"
+      style={{ display: "inline-flex", alignItems: "center", width: "clamp(104px, 20vw, 120px)", height: 44, overflow: "hidden", flexShrink: 0 }}>
+      <Image src={excelLogo} alt="" priority className="excel-nav-logo"
+        style={{ width: "100%", height: "100%", objectFit: "contain" }} />
     </a>
   );
 }
