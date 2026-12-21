@@ -156,6 +156,34 @@ vec4 shadowSample(vec2 uv) {
   return mix(texture(uTextTex, uv), texture(uShadowTex, uv), overhead * uHasShadow);
 }
 
+// D65 CIELAB to the display RGB used by the final tone map.
+vec3 labToDisplay(vec3 lab) {
+  float fy = (lab.x + 16.0) / 116.0;
+  vec3 f = vec3(fy + lab.y / 500.0, fy, fy - lab.z / 200.0);
+  vec3 xyz = mix((116.0 * f - 16.0) / (24389.0 / 27.0),
+                 f * f * f, step(vec3(6.0 / 29.0), f));
+  xyz *= vec3(0.95047, 1.0, 1.08883);
+  vec3 linearRgb = max(vec3(0.0), vec3(
+    dot(xyz, vec3(3.2404542, -1.5371385, -0.4985314)),
+    dot(xyz, vec3(-0.9692660, 1.8760108, 0.0415560)),
+    dot(xyz, vec3(0.0556434, -0.2040259, 1.0572252))));
+  return clamp(mix(linearRgb * 12.92, 1.055 * pow(linearRgb, vec3(1.0 / 2.4)) - 0.055,
+                   step(vec3(0.0031308), linearRgb)), 0.0, 0.98);
+}
+
+vec3 rampSegment(float r, float lo, float hi, vec3 a, vec3 b) {
+  float t = clamp((r - lo) / (hi - lo), 0.0, 1.0);
+  return mix(a, b, mix(t, t * t * (3.0 - 2.0 * t), 0.35));
+}
+
+vec3 overheadFloorLab(float r) {
+  if (r < 0.25) return rampSegment(r, 0.0, 0.25, vec3(68.0, 33.0, 7.0), vec3(66.0, 31.0, 6.0));
+  if (r < 0.64) return rampSegment(r, 0.25, 0.64, vec3(66.0, 31.0, 6.0), vec3(56.0, 31.0, 6.0));
+  if (r < 1.0) return rampSegment(r, 0.64, 1.0, vec3(56.0, 31.0, 6.0), vec3(30.0, 24.0, 4.0));
+  if (r < 1.45) return rampSegment(r, 1.0, 1.45, vec3(30.0, 24.0, 4.0), vec3(7.0, 10.0, 0.0));
+  return rampSegment(r, 1.45, 1.90, vec3(7.0, 10.0, 0.0), vec3(0.0, 0.0, 0.0));
+}
+
 void main() {
   vec2 frag = gl_FragCoord.xy;
   vec2 uv = frag / uRes;
@@ -515,26 +543,43 @@ void main() {
       surface += vec3(0.030, 0.024, 0.029) * innerRim * viewProgress;
       float poolR = length((s - poolCenter) / mix(vec2(135.0, 35.0), vec2(100.0, 15.0), viewProgress));
       surface += vec3(0.22, 0.11, 0.15) * exp(-pow((poolR - 1.0) / 0.035, 2.0));
-      // At the overhead end, only the pool lights the floor. Its footprint
-      // opens gently toward the foreground and leaves the corners unlit.
+      float floorBlend = 1.0 - smoothstep(0.15, 1.0, viewProgress);
+      // Fit lightness and chroma independently in D65 CIELAB. The elliptical
+      // distance follows the floor plane and has no rectangular bounds.
       if (highAngle > 0.0) {
-        float depth = max(s.y - 609.0, 0.0);
-        float lateralRadius = (280.0 - 0.18 * min(depth, 290.0)) * mix(1.05, 0.94, step(807.0, s.x));
-        vec2 overheadP = (s - vec2(807.0, 609.0)) / vec2(lateralRadius, 190.0 + 0.16 * depth);
-        float overheadWash = exp(-dot(overheadP, overheadP) * 1.30);
-        float centerLight = exp(-dot(overheadP, overheadP) * 5.0);
-        vec3 lightColor = mix(rose, vec3(0.95, 0.70, 0.76), centerLight * 0.52);
-        float surfaceGrain = 0.62 + 0.75 * grain - 0.32 * cracks;
-        vec2 spillP = (s - vec2(807.0, 609.0)) / vec2(510.0 + 0.30 * depth, 245.0);
-        float spill = exp(-dot(spillP, spillP) * 1.6) * 0.035;
-        vec2 shoulderP = (s - vec2(910.0, 750.0)) / vec2(225.0, 72.0);
-        float shoulder = exp(-dot(shoulderP, shoulderP)) * 0.38;
-        vec3 overheadSurface = lightColor * (overheadWash * 2.4 + spill + shoulder) * surfaceGrain;
-        float faintRim = exp(-pow((discR - 0.995) / 0.0025, 2.0));
+        float depth = max(s.y - 650.0, 0.0);
+        float centerX = 807.0 + 0.26 * depth;
+        float sideRadius = mix(195.0, 225.0, smoothstep(centerX - 20.0, centerX + 20.0, s.x));
+        vec2 radius = vec2(sideRadius + 0.04 * depth, s.y < 650.0 ? 165.0 : 220.0);
+        vec2 radial = (s - vec2(centerX, 650.0)) / radius;
+        float rLight = length(radial);
+        vec3 lab = overheadFloorLab(rLight);
+        vec2 hotSpot = (s - vec2(807.0, 609.0)) / vec2(110.0, 45.0);
+        float hot = exp(-dot(hotSpot, hotSpot));
+        lab += vec3(16.0, 1.0, 7.0) * hot;
+        vec2 leftP = (s - vec2(600.0, 700.0)) / vec2(75.0, 45.0);
+        lab += vec3(8.0, 8.0, 1.0) * exp(-dot(leftP, leftP));
+        vec2 foregroundP = (s - vec2(807.0, 870.0)) / vec2(110.0, 45.0);
+        lab += vec3(-6.0, 0.5, 6.5) * exp(-dot(foregroundP, foregroundP));
+        lab.z -= 7.0 * smoothstep(0.5, 1.1, rLight) * (1.0 - smoothstep(centerX - 60.0, centerX, s.x))
+                 * (1.0 - smoothstep(1.2, 1.8, rLight));
+        vec2 sideP = (s - vec2(1220.0, 800.0)) / vec2(110.0, 95.0);
+        lab += vec3(6.0, 9.0, 0.0) * exp(-dot(sideP, sideP));
+        float mottling = fbm(s / vec2(65.0, 36.0)) * 0.65
+                       + fbm(s / vec2(145.0, 75.0) + 4.0) * 0.35;
+        vec2 crackP = s / vec2(68.0, 43.0) + fbm(s / 95.0) * 1.7;
+        float crackLine = 1.0 - smoothstep(0.008, 0.035, abs(noise(crackP) - 0.5));
+        crackLine *= smoothstep(0.42, 0.65, noise(crackP * 0.55 + 8.0));
+        lab.x = max(0.0, lab.x + (mottling - 0.47) * 18.0 * (1.0 - smoothstep(0.7, 1.9, rLight))
+                                  - crackLine * 5.0 * (1.0 - smoothstep(0.6, 1.6, rLight)));
+        vec3 display = labToDisplay(lab);
+        vec3 overheadSurface = -log(max(vec3(0.0001), 1.0 - display)) / uExposure;
+        float rimWidth = max(fwidth(discR), 0.0001);
+        float darkRim = exp(-pow((discR - 0.995) / (rimWidth * 0.85), 2.0));
+        overheadSurface *= 1.0 - 0.25 * darkRim;
         float baseRing = length((s - vec2(807.0, 609.0)) / vec2(135.0, 35.0));
-        overheadSurface += vec3(0.008, 0.006, 0.008) * faintRim;
         overheadSurface += vec3(0.030, 0.018, 0.025) * exp(-pow((baseRing - 1.0) / 0.035, 2.0));
-        surface = mix(surface, overheadSurface, highAngle);
+        surface = mix(surface, overheadSurface, floorBlend);
       }
       // A tinted, eroded and softly sampled mask retains the concrete grain.
       if (uHasText > 0.5 && uReflectionEnabled > 0.5) {
@@ -549,7 +594,7 @@ void main() {
         if (tx > -0.03 && tx < 1.03 && ty > -0.06 && ty < 1.06) {
         for (int i = -2; i <= 2; i++) {
           for (int j = -2; j <= 2; j++) {
-            vec2 sampleUv = uvShadow + vec2(float(i) * 0.0035, float(j) * mix(0.012, 0.025, viewProgress));
+            vec2 sampleUv = uvShadow + vec2(float(i) * 0.0035, float(j) * mix(0.012, 0.025, viewProgress)) * (1.0 + 0.20 * highAngle);
             float a = texture(uShadowTex, clamp(sampleUv, 0.0, 1.0)).a;
             float inside = step(0.0, sampleUv.x) * step(sampleUv.x, 1.0)
                          * step(0.0, sampleUv.y) * step(sampleUv.y, 1.0);
@@ -563,10 +608,31 @@ void main() {
         float shadow = mask * smoothstep(-0.04, 0.10, ty) * (1.0 - smoothstep(0.88, 1.04, ty));
         vec3 endShadow = mix(surface, surface * vec3(0.33, 0.28, 0.35) + vec3(0.012, 0.009, 0.014),
                              shadow * (0.72 + 0.06 * grain));
-        vec3 overheadShadow = surface * (1.0 - 0.68 * shadow);
-        surface = mix(endShadow, overheadShadow, highAngle);
+        vec3 overheadShadow = surface * (1.0 - 0.59 * shadow);
+        surface = mix(endShadow, overheadShadow, floorBlend);
       }
       floorCol = surface;
+    }
+    if (uMobile > 0.5 && highAngle > 0.0) {
+      // Use the same overhead light ramp in compact scene coordinates.
+      float scale = uRes.x / 1600.0;
+      vec2 s = vec2(807.0 + (frag.x - uRes.x * 0.5) / scale,
+                    609.0 + (uRes.y - frag.y - (1.0 - poolY) * uRes.y) / scale);
+      float depth = max(s.y - 650.0, 0.0);
+      float centerX = 807.0 + 0.26 * depth;
+      float sideRadius = mix(195.0, 225.0, smoothstep(centerX - 20.0, centerX + 20.0, s.x));
+      vec2 radial = (s - vec2(centerX, 650.0)) / vec2(sideRadius + 0.04 * depth, s.y < 650.0 ? 165.0 : 220.0);
+      float rLight = length(radial);
+      vec3 lab = overheadFloorLab(rLight);
+      vec2 hotSpot = (s - vec2(807.0, 609.0)) / vec2(110.0, 45.0);
+      lab += vec3(16.0, 1.0, 7.0) * exp(-dot(hotSpot, hotSpot));
+      float mottling = fbm(s / vec2(65.0, 36.0)) * 0.65 + fbm(s / vec2(145.0, 75.0) + 4.0) * 0.35;
+      lab.x = max(0.0, lab.x + (mottling - 0.47) * 18.0 * (1.0 - smoothstep(0.7, 1.9, rLight)));
+      vec3 compactSurface = -log(max(vec3(0.0001), 1.0 - labToDisplay(lab))) / uExposure;
+      compactSurface *= 1.0 - 0.59 * textShadow;
+      float baseRing = length((s - vec2(807.0, 609.0)) / vec2(135.0, 35.0));
+      compactSurface += vec3(0.030, 0.018, 0.025) * exp(-pow((baseRing - 1.0) / 0.035, 2.0));
+      floorCol = mix(floorCol, compactSurface, 1.0 - smoothstep(0.15, 1.0, viewProgress));
     }
     col += floorCol;
   }
