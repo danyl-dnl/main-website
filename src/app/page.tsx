@@ -952,7 +952,7 @@ export default function Page() {
         sampleCount = 0;
         if (!loweredDpr && average > 24) {
           loweredDpr = true;
-          dprLimit = dpr > 1.25 ? 1.25 : 1;
+          dprLimit = dpr > 1.25 ? 1.25 : dpr > 1 ? 1 : dpr * 0.8;
           logTier(`DPR cap ${dprLimit}, average ${average.toFixed(1)}ms`);
           resize();
         } else if (loweredDpr && average > 40) {
