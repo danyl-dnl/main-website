@@ -367,12 +367,15 @@ void main() {
       vec2 stageOrigin = (uRes - vec2(1600.0, 900.0) * stageScale) * 0.5;
       vec2 s = (vec2(frag.x, uRes.y - frag.y) - stageOrigin) / stageScale;
       float ellipse = length((s - vec2(800.0, 700.0)) / vec2(580.0, 235.0));
-      float poolDist = length((s - vec2(800.0, 584.0)) / vec2(385.0, 150.0));
+      float poolDist = length((s - vec2(800.0, 584.0)) / vec2(578.0, 225.0));
       float poolGlow = exp(-poolDist * poolDist * 1.5);
       float grain = 0.72 + 0.28 * fbm(s / vec2(35.0, 20.0));
       float rim = exp(-pow((ellipse - 1.0) / 0.004, 2.0));
+      vec3 rose = vec3(0.58, 0.16, 0.34);
+      rose = mix(rose, vec3(dot(rose, vec3(0.2126, 0.7152, 0.0722))), 0.35);
+      float fineCracks = pow(ridged(s / vec2(48.0, 31.0) + fbm(s / 90.0) * 2.0), 18.0);
       vec3 overhead = floorCol * (0.08 + 0.14 * poolGlow)
-        + vec3(0.58, 0.16, 0.34) * poolGlow * grain * 1.65
+        + rose * poolGlow * grain * (1.65 - 0.10 * fineCracks)
         + vec3(0.07, 0.035, 0.05) * rim;
       floorCol = mix(floorCol, overhead, highAngle);
     }
