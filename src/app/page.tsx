@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import wordmarkReflectionTexture from "./assets/wordmark-reflection-texture.webp";
-import cloudsImg from "./assets/clouds.webp";
-import Navbar from "./navbar";
+import cloudsImg from "./assets/petals/clouds.webp";
+import Navbar from "../components/navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
+import Competitions from "@/components/competitions/competitions";
 
 const CONFIG = {
   horizon: 0.2295,
@@ -1154,6 +1155,7 @@ export default function Page() {
           EXCEL Tech Fest
         </h1>
       </section>
+      <Competitions />
       {PAGE_SECTIONS.map(({ id, label, title, copy }) => (
         <section
           key={id}
