@@ -5,6 +5,7 @@ import cloudsImg from "./assets/clouds.webp";
 import heroPoster from "./assets/hero-poster.webp";
 import mobileHeroPoster from "./assets/hero-poster-mobile.webp";
 import wordmarkShadowMask from "./assets/wordmark-shadow-mask.webp";
+import floorLightMap from "./assets/floor-light-map.webp";
 import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
@@ -73,6 +74,8 @@ uniform float uReflectionEnabled;
 uniform float uNavBottom;
 uniform sampler2D uTextTex;
 uniform sampler2D uShadowTex;
+uniform sampler2D uFloorLightTex;
+uniform float uHasFloorLight;
 uniform float uHasShadow;
 uniform float uHasText;
 uniform sampler2D uCloudsTex;
@@ -156,32 +159,19 @@ vec4 shadowSample(vec2 uv) {
   return mix(texture(uTextTex, uv), texture(uShadowTex, uv), overhead * uHasShadow);
 }
 
-// D65 CIELAB to the display RGB used by the final tone map.
-vec3 labToDisplay(vec3 lab) {
-  float fy = (lab.x + 16.0) / 116.0;
-  vec3 f = vec3(fy + lab.y / 500.0, fy, fy - lab.z / 200.0);
-  vec3 xyz = mix((116.0 * f - 16.0) / (24389.0 / 27.0),
-                 f * f * f, step(vec3(6.0 / 29.0), f));
-  xyz *= vec3(0.95047, 1.0, 1.08883);
-  vec3 linearRgb = max(vec3(0.0), vec3(
-    dot(xyz, vec3(3.2404542, -1.5371385, -0.4985314)),
-    dot(xyz, vec3(-0.9692660, 1.8760108, 0.0415560)),
-    dot(xyz, vec3(0.0556434, -0.2040259, 1.0572252))));
-  return clamp(mix(linearRgb * 12.92, 1.055 * pow(linearRgb, vec3(1.0 / 2.4)) - 0.055,
-                   step(vec3(0.0031308), linearRgb)), 0.0, 0.98);
-}
-
-vec3 rampSegment(float r, float lo, float hi, vec3 a, vec3 b) {
-  float t = clamp((r - lo) / (hi - lo), 0.0, 1.0);
-  return mix(a, b, mix(t, t * t * (3.0 - 2.0 * t), 0.35));
-}
-
-vec3 overheadFloorLab(float r) {
-  if (r < 0.25) return rampSegment(r, 0.0, 0.25, vec3(68.0, 33.0, 7.0), vec3(66.0, 31.0, 6.0));
-  if (r < 0.64) return rampSegment(r, 0.25, 0.64, vec3(66.0, 31.0, 6.0), vec3(56.0, 31.0, 6.0));
-  if (r < 1.0) return rampSegment(r, 0.64, 1.0, vec3(56.0, 31.0, 6.0), vec3(30.0, 24.0, 4.0));
-  if (r < 1.45) return rampSegment(r, 1.0, 1.45, vec3(30.0, 24.0, 4.0), vec3(7.0, 10.0, 0.0));
-  return rampSegment(r, 1.45, 1.90, vec3(7.0, 10.0, 0.0), vec3(0.0, 0.0, 0.0));
+// The baked map contains display RGB lighting only. Undo the final tone
+// mapping so beam and shadow compositing remain in the existing HDR space.
+vec3 bakedFloorLight(vec2 s) {
+  vec2 uvLight = s / vec2(1600.0, 900.0);
+  float border = smoothstep(0.0, 0.035, uvLight.x) * (1.0 - smoothstep(0.965, 1.0, uvLight.x))
+               * smoothstep(0.0, 0.04, uvLight.y) * (1.0 - smoothstep(1.0, 1.08, uvLight.y));
+  vec3 display = texture(uFloorLightTex, clamp(uvLight, 0.0, 1.0)).rgb;
+  vec3 hdr = -log(max(vec3(0.0001), 1.0 - display)) / uExposure;
+  float mottling = fbm(s / vec2(65.0, 36.0)) * 0.65 + fbm(s / vec2(145.0, 75.0) + 4.0) * 0.35;
+  vec2 crackP = s / vec2(68.0, 43.0) + fbm(s / 95.0) * 1.7;
+  float crackLine = (1.0 - smoothstep(0.008, 0.035, abs(noise(crackP) - 0.5)))
+                  * smoothstep(0.42, 0.65, noise(crackP * 0.55 + 8.0));
+  return hdr * border * (1.0 + (mottling - 0.47) * 0.20 - crackLine * 0.045);
 }
 
 void main() {
@@ -544,36 +534,8 @@ void main() {
       float poolR = length((s - poolCenter) / mix(vec2(135.0, 35.0), vec2(100.0, 15.0), viewProgress));
       surface += vec3(0.22, 0.11, 0.15) * exp(-pow((poolR - 1.0) / 0.035, 2.0));
       float floorBlend = 1.0 - smoothstep(0.15, 1.0, viewProgress);
-      // Fit lightness and chroma independently in D65 CIELAB. The elliptical
-      // distance follows the floor plane and has no rectangular bounds.
-      if (highAngle > 0.0) {
-        float depth = max(s.y - 650.0, 0.0);
-        float centerX = 807.0 + 0.26 * depth;
-        float sideRadius = mix(195.0, 225.0, smoothstep(centerX - 20.0, centerX + 20.0, s.x));
-        vec2 radius = vec2(sideRadius + 0.04 * depth, s.y < 650.0 ? 165.0 : 220.0);
-        vec2 radial = (s - vec2(centerX, 650.0)) / radius;
-        float rLight = length(radial);
-        vec3 lab = overheadFloorLab(rLight);
-        vec2 hotSpot = (s - vec2(807.0, 609.0)) / vec2(110.0, 45.0);
-        float hot = exp(-dot(hotSpot, hotSpot));
-        lab += vec3(16.0, 1.0, 7.0) * hot;
-        vec2 leftP = (s - vec2(600.0, 700.0)) / vec2(75.0, 45.0);
-        lab += vec3(8.0, 8.0, 1.0) * exp(-dot(leftP, leftP));
-        vec2 foregroundP = (s - vec2(807.0, 870.0)) / vec2(110.0, 45.0);
-        lab += vec3(-6.0, 0.5, 6.5) * exp(-dot(foregroundP, foregroundP));
-        lab.z -= 7.0 * smoothstep(0.5, 1.1, rLight) * (1.0 - smoothstep(centerX - 60.0, centerX, s.x))
-                 * (1.0 - smoothstep(1.2, 1.8, rLight));
-        vec2 sideP = (s - vec2(1220.0, 800.0)) / vec2(110.0, 95.0);
-        lab += vec3(6.0, 9.0, 0.0) * exp(-dot(sideP, sideP));
-        float mottling = fbm(s / vec2(65.0, 36.0)) * 0.65
-                       + fbm(s / vec2(145.0, 75.0) + 4.0) * 0.35;
-        vec2 crackP = s / vec2(68.0, 43.0) + fbm(s / 95.0) * 1.7;
-        float crackLine = 1.0 - smoothstep(0.008, 0.035, abs(noise(crackP) - 0.5));
-        crackLine *= smoothstep(0.42, 0.65, noise(crackP * 0.55 + 8.0));
-        lab.x = max(0.0, lab.x + (mottling - 0.47) * 18.0 * (1.0 - smoothstep(0.7, 1.9, rLight))
-                                  - crackLine * 5.0 * (1.0 - smoothstep(0.6, 1.6, rLight)));
-        vec3 display = labToDisplay(lab);
-        vec3 overheadSurface = -log(max(vec3(0.0001), 1.0 - display)) / uExposure;
+      if (highAngle > 0.0 && uHasFloorLight > 0.5) {
+        vec3 overheadSurface = bakedFloorLight(s);
         float rimWidth = max(fwidth(discR), 0.0001);
         float darkRim = exp(-pow((discR - 0.995) / (rimWidth * 0.85), 2.0));
         overheadSurface *= 1.0 - 0.25 * darkRim;
@@ -613,26 +575,18 @@ void main() {
       }
       floorCol = surface;
     }
-    if (uMobile > 0.5 && highAngle > 0.0) {
-      // Use the same overhead light ramp in compact scene coordinates.
+    if (uMobile > 0.5 && highAngle > 0.0 && uHasFloorLight > 0.5) {
+      // Map the compact pool into the same reference-stage coordinates.
       float scale = uRes.x / 1600.0;
+      float poolPixelY = (1.0 - poolY) * uRes.y;
+      // Preserve the map's full foreground falloff on tall screens.
+      float scaleY = max(scale, (uRes.y - poolPixelY) / (900.0 - 609.0));
       vec2 s = vec2(807.0 + (frag.x - uRes.x * 0.5) / scale,
-                    609.0 + (uRes.y - frag.y - (1.0 - poolY) * uRes.y) / scale);
-      float depth = max(s.y - 650.0, 0.0);
-      float centerX = 807.0 + 0.26 * depth;
-      float sideRadius = mix(195.0, 225.0, smoothstep(centerX - 20.0, centerX + 20.0, s.x));
-      vec2 radial = (s - vec2(centerX, 650.0)) / vec2(sideRadius + 0.04 * depth, s.y < 650.0 ? 165.0 : 220.0);
-      float rLight = length(radial);
-      vec3 lab = overheadFloorLab(rLight);
-      vec2 hotSpot = (s - vec2(807.0, 609.0)) / vec2(110.0, 45.0);
-      lab += vec3(16.0, 1.0, 7.0) * exp(-dot(hotSpot, hotSpot));
-      float mottling = fbm(s / vec2(65.0, 36.0)) * 0.65 + fbm(s / vec2(145.0, 75.0) + 4.0) * 0.35;
-      lab.x = max(0.0, lab.x + (mottling - 0.47) * 18.0 * (1.0 - smoothstep(0.7, 1.9, rLight)));
-      vec3 compactSurface = -log(max(vec3(0.0001), 1.0 - labToDisplay(lab))) / uExposure;
-      compactSurface *= 1.0 - 0.59 * textShadow;
+                    609.0 + (uRes.y - frag.y - poolPixelY) / scaleY);
+      vec3 compactSurface = bakedFloorLight(s) * (1.0 - 0.59 * textShadow);
       float baseRing = length((s - vec2(807.0, 609.0)) / vec2(135.0, 35.0));
       compactSurface += vec3(0.030, 0.018, 0.025) * exp(-pow((baseRing - 1.0) / 0.035, 2.0));
-      floorCol = mix(floorCol, compactSurface, 1.0 - smoothstep(0.15, 1.0, viewProgress));
+      floorCol = mix(floorCol, compactSurface, 1.0 - smoothstep(0.45, 1.0, viewProgress));
     }
     col += floorCol;
   }
@@ -1435,6 +1389,7 @@ export default function Page() {
     const textTex = mountTexture(0, "uTextTex", "uHasText", wordmarkReflectionTexture.src);
     const cloudsTex = mountTexture(1, "uCloudsTex", "uHasClouds", cloudsImg.src);
     const shadowTex = mountTexture(2, "uShadowTex", "uHasShadow", wordmarkShadowMask.src);
+    const floorLightTex = mountTexture(3, "uFloorLightTex", "uHasFloorLight", floorLightMap.src);
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     window.addEventListener("orientationchange", onResize);
@@ -1451,6 +1406,7 @@ export default function Page() {
       gl.deleteTexture(textTex);
       gl.deleteTexture(cloudsTex);
       gl.deleteTexture(shadowTex);
+      gl.deleteTexture(floorLightTex);
       gl.deleteBuffer(buf);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(prog);
