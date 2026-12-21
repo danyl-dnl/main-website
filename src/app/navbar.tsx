@@ -163,7 +163,7 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
             <span
               className="excel-active-indicator"
               aria-hidden="true"
-              style={{ transform: `translateX(${activeIndex * 94}px)` }}
+              style={{ transform: `translateX(calc(${activeIndex} * var(--nav-link-step, 94px)))` }}
             />
             {NAV_ITEMS.map(({ label, href }) => (
               <a
