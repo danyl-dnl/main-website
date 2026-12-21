@@ -37,3 +37,11 @@ Run these with the site available at each script's default URL, or set the URL e
 - `node scripts/responsive-audit.mjs` — captures viewport layouts and checks responsive invariants; writes captures/contact sheet under `out/responsive/` and reports under `out/responsive-report.md` and `out/responsive/responsive-report.md`. Defaults to `http://127.0.0.1:4173` (`VISUAL_BASE_URL`).
 
 Crystal artwork filenames use `crystal-1.png` through `crystal-5.png`; the same names in `crystals/mobile/` are their mobile variants. Letter artwork filenames identify the letter, with `letter-e-left.png` and `letter-e-right.png` distinguishing the two E assets.
+
+## Scroll camera
+
+Lenis and GSAP ScrollTrigger map the hero's scroll distance to `scrollProgress.current`, from 0 at the overhead view to 1 at the assembled view. Reduced motion fixes progress at 1.
+
+Edit `src/app/letter-poses.ts` to tune each letter's starting translation, rotation and scale. Translation values are relative to the wordmark wrapper and angles are in degrees. Check the result with `?debug=1&p=0.5`; add `&freeze=1` for a frozen shader frame. `?nogl=1` forces the poster fallback. `?debug=1&slow=1` simulates slow frames for the quality guard.
+
+To regenerate the canvas posters, build and start the site, install the Playwright Chromium browser if needed, then run `node scripts/regenerate-posters.mjs` from the project root. Set `POSTER_URL` to use a different preview address. The script replaces the two WebP files in `src/app/assets/` with canvas-only captures at progress 1.
