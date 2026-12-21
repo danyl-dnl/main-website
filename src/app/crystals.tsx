@@ -11,6 +11,7 @@ import crystal4MobileImage from "./assets/crystals/mobile/crystal-4.png";
 import crystal5MobileImage from "./assets/crystals/mobile/crystal-5.png";
 
 const STAGE_W = 1600;
+const SHOW_CRYSTALS = false;
 const PX_TO_CQW = 100 / STAGE_W; // 0.0625cqw per 1600x900 reference pixel
 
 interface CrystalSpec {
@@ -116,6 +117,7 @@ export default function Crystals() {
     <>
       <div
         aria-hidden="true"
+        data-show-crystals={SHOW_CRYSTALS}
         className="scene-crystals-wide pointer-events-none select-none absolute inset-0 z-10"
         style={{ containerType: "size" }}
       >
@@ -192,6 +194,7 @@ export default function Crystals() {
       {/* Compact layouts keep all five crystals in the safe band above the cloud. */}
       <div
         aria-hidden="true"
+        data-show-crystals={SHOW_CRYSTALS}
         className="scene-crystals-compact pointer-events-none select-none absolute inset-0 z-10"
         style={{ containerType: "size" }}
       >

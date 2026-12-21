@@ -65,12 +65,12 @@ export const LETTER_POSE_CONFIG: {
     },
     E2: {
       stagger: 0.14,
-      start: { x: -0.008, y: -0.55, z: -0.10, rotateX: 8, rotateY: -32, rotateZ: 10, scale: 0.82 },
+      start: { x: -0.008, y: -0.55, z: -0.10, rotateX: 8, rotateY: -12, rotateZ: 10, scale: 0.98 },
       end: ASSEMBLED,
     },
     L: {
       stagger: 0.20,
-      start: { x: -0.016, y: -0.31, z: -0.14, rotateX: -8, rotateY: 32, rotateZ: 5, scale: 0.85 },
+      start: { x: -0.016, y: -0.31, z: -0.14, rotateX: -8, rotateY: 0, rotateZ: 5, scale: 1.15 },
       end: ASSEMBLED,
     },
   },

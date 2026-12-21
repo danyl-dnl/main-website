@@ -321,7 +321,8 @@ export default function ExcelWordmark() {
         if (!endpoint) return;
         const originalTopX = Number(line.dataset.topX);
         const originalTopY = Number(line.dataset.topY);
-        const topX = mix(originalTopX, endpoint.x, 1 - groupEase);
+        const splay = (line.dataset.wireString ?? "").charCodeAt(0) % 2 === 0 ? 1 : -1;
+        const topX = mix(originalTopX, endpoint.x + (endpoint.y - originalTopY) * 0.0524 * splay, 1 - groupEase);
         const topY = isAssembled
           ? originalTopY
           : mix(originalTopY, Number(line.dataset.edgeY), 1 - groupEase);
