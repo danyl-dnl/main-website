@@ -407,7 +407,7 @@ void main() {
       }
       if ((flatShadowActive || projectedShadowActive) && tx > -0.04 && tx < 1.04 && ty > -0.04 && ty < 1.04) {
         vec2 tuv = vec2(tx, ty);
-        float shadowSharpness = mix(1.0, mix(0.18, 0.48, clamp(ty, 0.0, 1.0)), highAngle * (1.0 - uMobile));
+        float shadowSharpness = mix(1.0, mix(0.26, 0.60, clamp(ty, 0.0, 1.0)), highAngle * (1.0 - uMobile));
         vec2 r1 = vec2(0.00825, 0.0150) * shadowSharpness;
         vec2 r2 = vec2(0.01875, 0.0345) * shadowSharpness;
         float textAlpha = shadowSample(clamp(tuv, 0.0, 1.0)).a * 0.18;
@@ -424,8 +424,10 @@ void main() {
                     + shadowSample(clamp(tuv + vec2( 0.0,  r2.y * 1.45), 0.0, 1.0)).a
                     + shadowSample(clamp(tuv + vec2( 0.0, -r2.y * 1.45), 0.0, 1.0)).a) * 0.06;
         float shFade = smoothstep(-0.02, 0.10, ty) * (1.0 - smoothstep(0.82, 1.02, ty));
-        float shadow = clamp(textAlpha * 1.38, 0.0, 1.0) * shFade;
-        floorCol *= (1.0 - 0.88 * shadow);
+        float originalShadow = clamp(textAlpha * 1.38, 0.0, 1.0);
+        float thinShadow = smoothstep(0.20, 0.90, textAlpha);
+        float shadow = mix(originalShadow, thinShadow, highAngle * (1.0 - uMobile)) * shFade;
+        floorCol *= (1.0 - mix(0.88, 0.74, highAngle * (1.0 - uMobile)) * shadow);
         textShadow = shadow;
       }
     }
@@ -475,6 +477,10 @@ void main() {
       vec2 wash = (screen - vec2(800.0, 600.0)) / vec2(440.0, 220.0);
       float surfaceGain = mix(0.18, 1.0, exp(-dot(wash, wash)));
       floorCol *= mix(1.0, surfaceGain, highAngle);
+      vec2 redPatch = (screen - vec2(1080.0, 795.0)) / vec2(110.0, 60.0);
+      float patchFade = exp(-dot(redPatch, redPatch) * 1.4) * highAngle;
+      float redExcess = max(0.0, floorCol.r - max(floorCol.g, floorCol.b));
+      floorCol.r -= redExcess * patchFade * 0.92;
     }
 
     col += floorCol;
