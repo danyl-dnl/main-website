@@ -922,6 +922,9 @@ export default function Page() {
     const draw = (now = performance.now()) => {
       const elapsed = (now - start) * 0.001;
       const progress = scrollProgress.current;
+      const overhead = 1 - progress * progress * (3 - 2 * progress);
+      document.documentElement.style.setProperty("--camera-overhead", String(overhead));
+      document.documentElement.toggleAttribute("data-camera-overhead", overhead > 0);
       const progressDelta = Math.min(Math.max((now - lastProgressTime) * 0.001, 0), 0.1);
       lastProgressTime = now;
       if (forceFrozenFrame || reducedMotion) {
