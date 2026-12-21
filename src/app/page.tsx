@@ -515,6 +515,27 @@ void main() {
       surface += vec3(0.030, 0.024, 0.029) * innerRim * viewProgress;
       float poolR = length((s - poolCenter) / mix(vec2(135.0, 35.0), vec2(100.0, 15.0), viewProgress));
       surface += vec3(0.22, 0.11, 0.15) * exp(-pow((poolR - 1.0) / 0.035, 2.0));
+      // At the overhead end, only the pool lights the floor. Its footprint
+      // opens gently toward the foreground and leaves the corners unlit.
+      if (highAngle > 0.0) {
+        float depth = max(s.y - 609.0, 0.0);
+        float lateralRadius = (280.0 - 0.18 * min(depth, 290.0)) * mix(1.05, 0.94, step(807.0, s.x));
+        vec2 overheadP = (s - vec2(807.0, 609.0)) / vec2(lateralRadius, 190.0 + 0.16 * depth);
+        float overheadWash = exp(-dot(overheadP, overheadP) * 1.30);
+        float centerLight = exp(-dot(overheadP, overheadP) * 5.0);
+        vec3 lightColor = mix(rose, vec3(0.95, 0.70, 0.76), centerLight * 0.52);
+        float surfaceGrain = 0.62 + 0.75 * grain - 0.32 * cracks;
+        vec2 spillP = (s - vec2(807.0, 609.0)) / vec2(510.0 + 0.30 * depth, 245.0);
+        float spill = exp(-dot(spillP, spillP) * 1.6) * 0.035;
+        vec2 shoulderP = (s - vec2(910.0, 750.0)) / vec2(225.0, 72.0);
+        float shoulder = exp(-dot(shoulderP, shoulderP)) * 0.38;
+        vec3 overheadSurface = lightColor * (overheadWash * 2.4 + spill + shoulder) * surfaceGrain;
+        float faintRim = exp(-pow((discR - 0.995) / 0.0025, 2.0));
+        float baseRing = length((s - vec2(807.0, 609.0)) / vec2(135.0, 35.0));
+        overheadSurface += vec3(0.008, 0.006, 0.008) * faintRim;
+        overheadSurface += vec3(0.030, 0.018, 0.025) * exp(-pow((baseRing - 1.0) / 0.035, 2.0));
+        surface = mix(surface, overheadSurface, highAngle);
+      }
       // A tinted, eroded and softly sampled mask retains the concrete grain.
       if (uHasText > 0.5 && uReflectionEnabled > 0.5) {
         float left = mix(433.0, 497.0, viewProgress);
@@ -540,8 +561,10 @@ void main() {
         mask /= max(weightSum, 1.0);
         }
         float shadow = mask * smoothstep(-0.04, 0.10, ty) * (1.0 - smoothstep(0.88, 1.04, ty));
-        surface = mix(surface, surface * vec3(0.33, 0.28, 0.35) + vec3(0.012, 0.009, 0.014),
-                      shadow * (0.72 + 0.06 * grain));
+        vec3 endShadow = mix(surface, surface * vec3(0.33, 0.28, 0.35) + vec3(0.012, 0.009, 0.014),
+                             shadow * (0.72 + 0.06 * grain));
+        vec3 overheadShadow = surface * (1.0 - 0.68 * shadow);
+        surface = mix(endShadow, overheadShadow, highAngle);
       }
       floorCol = surface;
     }
