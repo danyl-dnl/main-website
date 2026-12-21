@@ -863,6 +863,8 @@ export default function Page() {
     let previousFrame = 0;
     let loweredDpr = false;
     let guardComplete = false;
+    const simulateSlow = new URLSearchParams(window.location.search).get("debug") === "1" &&
+      new URLSearchParams(window.location.search).get("slow") === "1";
     const logTier = (tier: string) => {
       if (new URLSearchParams(window.location.search).get("debug") === "1") {
         console.info(`[hero performance] ${tier}`);
@@ -937,7 +939,10 @@ export default function Page() {
       }
       lastSmallFrame = now;
       if (!guardComplete && previousFrame > 0) {
-        sampleTime += now - previousFrame;
+        // RAF intervals include the intentional 30 FPS cap on compact layouts.
+        // Normalize that budget to a 60 FPS interval before applying thresholds.
+        const targetInterval = sceneLayout === "tablet" || sceneLayout === "mobile" ? 1000 / 30 : 1000 / 60;
+        sampleTime += simulateSlow ? 60 : Math.max(0, now - previousFrame - targetInterval) + 1000 / 60;
         sampleCount++;
       }
       previousFrame = now;
