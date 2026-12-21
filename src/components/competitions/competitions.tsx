@@ -523,8 +523,13 @@ export default function Competitions() {
 
       {/* Filter & Search Bar */}
       <div
-        className="relative z-40 mt-0 flex w-full max-w-4xl shrink-0 flex-col items-stretch justify-between gap-3 sm:mt-1 sm:flex-row sm:items-center"
-        style={{ fontFamily: "var(--font-josefin-sans), sans-serif" }}
+        className="relative z-40 mt-1 flex w-full max-w-xl shrink-0 flex-col items-stretch justify-center gap-3 rounded-full border px-3 py-1.5 backdrop-blur-md sm:mt-2 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-4 sm:px-4"
+        style={{
+          fontFamily: "var(--font-josefin-sans), sans-serif",
+          background: "rgba(12, 6, 20, 0.42)",
+          borderColor: "rgba(255, 222, 238, 0.14)",
+          boxShadow: "0 10px 30px rgba(0, 0, 0, 0.32)",
+        }}
       >
         <div ref={filterRef} className="relative">
           <button
