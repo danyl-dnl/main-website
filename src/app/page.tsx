@@ -4,6 +4,7 @@ import wordmarkReflectionTexture from "./assets/wordmark-reflection-texture.webp
 import cloudsImg from "./assets/clouds.webp";
 import heroPoster from "./assets/hero-poster.webp";
 import mobileHeroPoster from "./assets/hero-poster-mobile.webp";
+import wordmarkShadowMask from "./assets/wordmark-shadow-mask.webp";
 import Navbar from "./navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
@@ -71,6 +72,8 @@ uniform float uCloudAnimate;
 uniform float uReflectionEnabled;
 uniform float uNavBottom;
 uniform sampler2D uTextTex;
+uniform sampler2D uShadowTex;
+uniform float uHasShadow;
 uniform float uHasText;
 uniform sampler2D uCloudsTex;
 uniform float uHasClouds;
@@ -146,6 +149,11 @@ vec3 palette(float h) {
   c = mix(c, RED,     smoothstep(0.62, 0.78, h));
   c = mix(c, EMBER,   smoothstep(0.93, 1.00, h) * 0.7);
   return c;
+}
+
+vec4 shadowSample(vec2 uv) {
+  float overhead = (1.0 - smoothstep(0.0, 1.0, uProgress)) * (1.0 - uMobile);
+  return mix(texture(uTextTex, uv), texture(uShadowTex, uv), overhead * uHasShadow);
 }
 
 void main() {
@@ -352,6 +360,22 @@ void main() {
     float ringSpill = exp(-((r - 0.28) * (r - 0.28)) / 0.022) * smoothstep(0.05, -0.14, p.y) * (0.45 + 0.55 * specRipple);
     floorCol += vec3(0.92, 0.22, 0.56) * ringSpill * 0.22;
 
+    // The overhead view uses a shallow stage ellipse in stage coordinates.
+    // Blend to the original projected floor as the camera reaches eye level.
+    if (uMobile < 0.5 && highAngle > 0.0) {
+      float stageScale = min(uRes.x / 1600.0, uRes.y / 900.0);
+      vec2 stageOrigin = (uRes - vec2(1600.0, 900.0) * stageScale) * 0.5;
+      vec2 s = (vec2(frag.x, uRes.y - frag.y) - stageOrigin) / stageScale;
+      float ellipse = length((s - vec2(800.0, 700.0)) / vec2(580.0, 235.0));
+      float poolDist = length((s - vec2(800.0, 685.0)) / vec2(385.0, 150.0));
+      float poolGlow = exp(-poolDist * poolDist * 1.5);
+      float grain = 0.72 + 0.28 * fbm(s / vec2(35.0, 20.0));
+      float rim = exp(-pow((ellipse - 1.0) / 0.004, 2.0));
+      vec3 overhead = floorCol * (0.14 + 0.28 * poolGlow)
+        + vec3(0.58, 0.16, 0.34) * poolGlow * grain
+        + vec3(0.07, 0.035, 0.05) * rim;
+      floorCol = mix(floorCol, overhead, highAngle);
+    }
     float textShadow = 0.0;
     // Perspective-projected EXCEL shadow / reflection on the foreground floor (soft blur, ~60% strength)
     bool flatShadowActive = uMobile < 0.5 && highAngle > 0.0;
@@ -373,8 +397,8 @@ void main() {
         float stageTop = (uRes.y - 900.0 * stageScale) * 0.5;
         float stageX = (frag.x - stageLeft) / stageScale;
         float stageY = (uRes.y - frag.y - stageTop) / stageScale;
-        flatShadowTx = (stageX - 454.0) / 725.0;
-        flatShadowTy = (stageY - 472.0 - 0.20 * (stageX - 454.0)) / 210.0;
+        flatShadowTx = (stageX - 480.0) / 690.0;
+        flatShadowTy = (stageY - 565.0 - 0.16 * (stageX - 480.0)) / 185.0;
         tx = mix(tx, flatShadowTx, highAngle);
         ty = mix(ty, flatShadowTy, highAngle);
       }
@@ -382,19 +406,19 @@ void main() {
         vec2 tuv = vec2(tx, ty);
         vec2 r1 = vec2(0.00825, 0.0150);
         vec2 r2 = vec2(0.01875, 0.0345);
-        float textAlpha = texture(uTextTex, clamp(tuv, 0.0, 1.0)).a * 0.18;
-        textAlpha += (texture(uTextTex, clamp(tuv + vec2( r1.x,  0.0), 0.0, 1.0)).a
-                    + texture(uTextTex, clamp(tuv + vec2(-r1.x,  0.0), 0.0, 1.0)).a
-                    + texture(uTextTex, clamp(tuv + vec2( 0.0,  r1.y), 0.0, 1.0)).a
-                    + texture(uTextTex, clamp(tuv + vec2( 0.0, -r1.y), 0.0, 1.0)).a) * 0.09;
-        textAlpha += (texture(uTextTex, clamp(tuv + vec2( r2.x,  r2.y * 0.7), 0.0, 1.0)).a
-                    + texture(uTextTex, clamp(tuv + vec2(-r2.x,  r2.y * 0.7), 0.0, 1.0)).a
-                    + texture(uTextTex, clamp(tuv + vec2( r2.x, -r2.y * 0.7), 0.0, 1.0)).a
-                    + texture(uTextTex, clamp(tuv + vec2(-r2.x, -r2.y * 0.7), 0.0, 1.0)).a) * 0.055;
-        textAlpha += (texture(uTextTex, clamp(tuv + vec2( r2.x * 1.45,  0.0), 0.0, 1.0)).a
-                    + texture(uTextTex, clamp(tuv + vec2(-r2.x * 1.45,  0.0), 0.0, 1.0)).a
-                    + texture(uTextTex, clamp(tuv + vec2( 0.0,  r2.y * 1.45), 0.0, 1.0)).a
-                    + texture(uTextTex, clamp(tuv + vec2( 0.0, -r2.y * 1.45), 0.0, 1.0)).a) * 0.06;
+        float textAlpha = shadowSample(clamp(tuv, 0.0, 1.0)).a * 0.18;
+        textAlpha += (shadowSample(clamp(tuv + vec2( r1.x,  0.0), 0.0, 1.0)).a
+                    + shadowSample(clamp(tuv + vec2(-r1.x,  0.0), 0.0, 1.0)).a
+                    + shadowSample(clamp(tuv + vec2( 0.0,  r1.y), 0.0, 1.0)).a
+                    + shadowSample(clamp(tuv + vec2( 0.0, -r1.y), 0.0, 1.0)).a) * 0.09;
+        textAlpha += (shadowSample(clamp(tuv + vec2( r2.x,  r2.y * 0.7), 0.0, 1.0)).a
+                    + shadowSample(clamp(tuv + vec2(-r2.x,  r2.y * 0.7), 0.0, 1.0)).a
+                    + shadowSample(clamp(tuv + vec2( r2.x, -r2.y * 0.7), 0.0, 1.0)).a
+                    + shadowSample(clamp(tuv + vec2(-r2.x, -r2.y * 0.7), 0.0, 1.0)).a) * 0.055;
+        textAlpha += (shadowSample(clamp(tuv + vec2( r2.x * 1.45,  0.0), 0.0, 1.0)).a
+                    + shadowSample(clamp(tuv + vec2(-r2.x * 1.45,  0.0), 0.0, 1.0)).a
+                    + shadowSample(clamp(tuv + vec2( 0.0,  r2.y * 1.45), 0.0, 1.0)).a
+                    + shadowSample(clamp(tuv + vec2( 0.0, -r2.y * 1.45), 0.0, 1.0)).a) * 0.06;
         float shFade = smoothstep(-0.02, 0.10, ty) * (1.0 - smoothstep(0.82, 1.02, ty));
         float shadow = clamp(textAlpha * 1.38, 0.0, 1.0) * shFade;
         floorCol *= (1.0 - 0.88 * shadow);
@@ -574,6 +598,7 @@ void main() {
       float navBeamFade = mix(0.16, 1.0, smoothstep(uNavBottom, uNavBottom + 20.0, beamY));
       float mobileTopFade = mix(1.0, smoothstep(max(uNavBottom - 28.0, 0.0), uNavBottom + 54.0, beamY), belowMd);
       beamCol *= navBeamFade * mobileTopFade;
+      beamCol *= 1.0 + (1.0 - uMobile) * highAngle * 0.38 * (1.0 - smoothstep(60.0, 330.0, beamY));
       // Only the narrow bright core passes in front of the clouds; wider beam/glow stays behind
       beamFront = smoothstep(0.024, 0.008, abs(bxCore));
     }
@@ -626,6 +651,8 @@ void main() {
     ) * animMask;
 
     vec2 sampleQ = vec2(qx + floatX, qy + floatY) + warpOffset;
+    float centerFold = exp(-pow((qx - 0.57) / 0.28, 2.0));
+    sampleQ.y -= 0.075 * highAngle * (1.0 - compactLayout) * centerFold * smoothstep(0.35, 0.9, qy);
     // Map [0,1] artwork box onto tight crop (193..1903, 38..606) inside 2048x768 texture,
     // allowing smooth sampling into built-in black margins so edges never clip.
     vec2 cloudUv = vec2(0.0942383 + sampleQ.x * 0.8354492, 0.0494792 + sampleQ.y * 0.7408854);
@@ -636,9 +663,11 @@ void main() {
                     * smoothstep(0.005, 0.045, cloudUv.y) * smoothstep(0.995, 0.955, cloudUv.y);
       float rawLum = max(rawCloud.r, max(rawCloud.g, rawCloud.b));
       float blackClean = smoothstep(0.008, 0.032, rawLum);
-      vec3 cloudRgb = rawCloud * (texEdge * blackClean);
+      float lowerFold = smoothstep(0.60, 0.92, qy) * (1.0 - centerFold);
+      float foldMask = 1.0 - 0.55 * highAngle * (1.0 - compactLayout) * lowerFold;
+      vec3 cloudRgb = rawCloud * (texEdge * blackClean * foldMask);
       // Let opaque cloud petals veil the wider rear beam so their colors stay rich rather than washed out
-      float cloudVeil = smoothstep(0.025, 0.22, rawLum) * texEdge;
+      float cloudVeil = smoothstep(0.025, 0.22, rawLum) * texEdge * foldMask;
       col *= (1.0 - 0.62 * cloudVeil);
       // Invert tonemap curve so post-tonemap acts as an exact screen composite (black -> transparent)
       vec3 cloudHdr = -log(max(vec3(1.0) - clamp(cloudRgb, 0.0, 0.96), vec3(0.04))) / uExposure;
@@ -1213,6 +1242,7 @@ export default function Page() {
 
     const textTex = mountTexture(0, "uTextTex", "uHasText", wordmarkReflectionTexture.src);
     const cloudsTex = mountTexture(1, "uCloudsTex", "uHasClouds", cloudsImg.src);
+    const shadowTex = mountTexture(2, "uShadowTex", "uHasShadow", wordmarkShadowMask.src);
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
     window.addEventListener("orientationchange", onResize);
@@ -1228,6 +1258,7 @@ export default function Page() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       gl.deleteTexture(textTex);
       gl.deleteTexture(cloudsTex);
+      gl.deleteTexture(shadowTex);
       gl.deleteBuffer(buf);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(prog);

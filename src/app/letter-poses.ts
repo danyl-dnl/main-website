@@ -50,7 +50,7 @@ export const LETTER_POSE_CONFIG: {
   letters: {
     E1: {
       stagger: 0.03,
-      start: { x: -0.023, y: -0.19, z: -0.035, rotateX: 12, rotateY: -32, rotateZ: -13, scale: 1.02 },
+      start: { x: -0.023, y: -0.19, z: -0.035, rotateX: 12, rotateY: 20, rotateZ: 12, scale: 1.02 },
       end: ASSEMBLED,
     },
     X: {
@@ -60,17 +60,17 @@ export const LETTER_POSE_CONFIG: {
     },
     C: {
       stagger: 0,
-      start: { x: 0.055, y: 0.81, z: 0.15, rotateX: 20, rotateY: 25, rotateZ: 8, scale: 1.80 },
+      start: { x: 0.055, y: 0.81, z: 0.15, rotateX: 16, rotateY: 8, rotateZ: 8, scale: 1.65 },
       end: ASSEMBLED,
     },
     E2: {
       stagger: 0.14,
-      start: { x: -0.008, y: -0.55, z: -0.10, rotateX: 8, rotateY: -48, rotateZ: -10, scale: 0.82 },
+      start: { x: -0.008, y: -0.55, z: -0.10, rotateX: 8, rotateY: -32, rotateZ: 10, scale: 0.82 },
       end: ASSEMBLED,
     },
     L: {
       stagger: 0.20,
-      start: { x: -0.016, y: -0.31, z: -0.14, rotateX: -8, rotateY: 48, rotateZ: 12, scale: 0.85 },
+      start: { x: -0.016, y: -0.31, z: -0.14, rotateX: -8, rotateY: 32, rotateZ: 5, scale: 0.85 },
       end: ASSEMBLED,
     },
   },

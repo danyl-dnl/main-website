@@ -1,9 +1,9 @@
 import Image, { type StaticImageData } from "next/image";
-import crystal1Image from "./assets/crystals/crystal-1.png";
-import crystal2Image from "./assets/crystals/crystal-2.png";
-import crystal3Image from "./assets/crystals/crystal-3.png";
-import crystal4Image from "./assets/crystals/crystal-4.png";
-import crystal5Image from "./assets/crystals/crystal-5.png";
+import crystal1Image from "./assets/crystals/crystal-1-transparent.webp";
+import crystal2Image from "./assets/crystals/crystal-2-transparent.webp";
+import crystal3Image from "./assets/crystals/crystal-3-transparent.webp";
+import crystal4Image from "./assets/crystals/crystal-4-transparent.webp";
+import crystal5Image from "./assets/crystals/crystal-5-transparent.webp";
 import crystal1MobileImage from "./assets/crystals/mobile/crystal-1.png";
 import crystal2MobileImage from "./assets/crystals/mobile/crystal-2.png";
 import crystal3MobileImage from "./assets/crystals/mobile/crystal-3.png";
@@ -147,7 +147,6 @@ export default function Crystals() {
                   left: `${(c.cordX / STAGE_W) * 100}%`,
                   height: `${bottomY * PX_TO_CQW}cqw`,
                   transformOrigin: "top center",
-                  mixBlendMode: "screen",
                   "--sway-deg": c.swayDeg,
                   "--sway-dur": c.swayDur,
                   "--sway-delay": c.swayDelay,
@@ -182,7 +181,6 @@ export default function Crystals() {
                   top: `${c.cropY * PX_TO_CQW}cqw`,
                   width: `${c.cropW * PX_TO_CQW}cqw`,
                   height: `${c.cropH * PX_TO_CQW}cqw`,
-                  mixBlendMode: "screen",
                 }}
               />
               </div>
