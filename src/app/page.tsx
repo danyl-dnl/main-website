@@ -599,6 +599,8 @@ void main() {
       float mobileTopFade = mix(1.0, smoothstep(max(uNavBottom - 28.0, 0.0), uNavBottom + 54.0, beamY), belowMd);
       beamCol *= navBeamFade * mobileTopFade;
       beamCol *= 1.0 + (1.0 - uMobile) * highAngle * 0.38 * (1.0 - smoothstep(60.0, 330.0, beamY));
+      float veilCrossing = smoothstep(70.0, 150.0, beamY) * (1.0 - smoothstep(350.0, 420.0, beamY));
+      beamCol *= 1.0 - 0.32 * highAngle * (1.0 - uMobile) * veilCrossing;
       // Only the narrow bright core passes in front of the clouds; wider beam/glow stays behind
       beamFront = smoothstep(0.024, 0.008, abs(bxCore));
     }
@@ -665,9 +667,12 @@ void main() {
       float blackClean = smoothstep(0.008, 0.032, rawLum);
       float lowerFold = smoothstep(0.60, 0.92, qy) * (1.0 - centerFold);
       float foldMask = 1.0 - 0.55 * highAngle * (1.0 - compactLayout) * lowerFold;
-      vec3 cloudRgb = rawCloud * (texEdge * blackClean * foldMask);
+      float sheer = highAngle * (1.0 - compactLayout);
+      vec3 liftedCloud = mix(rawCloud, sqrt(max(rawCloud, vec3(0.0))) * 0.70, sheer * 0.42);
+      float feather = mix(1.0, smoothstep(0.008, 0.075, rawLum), sheer);
+      vec3 cloudRgb = liftedCloud * (texEdge * blackClean * foldMask) * (1.0 - 0.25 * sheer) * feather;
       // Let opaque cloud petals veil the wider rear beam so their colors stay rich rather than washed out
-      float cloudVeil = smoothstep(0.025, 0.22, rawLum) * texEdge * foldMask;
+      float cloudVeil = smoothstep(0.025, 0.22, rawLum) * texEdge * foldMask * (1.0 - 0.25 * sheer) * feather;
       col *= (1.0 - 0.62 * cloudVeil);
       // Invert tonemap curve so post-tonemap acts as an exact screen composite (black -> transparent)
       vec3 cloudHdr = -log(max(vec3(1.0) - clamp(cloudRgb, 0.0, 0.96), vec3(0.04))) / uExposure;
