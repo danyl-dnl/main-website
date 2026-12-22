@@ -158,7 +158,7 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
     setMenuOpen(false);
     const target = document.getElementById(href.slice(1));
     if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      target.scrollIntoView({ behavior: "auto", block: "start" });
     }
   };
 

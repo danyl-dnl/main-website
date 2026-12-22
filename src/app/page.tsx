@@ -1083,7 +1083,7 @@ export default function Page() {
         id="home"
         aria-labelledby="home-heading"
         tabIndex={-1}
-        className="relative z-10"
+        className="relative z-10 snap-start"
         style={{ height: "100svh" }}
       >
         <h1 id="home-heading" className="sr-only">

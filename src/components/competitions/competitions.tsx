@@ -450,7 +450,7 @@ export default function Competitions() {
       id="competitions"
       aria-label="Competitions"
       tabIndex={-1}
-      className="relative z-10 flex min-h-[100svh] flex-col items-center justify-evenly overflow-hidden px-3 pb-8 pt-24 sm:h-[100svh] sm:justify-start sm:px-8 sm:pb-5 sm:pt-32"
+      className="relative z-10 flex min-h-[100svh] snap-start flex-col items-center justify-evenly overflow-hidden px-3 pb-8 pt-24 sm:h-[100svh] sm:justify-start sm:px-8 sm:pb-5 sm:pt-32"
       style={{
         background: "#000000",
       }}
