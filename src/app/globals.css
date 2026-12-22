@@ -58,13 +58,20 @@ input[type="search"]::-webkit-search-cancel-button {
 
 .scene-wordmark {
   position: absolute;
-  left: 38.5%;
-  top: 28%;
-  width: 37.8125%;
-  height: 18.7778%;
-  transform: none;
-  aspect-ratio: 605 / 169;
+  left: 32%;
+  top: 42%;
+  width: min(44vw, 590px);
+  height: auto;
+  transform: translate(-50%, -50%);
   overflow: visible;
+}
+
+.excel-explore-wrap {
+  position: absolute;
+  z-index: 25;
+  left: 32%;
+  top: 57.5%;
+  transform: translate(-50%, 0);
 }
 
 .scene-crystals-wide,
@@ -310,7 +317,7 @@ input[type="search"]::-webkit-search-cancel-button {
   to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 
-@media (max-aspect-ratio: 1449999 / 1000000) {
+@media (max-width: 1023px) {
   .scene-stage {
     top: 0;
     left: 0;
@@ -320,11 +327,17 @@ input[type="search"]::-webkit-search-cancel-button {
   }
 
   .scene-wordmark {
-    left: 52%;
+    left: 50%;
     top: 29%;
-    width: min(74vw, 520px);
+    width: min(82vw, 480px);
     height: auto;
     transform: translate(-50%, -50%);
+  }
+
+  .excel-explore-wrap {
+    left: 50%;
+    top: 43%;
+    transform: translate(-50%, 0);
   }
 
   .scene-crystals-wide,
@@ -350,8 +363,14 @@ input[type="search"]::-webkit-search-cancel-button {
 
 @media (max-width: 767px) {
   .scene-wordmark {
+    left: 50%;
     top: 28%;
-    width: 76vw;
+    width: 88vw;
+  }
+
+  .excel-explore-wrap {
+    left: 50%;
+    top: 41%;
   }
 
   .compact-crystal-asset-wide {
@@ -633,6 +652,23 @@ input[type="search"]::-webkit-search-cancel-button {
   animation: glass-file-open 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes world-inside-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.world-inside-enter {
+  animation: world-inside-enter 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card-page-unfold,
   .glass-folder-enter,
@@ -646,7 +682,8 @@ input[type="search"]::-webkit-search-cancel-button {
   .multiverse-planet-pulse,
   .multiverse-galaxy-spin,
   .multiverse-galaxy-spin-rev,
-  .multiverse-asteroid-float {
+  .multiverse-asteroid-float,
+  .world-inside-enter {
     animation: none !important;
     transition: none !important;
   }

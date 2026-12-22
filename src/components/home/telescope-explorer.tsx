@@ -2,14 +2,20 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import kidVrRobotRockImg from "@/app/assets/home/kid-vr-robot-rock.png";
+import kidVrRockImg from "@/app/assets/home/kid-vr-rock.png";
 
 /**
- * Foreground rocky lookout fused to the bottom-left border of the Home page:
- * an explorer wearing a glowing VR/AR visor spec and holding his mini companion robot,
- * looking up-right into the EXCEL multiverse seen through the glass.
+ * Grounded explorer perched on the dark bottom-right rock silhouette (#000000 side).
+ * Exposes `data-visor-anchor` so the WebGL2 shader fires flashing projection light
+ * directly out of his VR glasses into the 3D EXCEL multiverse world on the left side.
  */
-export default function TelescopeExplorer({ active }: { active: boolean }) {
+export default function TelescopeExplorer({
+  active,
+  entering = false,
+}: {
+  active: boolean;
+  entering?: boolean;
+}) {
   const [pulseKey, setPulseKey] = useState(0);
   const [hovered, setHovered] = useState(false);
 
@@ -17,124 +23,92 @@ export default function TelescopeExplorer({ active }: { active: boolean }) {
 
   return (
     <div
-      className="pointer-events-none fixed -bottom-3 left-0 z-[7] overflow-visible"
+      className={`pointer-events-none fixed -bottom-3 -right-3 z-[7] overflow-visible transition-all duration-700 ${
+        entering ? "scale-110 opacity-0" : "opacity-100"
+      }`}
       style={{
-        translate: "calc(var(--px, 0) * -14px) calc(var(--py, 0) * -8px)",
+        translate: "calc(var(--px, 0) * -12px) calc(var(--py, 0) * -7px)",
         willChange: "translate",
       }}
     >
       <div
-        className="relative -translate-x-[10%] select-none sm:-translate-x-[7%]"
+        className="relative select-none -scale-x-100"
         style={{
-          aspectRatio: "1214 / 640",
-          height: "clamp(270px, min(58svh, 88vw), 660px)",
+          aspectRatio: "919 / 743",
+          height: "clamp(240px, min(52svh, 70vw), 540px)",
           width: "auto",
         }}
       >
-        {/* Subtle optical VR glass gleam, holographic sightline & robot signal pulse */}
+        {/* Exact DOM coordinate marker on the VR visor glass read by WebGL2 shader */}
+        <span
+          data-visor-anchor="true"
+          aria-hidden="true"
+          className="pointer-events-none absolute h-px w-px"
+          style={{ left: "47.9%", top: "7.1%" }}
+        />
+
+        {/* Subtle optical flare right over the VR visor glass */}
         <svg
           aria-hidden="true"
-          viewBox="0 0 1214 640"
+          viewBox="0 0 919 743"
           className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
           fill="none"
+          style={{ zIndex: 2 }}
         >
           <defs>
-            <linearGradient id="vr-sight-grad" x1="484" y1="46" x2="860" y2="-240" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#ff9cd8" stopOpacity="0.42" />
-              <stop offset="52%" stopColor="#818cf8" stopOpacity="0.2" />
-              <stop offset="100%" stopColor="#818cf8" stopOpacity="0" />
-            </linearGradient>
-            <radialGradient id="vr-visor-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#ffdeee" stopOpacity="0.88" />
-              <stop offset="42%" stopColor="#f24dcc" stopOpacity="0.44" />
-              <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-            </radialGradient>
-            <radialGradient id="robot-signal-glow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#a5b4fc" stopOpacity="0.65" />
-              <stop offset="55%" stopColor="#6366f1" stopOpacity="0.24" />
+            <radialGradient id="visor-lens-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
+              <stop offset="28%" stopColor="#ff9cd8" stopOpacity="0.68" />
+              <stop offset="65%" stopColor="#818cf8" stopOpacity="0.26" />
               <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Soft glow right on the VR glass visor (484, 46) */}
           <circle
-            cx="484"
-            cy="46"
-            r={hovered ? "28" : "20"}
-            fill="url(#vr-visor-glow)"
+            cx="440"
+            cy="53"
+            r={hovered ? "36" : "24"}
+            fill="url(#visor-lens-glow)"
             className="transition-all duration-300"
           />
 
-          {/* Soft hologram ambient glow above the mini robot's antenna (578, 217) */}
-          <circle
-            cx="578"
-            cy="217"
-            r={hovered ? "34" : "24"}
-            fill="url(#robot-signal-glow)"
-            className="transition-all duration-300"
-          />
-
-          {/* Whisper-thin multiverse gaze trajectory from VR glass diagonally up-right toward EXCEL */}
-          <line
-            x1="484"
-            y1="46"
-            x2="860"
-            y2="-240"
-            stroke="url(#vr-sight-grad)"
-            strokeWidth="1.2"
-            strokeDasharray="4 8"
-            opacity={hovered ? "0.75" : "0.28"}
-          />
-
-          {/* Interactive pulse rings emitted from both the VR visor glass and robot beacon on click */}
           {pulseKey > 0 && (
-            <>
-              <circle
-                key={`visor-${pulseKey}`}
-                cx="484"
-                cy="46"
-                r="18"
-                stroke="#ff9cd8"
-                strokeWidth="2.2"
-                className="multiverse-planet-pulse"
-              />
-              <circle
-                key={`bot-${pulseKey}`}
-                cx="578"
-                cy="217"
-                r="16"
-                stroke="#818cf8"
-                strokeWidth="2"
-                className="multiverse-planet-pulse"
-              />
-            </>
+            <circle
+              key={pulseKey}
+              cx="440"
+              cy="53"
+              r="22"
+              stroke="#ff9cd8"
+              strokeWidth="2.4"
+              className="multiverse-planet-pulse"
+            />
           )}
         </svg>
 
-        {/* Grounded cutout illustration (background removed) */}
+        {/* Grounded cutout illustration on pure-black background */}
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Activate multiverse VR vision"
+          aria-label="Flash projection beam from VR specs into EXCEL multiverse"
           onClick={() => setPulseKey((k) => k + 1)}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           className="pointer-events-auto relative block h-full w-full cursor-pointer border-0 bg-transparent p-0 focus:outline-none"
         >
           <Image
-            src={kidVrRobotRockImg}
-            alt="Explorer wearing a VR visor spec and holding a mini robot on a rocky cosmic cliff looking up into the EXCEL multiverse"
+            src={kidVrRockImg}
+            alt="Explorer standing on a rocky cliff on the right holding a miniature robot and projecting the EXCEL multiverse from his VR glasses"
             priority
             fill
-            sizes="(max-width: 768px) 150vw, 1250px"
-            className="object-contain object-bottom drop-shadow-[0_-14px_34px_rgba(242,77,204,0.12)]"
+            sizes="(max-width: 768px) 92vw, 680px"
+            className="object-contain object-bottom"
           />
         </button>
 
-        {/* Seamless pure-black bottom edge feather */}
+        {/* Pure black bottom edge feather */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[7%]"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[6%]"
           style={{
             background: "linear-gradient(to top, #000000 18%, rgba(0,0,0,0) 100%)",
           }}

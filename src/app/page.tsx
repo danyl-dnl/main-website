@@ -2,9 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import Navbar, { type SectionId } from "../components/navbar";
 import ExcelWordmark from "./excel-wordmark";
-import { MultiversePlanets } from "@/components/home/multiverse-elements";
-import AmbientParticles from "@/components/home/ambient-particles";
 import TelescopeExplorer from "@/components/home/telescope-explorer";
+import ExcelWorldView from "@/components/home/excel-world-view";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
 import Competitions from "@/components/competitions/competitions";
 import Events from "@/components/events/events";
@@ -12,7 +11,7 @@ import Schedule from "@/components/schedule/schedule";
 
 
 const CONFIG = {
-  exposure: 1.12,
+  exposure: 1.15,
   maxDpr: 1.5,
   mobileMaxDpr: 1.25,
 };
@@ -32,7 +31,10 @@ uniform float uExposure;
 uniform float uCloudMotion;
 uniform float uCloudAnimate;
 uniform vec2  uPointer;
+uniform vec2  uWorldCenter;
+uniform vec2  uVisorUv;
 uniform float uFly;
+uniform float uWarp;
 uniform vec3  uPulse;
 
 out vec4 outColor;
@@ -82,90 +84,257 @@ float ridged(vec2 p) {
   return v;
 }
 
+// Ray-traced 3D shaded planet sphere (rgb + solid sphere occlusion in .a)
+vec4 render3DPlanet(
+  vec2 fragSp,
+  vec2 centerOffset,
+  float radius,
+  vec3 lightDir,
+  vec3 cHighlight,
+  vec3 cMid,
+  vec3 cRim,
+  float timeSpin,
+  bool hasRing
+) {
+  vec2 d = (fragSp - centerOffset) / radius;
+  float r2 = dot(d, d);
+  vec3 outC = vec3(0.0);
+  float occ = 0.0;
+
+  // Outer atmospheric scatter halo
+  float outerHalo = exp(-max(sqrt(max(r2, 0.0001)) - 1.0, 0.0) * 4.2) * (1.0 - smoothstep(1.0, 2.2, sqrt(max(r2, 0.0001))));
+  outC += mix(cMid, cRim, 0.55) * outerHalo * 0.24;
+
+  // 3D inclined planetary ring plane
+  float ringAlphaBack = 0.0;
+  float ringAlphaFront = 0.0;
+  vec3 ringCol = vec3(0.0);
+  if (hasRing) {
+    float ca = cos(-0.34), sa = sin(-0.34);
+    vec2 rotD = vec2(d.x * ca - d.y * sa, d.x * sa + d.y * ca);
+    vec2 rp = vec2(rotD.x, rotD.y / 0.26);
+    float rr = length(rp);
+    if (rr > 1.30 && rr < 2.25) {
+      float band1 = exp(-pow((rr - 1.62) / 0.16, 2.0));
+      float band2 = exp(-pow((rr - 1.98) / 0.09, 2.0)) * 0.72;
+      float gap   = 1.0 - 0.85 * exp(-pow((rr - 1.82) / 0.035, 2.0));
+      float rFade = smoothstep(1.30, 1.38, rr) * (1.0 - smoothstep(2.12, 2.25, rr));
+      float dens  = (band1 + band2) * gap * rFade;
+      ringCol = mix(cMid, cHighlight, smoothstep(1.4, 2.1, rr));
+      if (rp.y < 0.0) ringAlphaFront = dens * 0.82;
+      else ringAlphaBack = dens * 0.45;
+    }
+  }
+
+  if (ringAlphaBack > 0.001 && r2 >= 1.0) {
+    outC += ringCol * ringAlphaBack;
+  }
+
+  if (r2 < 1.0) {
+    float nz = sqrt(max(0.0, 1.0 - r2));
+    vec3 N = normalize(vec3(d.x, d.y, nz));
+    float lon = atan(N.x, N.z) + timeSpin;
+    float lat = asin(clamp(N.y, -1.0, 1.0));
+
+    float bandNoise = fbm(vec2(lon * 1.9, lat * 7.5 + sin(lon * 2.0) * 0.12));
+    float detail = fbm3(vec2(lon * 3.8, lat * 12.0));
+    vec3 surfCol = mix(cMid * 0.45, cHighlight, smoothstep(0.32, 0.74, bandNoise * 0.72 + detail * 0.28));
+
+    float diff = smoothstep(-0.15, 0.92, dot(N, normalize(lightDir)));
+    float fresnel = pow(1.0 - nz, 3.2);
+    vec3 planetShaded = surfCol * (0.04 + 0.96 * diff) + cRim * fresnel * (0.35 + 0.65 * diff);
+    outC = planetShaded;
+    occ = smoothstep(1.0, 0.94, r2);
+  }
+
+  if (ringAlphaFront > 0.001) {
+    outC = mix(outC, ringCol, ringAlphaFront * 0.88);
+  }
+
+  return vec4(outC, occ);
+}
+
 void main() {
   vec2 frag = gl_FragCoord.xy;
   vec2 uv = frag / uRes;
   float aspect = uRes.x / uRes.y;
   float ct = uCloudMotion;
 
-  // Plain pure-black (#000000) background with moving volumetric clouds in
-  // exact Competitions pink (#f24dcc, #ff9cd8, #d98ab4) & Events blue (#6366f1, #818cf8, #a5b4fc)
-  vec3 col = vec3(0.0);
-
+  // Exact Competitions pink & Events indigo-blue palette
   vec3 compPink    = vec3(0.95, 0.30, 0.80); // #f24dcc
-  vec3 compMauve   = vec3(0.85, 0.54, 0.71); // #d98ab4
   vec3 compSoft    = vec3(1.00, 0.61, 0.85); // #ff9cd8
+  vec3 compWhite   = vec3(1.00, 0.87, 0.95); // #ffdeee
   vec3 eventBlue   = vec3(0.39, 0.40, 0.95); // #6366f1
   vec3 eventPeriw  = vec3(0.51, 0.55, 0.97); // #818cf8
-  vec3 eventViolet = vec3(0.49, 0.38, 0.88); // #7c60e0
 
-  float flyScale = mix(1.24, 1.0, clamp(uFly, 0.0, 1.0));
-  vec2 p = ((uv - 0.5) * vec2(aspect, 1.0) + uPointer * vec2(0.035, 0.02)) * flyScale;
-  float rCenter = length(p);
+  // Start with pure plain black (#000000) everywhere
+  vec3 col = vec3(0.0);
 
-  // Subtle interactive breeze ripple around pointer
-  vec2 cursorUv = vec2(uPointer.x * 0.5 + 0.5, 0.5 - uPointer.y * 0.5);
-  vec2 cDelta = (uv - cursorUv) * vec2(aspect, 1.0);
-  float breeze = exp(-dot(cDelta, cDelta) * 5.0) * uCloudAnimate;
+  vec2 wc = uWorldCenter + uPointer * vec2(0.015, 0.010);
+  float flyScale = mix(1.22, 1.0, clamp(uFly, 0.0, 1.0)) * (1.0 - clamp(uWarp, 0.0, 1.0) * 0.44);
+  vec2 pW = (uv - wc) * vec2(aspect, 1.0) * flyScale;
+  float rWorld = length(pW);
 
-  // Dual opposing wind velocities so clouds visibly billow & drift in motion
-  vec2 drift1 = vec2(ct * 0.055, -ct * 0.020) * uCloudAnimate;
-  vec2 drift2 = vec2(-ct * 0.036, ct * 0.026) * uCloudAnimate;
-  vec2 q = p * 2.05 - cDelta * breeze * 0.38;
+  // Pure plain black (#000000) across the right side where the kid stands;
+  // rich gradient multiverse colors kept strictly on the left side behind EXCEL
+  vec2 kidCorner = vec2(clamp(uVisorUv.x + 0.04, 0.68, 0.96), clamp(uVisorUv.y - 0.14, 0.0, 0.44));
+  vec2 dKid = (uv - kidCorner) * vec2(aspect, 1.0);
+  float kidRadX = aspect > 1.05 ? 0.68 : 0.72;
+  float kidRadY = aspect > 1.05 ? 0.60 : 0.42;
+  float kidDist = length(vec2(dKid.x / kidRadX, dKid.y / kidRadY));
+  float kidMask = smoothstep(0.66, 1.28, kidDist);
+  float rightSideBlack = aspect > 1.05
+    ? (1.0 - smoothstep(0.49, 0.73, uv.x - (uv.y - 0.42) * 0.10))
+    : smoothstep(0.32, 0.56, uv.y);
+  float outerMask = kidMask * rightSideBlack;
+  float universeMask = mix(outerMask, 1.0, smoothstep(0.12, 0.88, clamp(uWarp, 0.0, 1.0)));
 
-  vec2 w1 = vec2(
-    fbm3(q * 1.1 + drift1 + vec2(2.3, 7.1)),
-    fbm3(q * 1.1 + drift2 + vec2(9.4, 1.6))
-  ) - 0.5;
-  vec2 w2 = vec2(
-    fbm(q * 1.9 + w1 * 1.6 - drift2 * 1.1 + vec2(4.1, 6.2)),
-    fbm(q * 1.9 + w1 * 1.6 + drift1 * 1.1 + vec2(5.7, 3.3))
-  ) - 0.5;
+  /* ================= 1. PROJECTION RAYS FROM KID'S SPECS -> EXCEL WORDMARK ================= */
+  {
+    vec2 axis = wc - uVisorUv;
+    vec2 axisAsp = axis * vec2(aspect, 1.0);
+    float beamLen = max(length(axisAsp), 0.001);
+    vec2 dir = axisAsp / beamLen;
+    vec2 ortho = vec2(-dir.y, dir.x);
 
-  float billow = fbm(q * 1.55 + w1 * 1.85 + drift1 * 0.9);
-  float wisps  = ridged(q * 2.25 + w2 * 1.95 - drift2 * 0.85);
-  float detail = fbm3(q * 3.8 + w2 * 1.2 + vec2(ct * 0.07, -ct * 0.03) * uCloudAnimate);
+    vec2 toFrag = (uv - uVisorUv) * vec2(aspect, 1.0);
+    float along = dot(toFrag, dir);
+    float perp  = dot(toFrag, ortho);
 
-  // Sweeping cosmic cloud banks floating in outer space above the bottom rock horizon
-  float cloudLeftTop   = exp(-dot((p - vec2(-0.62,  0.26)) / vec2(0.50, 0.24), (p - vec2(-0.62,  0.26)) / vec2(0.50, 0.24)));
-  float cloudLeftBot   = exp(-dot((p - vec2(-0.52, -0.08)) / vec2(0.52, 0.23), (p - vec2(-0.52, -0.08)) / vec2(0.52, 0.23)));
-  float cloudRightTop  = exp(-dot((p - vec2( 0.56,  0.27)) / vec2(0.52, 0.24), (p - vec2( 0.56,  0.27)) / vec2(0.52, 0.24)));
-  float cloudRightBot  = exp(-dot((p - vec2( 0.54, -0.09)) / vec2(0.48, 0.22), (p - vec2( 0.54, -0.09)) / vec2(0.48, 0.22)));
-  float horizonClear   = smoothstep(0.06, 0.26, uv.y);
-  float centerGap      = smoothstep(0.16, 0.44, rCenter);
+    if (along > -0.015 && along < beamLen * 1.38) {
+      float tBeam = clamp(along / beamLen, 0.0, 1.38);
+      // Narrow bright apex right at his specs fanning directly onto EXCEL
+      float halfW = mix(0.010, 0.34, clamp(tBeam, 0.0, 1.20));
+      float coneEdge = exp(-pow(perp / max(halfW, 0.001), 2.0));
+      float originMask = smoothstep(-0.008, 0.032, along);
+      float farFade = 1.0 - smoothstep(0.86, 1.34, tBeam);
 
-  float bankMask = clamp(
-    (cloudLeftTop * 0.85 + cloudLeftBot * 0.90 + cloudRightTop * 0.95 + cloudRightBot * 0.85) * (0.28 + 0.72 * centerGap) * horizonClear,
-    0.0,
-    1.25
-  );
+      // True angular light rays radiating straight outward from specs lens -> EXCEL
+      float fanCoord = perp / max(along + 0.04, 0.04);
+      float raysFine = pow(0.5 + 0.5 * sin(fanCoord * 46.0 + noise(vec2(fanCoord * 12.0, along * 1.4 - ct * 0.4)) * 2.2), 2.2);
+      float raysCoarse = 0.62 + 0.38 * fbm3(vec2(fanCoord * 18.0, along * 2.8 - ct * 0.9));
+      float specPulse = 0.72 + 0.28 * pow(0.5 + 0.5 * sin(along * 12.0 - ct * 2.8), 2.0);
+      float nearSpecsBoost = 0.52 + 0.85 * exp(-along * 4.5);
 
-  float rawCloud = (billow * 0.70 + wisps * 0.38 + detail * 0.16 - 0.34) * bankMask;
-  float density  = smoothstep(0.06, 0.58, rawCloud);
-  float rimWisp  = pow(max(wisps, 0.0), 2.5) * bankMask;
+      float clickSurge = 1.0;
+      if (uPulse.z >= 0.0 && uPulse.z < 1.2) {
+        float pulseFront = exp(-pow((tBeam - uPulse.z * 1.35) / 0.14, 2.0));
+        clickSurge += pulseFront * 1.65 * (1.0 - smoothstep(0.0, 1.2, uPulse.z));
+      }
 
-  // Color balance: pink-dominated clouds on left, blue-indigo clouds on right, with interweaving wisps
-  float hueSplit = clamp(
-    0.5 + p.x * 0.42 + (fbm3(q * 1.15 + w1 * 1.2) - 0.5) * 0.85,
-    0.0,
-    1.0
-  );
-  vec3 pinkShade = mix(compMauve * 0.72, mix(compPink, compSoft, 0.38), smoothstep(0.28, 0.78, billow));
-  vec3 blueShade = mix(eventViolet * 0.75, mix(eventBlue, eventPeriw, 0.48), smoothstep(0.28, 0.78, detail));
-  vec3 cloudCol  = mix(pinkShade, blueShade, hueSplit);
+      vec3 beamTint = mix(compSoft, mix(compPink, eventPeriw, 0.55), smoothstep(0.12, 0.95, tBeam));
+      float beamLum = coneEdge * originMask * farFade * (0.28 + 0.48 * raysFine) * raysCoarse * specPulse * nearSpecsBoost * clickSurge;
+      col += beamTint * beamLum * 0.62 * (1.0 - smoothstep(0.0, 0.65, clamp(uWarp, 0.0, 1.0)));
+    }
+  }
 
-  col += cloudCol * density * 0.72;
-  col += mix(compSoft, eventPeriw, hueSplit) * rimWisp * 0.26;
+  /* ================= 2. VAST 3D MULTIVERSE UNIVERSE OF EXCEL ================= */
+  if (universeMask > 0.001) {
+    // Sweeping cosmic Milky Way rift stretching diagonally from bottom-left across EXCEL to top-left/center
+    vec2 drift1 = vec2(ct * 0.052, -ct * 0.022) * uCloudAnimate;
+    vec2 drift2 = vec2(-ct * 0.034, ct * 0.026) * uCloudAnimate;
+    vec2 uP = (uv - vec2(aspect > 1.05 ? 0.30 : 0.50, 0.50)) * vec2(aspect, 1.0) * flyScale + uPointer * vec2(0.022, 0.014);
 
-  // Interactive click wave rippling through space/clouds
-  if (uPulse.z >= 0.0 && uPulse.z < 1.5) {
-    vec2 cp = (vec2(uPulse.x, uPulse.y) - 0.5) * vec2(aspect, 1.0);
-    float dWave = length(p - cp);
-    float waveR = uPulse.z * 0.85;
-    float ringProfile = exp(-pow((dWave - waveR) / 0.055, 2.0));
-    float fade = (1.0 - smoothstep(0.0, 1.5, uPulse.z)) * smoothstep(0.0, 0.05, uPulse.z);
-    vec3 waveCol = mix(compPink, eventPeriw, 0.5 + 0.5 * sin(dWave * 8.0));
-    col += waveCol * ringProfile * fade * (0.14 + 0.55 * density);
+    vec2 w1 = vec2(
+      fbm3(uP * 2.2 + drift1 + vec2(1.4, 6.2)),
+      fbm3(uP * 2.2 + drift2 + vec2(8.1, 2.7))
+    ) - 0.5;
+    vec2 w2 = vec2(
+      fbm(uP * 3.6 + w1 * 1.7 - drift2 + vec2(4.2, 5.1)),
+      fbm(uP * 3.6 + w1 * 1.7 + drift1 + vec2(7.3, 1.9))
+    ) - 0.5;
+
+    float neb = fbm(uP * 2.6 + w1 * 1.85 + drift1);
+    float wisp = ridged(uP * 3.8 + w2 * 1.95 - drift2);
+    float fineDust = fbm3(uP * 6.5 + w2 * 1.3);
+
+    // Sweeping full-height cosmic cloud lanes across top-left, mid-left, bottom-left, and upper canopy
+    float bandDiag = exp(-pow((uP.y - uP.x * 0.52 + (w1.y) * 0.25) / 0.34, 2.0));
+    float topCanopy = exp(-pow((uP.y - 0.34) / 0.28, 2.0));
+    float lowLeftArm = exp(-pow((uP.y + 0.30) / 0.28, 2.0)) * smoothstep(0.25, -0.55, uP.x);
+    float cosmicDensity = clamp(bandDiag * 0.85 + topCanopy * 0.62 + lowLeftArm * 0.72 + 0.16, 0.0, 1.2);
+    float centerCalm = 0.42 + 0.58 * smoothstep(0.10, 0.34, rWorld);
+
+    float hueShift = clamp(0.48 + uP.x * 0.72 + (neb - 0.5) * 0.85, 0.0, 1.0);
+    vec3 nebulaCol = mix(compPink, eventBlue, hueShift);
+    vec3 highlightCol = mix(compSoft, eventPeriw, clamp(wisp * 0.6 + hueShift * 0.5, 0.0, 1.0));
+
+    vec3 uniCol = nebulaCol * smoothstep(0.28, 0.76, neb) * cosmicDensity * centerCalm * 0.56;
+    uniCol += highlightCol * pow(max(wisp, 0.0), 2.4) * cosmicDensity * 0.28;
+    uniCol += mix(compWhite, eventPeriw, 0.5) * smoothstep(0.55, 0.88, fineDust) * bandDiag * 0.16;
+
+    // Hero tilted Spiral Galaxy centered behind EXCEL
+    vec2 tiltP = pW;
+    float tiltAngle = 0.34 + uPointer.y * 0.08;
+    vec2 galPlane = vec2(
+      tiltP.x * cos(-tiltAngle) - tiltP.y * sin(-tiltAngle),
+      (tiltP.x * sin(-tiltAngle) + tiltP.y * cos(-tiltAngle)) * 2.05
+    );
+    float galR = length(galPlane);
+    float galAng = atan(galPlane.y, galPlane.x);
+    float swirlAngle = galAng + 4.4 * log(max(galR, 0.04)) - ct * 0.24 * uCloudAnimate;
+    float arms = 0.5 + 0.5 * cos(swirlAngle * 2.0);
+    float fineArms = ridged(vec2(galR * 6.5 - ct * 0.15 * uCloudAnimate, sin(swirlAngle) * 2.0));
+    float galFalloff = exp(-galR * galR / 0.13) * (0.28 + 0.72 * arms);
+    uniCol += mix(compPink, eventBlue, clamp(0.45 + pW.x * 1.1, 0.0, 1.0)) * (galFalloff * 0.46 + fineArms * exp(-galR * 3.8) * 0.24);
+
+    // Distant second Spiral Galaxy in the upper-left deep universe
+    vec2 g2Origin = vec2(aspect > 1.05 ? -0.42 : -0.32, 0.29) + uPointer * vec2(0.010, 0.007);
+    vec2 g2Diff = uP - g2Origin;
+    float g2A = -0.45;
+    vec2 g2Plane = vec2(
+      g2Diff.x * cos(g2A) - g2Diff.y * sin(g2A),
+      (g2Diff.x * sin(g2A) + g2Diff.y * cos(g2A)) * 1.85
+    );
+    float g2R = length(g2Plane);
+    float g2Swirl = atan(g2Plane.y, g2Plane.x) - 3.8 * log(max(g2R, 0.03)) + ct * 0.18 * uCloudAnimate;
+    float g2Arms = 0.4 + 0.6 * cos(g2Swirl * 2.0);
+    uniCol += mix(eventPeriw, compSoft, exp(-g2R * 5.0)) * exp(-g2R * g2R / 0.035) * g2Arms * 0.68;
+
+    // Subtle 3D orbital portal glow directly cradling the EXCEL wordmark (not isolating the rest of space)
+    float rimD = (rWorld - 0.36) / 0.055;
+    float portalGlow = exp(-rimD * rimD) * (0.35 + 0.65 * wisp);
+    uniCol += mix(compSoft, eventPeriw, 0.5 + 0.5 * sin(galAng + ct * 0.35)) * portalGlow * 0.18;
+
+    // Three ray-shaded 3D planets spanning top-left, bottom-left, and upper-center cosmos
+    vec4 p1 = render3DPlanet(
+      uP,
+      vec2(aspect > 1.05 ? -0.40 : -0.34, aspect > 1.05 ? -0.20 : 0.28) + uPointer * vec2(0.022, 0.014),
+      0.115,
+      vec3(0.75, 0.30, 0.65),
+      compWhite,
+      compPink,
+      eventPeriw,
+      ct * 0.18 * uCloudAnimate,
+      true
+    );
+    vec4 p2 = render3DPlanet(
+      uP,
+      vec2(aspect > 1.05 ? 0.22 : 0.34, 0.28) + uPointer * vec2(0.016, 0.010),
+      0.072,
+      vec3(-0.72, 0.42, 0.60),
+      compSoft,
+      eventBlue,
+      compPink,
+      -ct * 0.22 * uCloudAnimate,
+      false
+    );
+    vec4 p3 = render3DPlanet(
+      uP,
+      vec2(aspect > 1.05 ? -0.20 : -0.18, aspect > 1.05 ? 0.32 : -0.08) + uPointer * vec2(0.012, 0.008),
+      0.048,
+      vec3(0.68, -0.32, 0.65),
+      compWhite,
+      eventPeriw,
+      compPink,
+      ct * 0.14 * uCloudAnimate,
+      false
+    );
+
+    float totalOcc = clamp(p1.a + p2.a + p3.a, 0.0, 1.0);
+    uniCol = uniCol * (1.0 - totalOcc * 0.88) + (p1.rgb + p2.rgb + p3.rgb) * 0.94;
+    float insideDim = mix(1.0, 0.52, smoothstep(0.35, 1.0, clamp(uWarp, 0.0, 1.0)));
+    col += uniCol * universeMask * insideDim;
   }
 
   col = vec3(1.0) - exp(-col * uExposure);
@@ -220,6 +389,56 @@ export default function Page() {
   const resumeLoopRef = useRef<(() => void) | null>(null);
   const [layout, setLayout] = useState<SceneLayout>("desktop");
   const [activeSection, setActiveSection] = useState<SectionId>("home");
+  const [worldState, setWorldState] = useState<"outside" | "entering" | "inside">("outside");
+  const warpTargetRef = useRef(0);
+  const warpCurrentRef = useRef(0);
+  const enterTimerRef = useRef<number | null>(null);
+
+  const navigateTo = (section: SectionId) => {
+    if (section === "home" && enterTimerRef.current !== null) {
+      window.clearTimeout(enterTimerRef.current);
+      enterTimerRef.current = null;
+    }
+    if (section === "home") {
+      setWorldState("outside");
+      warpTargetRef.current = 0;
+    }
+    setActiveSection(section);
+    window.history.replaceState(null, "", `#${section}`);
+  };
+
+  const enterExcelWorld = () => {
+    if (worldState !== "outside") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      warpTargetRef.current = 1;
+      warpCurrentRef.current = 1;
+      setWorldState("inside");
+      return;
+    }
+    setWorldState("entering");
+    warpTargetRef.current = 1;
+    enterTimerRef.current = window.setTimeout(() => {
+      setWorldState("inside");
+      enterTimerRef.current = null;
+    }, 850);
+  };
+
+  const exitExcelWorld = () => {
+    if (enterTimerRef.current !== null) {
+      window.clearTimeout(enterTimerRef.current);
+      enterTimerRef.current = null;
+    }
+    warpTargetRef.current = 0;
+    setWorldState("outside");
+  };
+
+  useEffect(() => {
+    return () => {
+      if (enterTimerRef.current !== null) {
+        window.clearTimeout(enterTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const syncFromHash = () => {
@@ -277,12 +496,18 @@ export default function Page() {
     const uCloudMotion = gl.getUniformLocation(prog, "uCloudMotion");
     const uCloudAnimate = gl.getUniformLocation(prog, "uCloudAnimate");
     const uPointer = gl.getUniformLocation(prog, "uPointer");
+    const uWorldCenter = gl.getUniformLocation(prog, "uWorldCenter");
+    const uVisorUv = gl.getUniformLocation(prog, "uVisorUv");
     const uFly = gl.getUniformLocation(prog, "uFly");
+    const uWarp = gl.getUniformLocation(prog, "uWarp");
     const uPulse = gl.getUniformLocation(prog, "uPulse");
     const uExposure = gl.getUniformLocation(prog, "uExposure");
     gl.uniform1f(uExposure, CONFIG.exposure);
     gl.uniform2f(uPointer, 0, 0);
+    gl.uniform2f(uWorldCenter, 0.34, 0.54);
+    gl.uniform2f(uVisorUv, 0.80, 0.42);
     gl.uniform1f(uFly, 1);
+    gl.uniform1f(uWarp, 0);
     gl.uniform3f(uPulse, 0.5, 0.2, -1.0);
 
     let alive = true;
@@ -325,6 +550,31 @@ export default function Page() {
         stageEl.style.setProperty("--py", smoothPointer.y.toFixed(4));
       }
 
+      const vw = Math.max(window.innerWidth, 1);
+      const vh = Math.max(window.innerHeight, 1);
+
+      let worldCx = vw >= 1024 ? 0.33 : 0.50;
+      let worldCy = vw >= 1024 ? 0.57 : 0.71;
+      const wordmarkEl = stageEl?.querySelector<HTMLElement>(".scene-wordmark");
+      if (wordmarkEl) {
+        const r = wordmarkEl.getBoundingClientRect();
+        if (r.width > 10) {
+          worldCx = (r.left + r.width * 0.5) / vw;
+          worldCy = 1 - (r.top + r.height * 0.5) / vh;
+        }
+      }
+
+      let visorX = 0.80;
+      let visorY = 0.42;
+      const visorEl = mainEl?.querySelector<HTMLElement>("[data-visor-anchor='true']");
+      if (visorEl) {
+        const vr = visorEl.getBoundingClientRect();
+        if (vr.top !== 0 || vr.left !== 0) {
+          visorX = vr.left / vw;
+          visorY = 1 - vr.top / vh;
+        }
+      }
+
       let flyVal = 1.0;
       let exposureVal = CONFIG.exposure;
       if (!reducedMotion) {
@@ -334,14 +584,19 @@ export default function Page() {
         exposureVal = CONFIG.exposure * (0.55 + 0.45 * flyVal + surge);
       }
 
+      warpCurrentRef.current += (warpTargetRef.current - warpCurrentRef.current) * 0.085;
+
       const pulseAge = pulseState.start > 0 ? (now - pulseState.start) * 0.001 : -1.0;
 
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uCloudMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudAnimate, reducedMotion ? 0.0 : 1.0);
       gl.uniform2f(uPointer, smoothPointer.x, smoothPointer.y);
+      gl.uniform2f(uWorldCenter, worldCx, worldCy);
+      gl.uniform2f(uVisorUv, visorX, visorY);
       gl.uniform1f(uFly, flyVal);
-      gl.uniform3f(uPulse, pulseState.x, pulseState.y, pulseAge >= 0 && pulseAge < 1.55 ? pulseAge : -1.0);
+      gl.uniform1f(uWarp, warpCurrentRef.current);
+      gl.uniform3f(uPulse, pulseState.x, pulseState.y, pulseAge >= 0 && pulseAge < 1.25 ? pulseAge : -1.0);
       gl.uniform1f(uExposure, exposureVal);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
@@ -382,7 +637,7 @@ export default function Page() {
     const onPointerDown = (event: PointerEvent) => {
       if (!isHomeActiveRef.current || reducedMotion) return;
       const target = event.target as HTMLElement | null;
-      if (target?.closest("a, button, nav, [role='dialog']")) return;
+      if (target?.closest("a, nav, [role='dialog']")) return;
       pulseState.x = Math.max(0, Math.min(1, event.clientX / Math.max(window.innerWidth, 1)));
       pulseState.y = Math.max(0, Math.min(1, 1 - event.clientY / Math.max(window.innerHeight, 1)));
       pulseState.start = performance.now();
@@ -390,6 +645,7 @@ export default function Page() {
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerleave", onPointerLeave);
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
+
     const onMotionChange = (ev: MediaQueryListEvent) => {
       reducedMotion = forceFrozenFrame || ev.matches;
       draw();
@@ -484,28 +740,82 @@ export default function Page() {
             }}
           />
         </div>
-        <AmbientParticles active={activeSection === "home"} />
-        <MultiversePlanets active={activeSection === "home"} />
-        <TelescopeExplorer active={activeSection === "home"} />
-        <div
-          ref={stageRef}
-          className="scene-stage pointer-events-none fixed"
-          data-layout={layout}
-          style={{ zIndex: 10 }}
-        >
-          <ExcelWordmark />
-        </div>
+      
+        {worldState !== "inside" && (
+          <TelescopeExplorer
+            active={activeSection === "home"}
+            entering={worldState === "entering"}
+          />
+        )}
+        {activeSection === "home" && worldState !== "inside" && (
+          <div
+            ref={stageRef}
+            className={`scene-stage pointer-events-none fixed transition-opacity duration-700 ${
+              worldState === "entering" ? "opacity-0 blur-sm" : "opacity-100"
+            }`}
+            data-layout={layout}
+            style={{ zIndex: 10 }}
+          >
+            <ExcelWordmark />
+
+            <div className="excel-explore-wrap pointer-events-auto">
+              <button
+                type="button"
+                onClick={enterExcelWorld}
+                className="group relative inline-flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border px-6 py-2.5 text-xs font-light tracking-[0.2em] text-[#ffdeee] uppercase transition-all duration-300 hover:scale-[1.04] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f24dcc] sm:px-7 sm:py-3 sm:text-sm"
+                style={{
+                  background:
+                    "linear-gradient(135deg, rgba(16, 8, 28, 0.82), rgba(10, 6, 20, 0.90)) padding-box, linear-gradient(110deg, rgba(242, 77, 204, 0.72), rgba(129, 140, 248, 0.75)) border-box",
+                  borderColor: "transparent",
+                  boxShadow:
+                    "0 0 28px rgba(242, 77, 204, 0.28), 0 0 42px rgba(99, 102, 241, 0.20), inset 0 1px 0 rgba(255, 222, 238, 0.20)",
+                  backdropFilter: "blur(14px)",
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-2 w-2 rounded-full bg-[#f24dcc] shadow-[0_0_10px_#f24dcc] transition-transform duration-300 group-hover:scale-125"
+                />
+                <span className="whitespace-nowrap">Explore Excel World</span>
+                <span
+                  aria-hidden="true"
+                  className="inline-block text-[#a5b4fc] transition-transform duration-300 group-hover:translate-x-1"
+                >
+                  &rarr;
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
       </main>
-    
+
+      {/* VR Specs POV Entry Lens Frame during dive animation */}
+      {activeSection === "home" && worldState === "entering" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center"
+        >
+          <div
+            className="h-[92svh] w-[94vw] rounded-[42px] border border-[#f24dcc]/40 transition-all duration-700"
+            style={{
+              boxShadow:
+                "inset 0 0 90px rgba(242, 77, 204, 0.26), inset 0 0 140px rgba(99, 102, 241, 0.24)",
+            }}
+          />
+        </div>
+      )}
+
+      {activeSection === "home" && worldState === "inside" && (
+        <ExcelWorldView onExit={exitExcelWorld} onNavigate={navigateTo} />
+      )}
+
       <Navbar
         layout={layout}
         activeSection={activeSection}
-        onNavigate={(section) => {
-          setActiveSection(section);
-          window.history.replaceState(null, "", `#${section}`);
-        }}
+        onNavigate={navigateTo}
       />
-      {activeSection === "home" && (
+
+      {activeSection === "home" && worldState !== "inside" && (
         <section
           id="home"
           aria-labelledby="home-heading"

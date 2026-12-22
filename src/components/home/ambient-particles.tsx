@@ -2,16 +2,18 @@
 
 import { useEffect, useRef } from "react";
 
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
+interface DeepStar {
+  /** Normalized position across the universe field (0..1). */
+  nx: number;
+  ny: number;
+  depth: number;
   size: number;
+  color: string;
   alpha: number;
   phase: number;
   twinkleSpeed: number;
-  color: string;
+  driftVx: number;
+  driftVy: number;
   isStar: boolean;
 }
 
@@ -38,9 +40,13 @@ interface BurstSpark {
   color: string;
 }
 
-// Exact Competitions pink (#f24dcc, #ff9cd8, #d98ab4, #ffdeee) & Events blue (#6366f1, #818cf8, #a5b4fc)
 const PALETTE = ["#ffdeee", "#ff9cd8", "#f24dcc", "#d98ab4", "#818cf8", "#6366f1", "#a5b4fc"];
 
+/**
+ * Vast full-left-side 3D depth starfield & meteor shower engine.
+ * Fills the entire left and upper universe organically while carving out a calm
+ * pure-black (#000000) zone behind the explorer on the bottom-right.
+ */
 export default function AmbientParticles({ active }: { active: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -60,8 +66,9 @@ export default function AmbientParticles({ active }: { active: boolean }) {
     let dpr = 1;
     let rafId = 0;
     let alive = true;
-    let nextMeteorAt = performance.now() + 900;
-    const pointer = { x: -9999, y: -9999, vx: 0, vy: 0, active: false };
+    let nextMeteorAt = performance.now() + 600;
+    const pointer = { nx: 0, ny: 0, active: false };
+    const smoothParallax = { x: 0, y: 0 };
     const meteors: Meteor[] = [];
     const bursts: BurstSpark[] = [];
 
@@ -75,79 +82,115 @@ export default function AmbientParticles({ active }: { active: boolean }) {
     };
     resize();
 
+    const getKidDarkZone = () => {
+      const visorEl = document.querySelector<HTMLElement>("[data-visor-anchor='true']");
+      let kx = width * 0.84;
+      let ky = height * 0.72;
+      if (visorEl) {
+        const vr = visorEl.getBoundingClientRect();
+        if (vr.left !== 0 || vr.top !== 0) {
+          kx = vr.left + width * 0.04;
+          ky = vr.top + height * 0.14;
+        }
+      }
+      const rx = width >= 1024 ? width * 0.34 : width * 0.68;
+      const ry = width >= 1024 ? height * 0.56 : height * 0.44;
+      return { kx, ky, rx, ry };
+    };
+
+    const universeVisibility = (x: number, y: number, zone: ReturnType<typeof getKidDarkZone>) => {
+      const dx = (x - zone.kx) / zone.rx;
+      const dy = (y - zone.ky) / zone.ry;
+      const dist = Math.hypot(dx, dy);
+      const kidClear =
+        dist <= 0.64
+          ? 0
+          : dist >= 1.24
+            ? 1
+            : (() => {
+                const t = (dist - 0.64) / 0.60;
+                return t * t * (3 - 2 * t);
+              })();
+      if (width >= 1024) {
+        const rightLimit = width * 0.78;
+        const rightStart = width * 0.60;
+        if (x >= rightLimit) return 0;
+        if (x > rightStart) {
+          const rt = 1 - (x - rightStart) / (rightLimit - rightStart);
+          return kidClear * (rt * rt * (3 - 2 * rt));
+        }
+      }
+      return kidClear;
+    };
+
     const spawnMeteor = (fromClick?: { x: number; y: number }) => {
-      const fromRight = Math.random() > 0.35;
+      const wide = width >= 1024;
       const startX = fromClick
-        ? fromClick.x - (fromRight ? -180 : 180)
-        : fromRight
-          ? width * (0.65 + Math.random() * 0.45)
-          : width * (-0.05 + Math.random() * 0.35);
+        ? fromClick.x + (Math.random() > 0.5 ? 120 : -120)
+        : Math.random() * (wide ? width * 0.72 : width * 0.96);
       const startY = fromClick
-        ? Math.max(-40, fromClick.y - 160)
-        : -40 - Math.random() * 120;
-      const speed = 13 + Math.random() * 8;
+        ? Math.max(-20, fromClick.y - 140)
+        : -20 + Math.random() * height * (wide ? 0.42 : 0.25);
+      const speed = 12 + Math.random() * 8;
+      const fromRight = startX > width * (wide ? 0.35 : 0.5);
       const angle = fromRight
-        ? Math.PI * (0.68 + Math.random() * 0.12)
-        : Math.PI * (0.18 + Math.random() * 0.12);
+        ? Math.PI * (0.66 + Math.random() * 0.15)
+        : Math.PI * (0.17 + Math.random() * 0.15);
       const isPink = Math.random() > 0.45;
       meteors.push({
         x: startX,
         y: startY,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        length: 140 + Math.random() * 120,
+        length: 120 + Math.random() * 115,
         life: 0,
-        maxLife: 62 + Math.random() * 28,
+        maxLife: 54 + Math.random() * 24,
         color: isPink ? "#f24dcc" : "#818cf8",
-        width: 1.8 + Math.random() * 1.4,
+        width: 1.7 + Math.random() * 1.4,
       });
     };
 
-    const count = width < 640 ? 52 : 96;
-    const particles: Particle[] = Array.from({ length: count }, (_, i) => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.12,
-      vy: -(0.04 + Math.random() * 0.14),
-      size: i % 10 === 0 ? 1.6 + Math.random() * 1.6 : 0.7 + Math.random() * 1.4,
-      alpha: 0.25 + Math.random() * 0.58,
-      phase: Math.random() * Math.PI * 2,
-      twinkleSpeed: 1.0 + Math.random() * 2.4,
+    const count = width < 640 ? 150 : 280;
+    const stars: DeepStar[] = Array.from({ length: count }, (_, i) => ({
+      nx: Math.random(),
+      ny: Math.random(),
+      depth: 0.25 + Math.random() * 0.95,
+      size: i % 10 === 0 ? 1.8 + Math.random() * 1.7 : 0.65 + Math.random() * 1.45,
       color: PALETTE[i % PALETTE.length],
+      alpha: 0.28 + Math.random() * 0.68,
+      phase: Math.random() * Math.PI * 2,
+      twinkleSpeed: 0.9 + Math.random() * 2.6,
+      driftVx: -0.008 - Math.random() * 0.014,
+      driftVy: (Math.random() - 0.5) * 0.008,
       isStar: i % 10 === 0,
     }));
 
     const onPointerMove = (event: PointerEvent) => {
-      if (pointer.active) {
-        pointer.vx = Math.max(-18, Math.min(18, event.clientX - pointer.x));
-        pointer.vy = Math.max(-18, Math.min(18, event.clientY - pointer.y));
-      }
-      pointer.x = event.clientX;
-      pointer.y = event.clientY;
+      if (event.pointerType === "touch") return;
+      pointer.nx = (event.clientX / Math.max(width, 1) - 0.5) * 2;
+      pointer.ny = (event.clientY / Math.max(height, 1) - 0.5) * 2;
       pointer.active = true;
     };
     const onPointerLeave = () => {
       pointer.active = false;
-      pointer.vx = 0;
-      pointer.vy = 0;
     };
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest("a, button, nav, [role='dialog']")) return;
+      spawnMeteor({ x: event.clientX, y: event.clientY });
       const sx = event.clientX;
       const sy = event.clientY;
-      spawnMeteor({ x: sx, y: sy });
-      for (let i = 0; i < 18; i++) {
-        const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.3;
-        const speed = 1.4 + Math.random() * 3.4;
+      for (let i = 0; i < 16; i++) {
+        const angle = (Math.PI * 2 * i) / 16 + (Math.random() - 0.5) * 0.3;
+        const speed = 1.4 + Math.random() * 3.2;
         bursts.push({
           x: sx,
           y: sy,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 0.4,
-          size: 1.5 + Math.random() * 2.2,
+          vy: Math.sin(angle) * speed,
+          size: 1.4 + Math.random() * 2.1,
           life: 0,
-          maxLife: 44 + Math.random() * 24,
+          maxLife: 40 + Math.random() * 22,
           color: PALETTE[i % PALETTE.length],
         });
       }
@@ -165,73 +208,70 @@ export default function AmbientParticles({ active }: { active: boolean }) {
       ctx.translate(x, y);
       ctx.beginPath();
       ctx.moveTo(0, -r * 2.5);
-      ctx.quadraticCurveTo(r * 0.26, -r * 0.26, r * 2.5, 0);
-      ctx.quadraticCurveTo(r * 0.26, r * 0.26, 0, r * 2.5);
-      ctx.quadraticCurveTo(-r * 0.26, r * 0.26, -r * 2.5, 0);
-      ctx.quadraticCurveTo(-r * 0.26, -r * 0.26, 0, -r * 2.5);
+      ctx.quadraticCurveTo(r * 0.25, -r * 0.25, r * 2.5, 0);
+      ctx.quadraticCurveTo(r * 0.25, r * 0.25, 0, r * 2.5);
+      ctx.quadraticCurveTo(-r * 0.25, r * 0.25, -r * 2.5, 0);
+      ctx.quadraticCurveTo(-r * 0.25, -r * 0.25, 0, -r * 2.5);
       ctx.fill();
       ctx.restore();
     };
 
+    let prev = performance.now();
     const tick = (now: number) => {
       if (!alive) return;
       rafId = requestAnimationFrame(tick);
-      if (document.hidden) return;
-
-      const t = now * 0.001;
-      ctx.clearRect(0, 0, width, height);
-      ctx.globalCompositeOperation = "screen";
-      pointer.vx *= 0.88;
-      pointer.vy *= 0.88;
-
-      // Auto-spawn diagonal shooting meteors from corner to corner
-      if (now >= nextMeteorAt) {
-        spawnMeteor();
-        nextMeteorAt = now + 1900 + Math.random() * 2100;
+      if (document.hidden) {
+        prev = now;
+        return;
       }
 
-      // Render cosmic starfield & interactive drifting dust motes
-      for (const p of particles) {
-        p.x += p.vx + Math.sin(t * 0.6 + p.phase) * 0.08;
-        p.y += p.vy;
+      const dt = Math.min(0.05, (now - prev) * 0.001);
+      prev = now;
+      const t = now * 0.001;
 
-        if (pointer.active) {
-          const dx = p.x - pointer.x;
-          const dy = p.y - pointer.y;
-          const distSq = dx * dx + dy * dy;
-          const radius = 150;
-          if (distSq < radius * radius && distSq > 1) {
-            const dist = Math.sqrt(distSq);
-            const falloff = 1 - dist / radius;
-            p.x += (dx / dist) * falloff * 1.1 + pointer.vx * falloff * 0.14;
-            p.y += (dy / dist) * falloff * 1.1 + pointer.vy * falloff * 0.14;
-          }
-        }
+      ctx.clearRect(0, 0, width, height);
+      ctx.globalCompositeOperation = "screen";
 
-        if (p.y < -16) {
-          p.y = height + 12;
-          p.x = Math.random() * width;
-        }
-        if (p.x < -16) p.x = width + 12;
-        if (p.x > width + 16) p.x = -12;
+      const tx = pointer.active ? pointer.nx * 34 : Math.sin(t * 0.32) * 14;
+      const ty = pointer.active ? pointer.ny * 20 : Math.cos(t * 0.24) * 9;
+      smoothParallax.x += (tx - smoothParallax.x) * 0.06;
+      smoothParallax.y += (ty - smoothParallax.y) * 0.06;
 
-        const twinkle = 0.45 + 0.55 * Math.sin(t * p.twinkleSpeed + p.phase);
-        const a = p.alpha * twinkle;
+      const darkZone = getKidDarkZone();
 
-        if (p.isStar) {
-          drawStar(p.x, p.y, p.size, p.color, a);
+      if (now >= nextMeteorAt) {
+        spawnMeteor();
+        nextMeteorAt = now + 1150 + Math.random() * 1750;
+      }
+
+      // Render multi-depth 3D stars drifting across the entire expansive left/upper universe
+      for (const s of stars) {
+        s.nx = (s.nx + s.driftVx * s.depth * dt + 1) % 1;
+        s.ny = (s.ny + s.driftVy * s.depth * dt + 1) % 1;
+
+        const sx = s.nx * width - smoothParallax.x * s.depth;
+        const sy = s.ny * height - smoothParallax.y * s.depth;
+
+        const vis = universeVisibility(sx, sy, darkZone);
+        if (vis <= 0.01) continue;
+
+        const twinkle = 0.45 + 0.55 * Math.sin(t * s.twinkleSpeed + s.phase);
+        const a = Math.min(1, s.alpha * vis * twinkle);
+
+        if (s.isStar) {
+          drawStar(sx, sy, s.size * (0.7 + s.depth * 0.4), s.color, a);
         } else {
           ctx.save();
           ctx.globalAlpha = a;
-          ctx.fillStyle = p.color;
+          ctx.fillStyle = s.color;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.arc(sx, sy, Math.max(0.55, s.size * (0.65 + s.depth * 0.45)), 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
       }
 
-      // Render blazing corner-to-corner shooting meteors with tapered plasma tails
+      // Render corner-to-corner shooting meteors fading smoothly before reaching dark kid zone
       for (let i = meteors.length - 1; i >= 0; i--) {
         const m = meteors[i];
         m.life += 1;
@@ -241,22 +281,25 @@ export default function AmbientParticles({ active }: { active: boolean }) {
         const progress = m.life / m.maxLife;
         if (
           progress >= 1 ||
-          m.x < -300 ||
-          m.x > width + 300 ||
-          m.y > height + 300
+          m.x < -250 ||
+          m.x > width + 250 ||
+          m.y > height + 250
         ) {
           meteors.splice(i, 1);
           continue;
         }
 
+        const vis = universeVisibility(m.x, m.y, darkZone);
+        const fade = Math.sin(Math.min(1, progress) * Math.PI) * vis;
+        if (fade <= 0.01) continue;
+
         const speed = Math.hypot(m.vx, m.vy) || 1;
         const tailX = m.x - (m.vx / speed) * m.length;
         const tailY = m.y - (m.vy / speed) * m.length;
-        const fade = Math.sin(Math.min(1, progress) * Math.PI);
 
         const grad = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
         grad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * fade})`);
-        grad.addColorStop(0.18, m.color);
+        grad.addColorStop(0.2, m.color);
         grad.addColorStop(1, "rgba(0, 0, 0, 0)");
 
         ctx.save();
@@ -269,17 +312,15 @@ export default function AmbientParticles({ active }: { active: boolean }) {
         ctx.lineTo(tailX, tailY);
         ctx.stroke();
 
-        // Glowing meteor head
         ctx.fillStyle = "#ffffff";
-        ctx.shadowBlur = 16;
+        ctx.shadowBlur = 14;
         ctx.shadowColor = m.color;
         ctx.beginPath();
         ctx.arc(m.x, m.y, m.width * 1.15, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
-        // Occasional trailing ember spark
-        if (Math.random() < 0.35) {
+        if (vis > 0.25 && Math.random() < 0.35) {
           bursts.push({
             x: m.x,
             y: m.y,
@@ -287,13 +328,12 @@ export default function AmbientParticles({ active }: { active: boolean }) {
             vy: -m.vy * 0.08 + (Math.random() - 0.5) * 0.8,
             size: 1.0 + Math.random() * 1.3,
             life: 0,
-            maxLife: 18 + Math.random() * 14,
+            maxLife: 16 + Math.random() * 12,
             color: m.color,
           });
         }
       }
 
-      // Render click spark bursts & meteor ember trails
       for (let i = bursts.length - 1; i >= 0; i--) {
         const b = bursts[i];
         b.life += 1;
