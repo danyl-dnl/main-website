@@ -26,6 +26,9 @@ interface CrystalSpec {
   swayDeg: string;
   swayDur: string;
   swayDelay: string;
+  depthX: string;
+  depthY: string;
+  enterDelay: string;
 }
 
 const CRYSTALS: CrystalSpec[] = [
@@ -39,9 +42,12 @@ const CRYSTALS: CrystalSpec[] = [
     cropH: 128,
     cordX: 157,
     apexY: 132,
-    swayDeg: "0.75deg",
-    swayDur: "9.4s",
+    swayDeg: "2.8deg",
+    swayDur: "5.2s",
     swayDelay: "-1.2s",
+    depthX: "34px",
+    depthY: "18px",
+    enterDelay: "0ms",
   },
   {
     id: "C2",
@@ -53,9 +59,12 @@ const CRYSTALS: CrystalSpec[] = [
     cropH: 56,
     cordX: 329,
     apexY: 204,
-    swayDeg: "0.95deg",
-    swayDur: "7.8s",
+    swayDeg: "3.2deg",
+    swayDur: "4.6s",
     swayDelay: "-4.5s",
+    depthX: "18px",
+    depthY: "10px",
+    enterDelay: "0ms",
   },
   {
     id: "C3",
@@ -67,9 +76,12 @@ const CRYSTALS: CrystalSpec[] = [
     cropH: 52,
     cordX: 261,
     apexY: 356,
-    swayDeg: "0.65deg",
-    swayDur: "10.6s",
+    swayDeg: "2.5deg",
+    swayDur: "5.8s",
     swayDelay: "-2.8s",
+    depthX: "22px",
+    depthY: "12px",
+    enterDelay: "0ms",
   },
   {
     id: "C4",
@@ -81,9 +93,12 @@ const CRYSTALS: CrystalSpec[] = [
     cropH: 122,
     cordX: 1435,
     apexY: 236,
-    swayDeg: "0.70deg",
-    swayDur: "11.2s",
+    swayDeg: "2.7deg",
+    swayDur: "6.0s",
     swayDelay: "-6.1s",
+    depthX: "32px",
+    depthY: "16px",
+    enterDelay: "0ms",
   },
   {
     id: "C5",
@@ -95,9 +110,12 @@ const CRYSTALS: CrystalSpec[] = [
     cropH: 58,
     cordX: 1300,
     apexY: 378,
-    swayDeg: "0.85deg",
-    swayDur: "8.5s",
+    swayDeg: "3.0deg",
+    swayDur: "5.0s",
     swayDelay: "-3.4s",
+    depthX: "20px",
+    depthY: "11px",
+    enterDelay: "0ms",
   },
 ];
 
@@ -121,16 +139,19 @@ export default function Crystals() {
       >
         <style>{`
         @keyframes crystal-sway {
-          0%, 100% { transform: rotate(calc(var(--sway-deg, 0.8deg) * -1)); }
-          50% { transform: rotate(var(--sway-deg, 0.8deg)); }
+          0%, 100% { transform: rotate(calc(var(--sway-deg, 2.4deg) * -1)); }
+          50% { transform: rotate(var(--sway-deg, 2.4deg)); }
         }
         .crystal-sway {
-          animation: crystal-sway var(--sway-dur, 9s) ease-in-out var(--sway-delay, 0s) infinite;
+          animation: crystal-sway var(--sway-dur, 5.4s) ease-in-out var(--sway-delay, 0s) infinite;
+          translate: calc(var(--px, 0) * var(--depth-x, 18px)) calc(var(--py, 0) * var(--depth-y, 10px));
+          will-change: transform, translate;
         }
         @media (prefers-reduced-motion: reduce) {
           .crystal-sway {
             animation: none;
             transform: none;
+            translate: none;
           }
         }
         `}</style>
@@ -151,6 +172,9 @@ export default function Crystals() {
                   "--sway-deg": c.swayDeg,
                   "--sway-dur": c.swayDur,
                   "--sway-delay": c.swayDelay,
+                  "--depth-x": c.depthX,
+                  "--depth-y": c.depthY,
+                  "--enter-delay": c.enterDelay,
                 } as React.CSSProperties
               }
             >
@@ -221,6 +245,9 @@ export default function Crystals() {
                 "--sway-deg": crystal.swayDeg,
                 "--sway-dur": crystal.swayDur,
                 "--sway-delay": crystal.swayDelay,
+                "--depth-x": crystal.depthX,
+                "--depth-y": crystal.depthY,
+                "--enter-delay": crystal.enterDelay,
               } as React.CSSProperties & {
                 "--sway-deg": string;
                 "--sway-dur": string;

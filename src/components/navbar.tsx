@@ -162,7 +162,10 @@ export default function Navbar({
 
   return (
     <>
-      <header className="navbar-wide-header" data-layout={layout}>
+      <header
+        className="navbar-wide-header"
+        data-layout={layout}
+      >
         <nav className="excel-navbar excel-navbar-desktop" aria-label="Primary" data-site-navbar>
           <div className="excel-navbar-left"><Brand /></div>
           <div className="excel-desktop-links" aria-label="Sections">
@@ -210,7 +213,10 @@ export default function Navbar({
         </nav>
       </header>
 
-      <header className="navbar-compact-header" data-layout={layout}>
+      <header
+        className="navbar-compact-header"
+        data-layout={layout}
+      >
         <nav
           className="pointer-events-auto flex h-[60px] w-full items-center justify-between rounded-full border pl-4 pr-3 backdrop-blur-xl"
           style={{
