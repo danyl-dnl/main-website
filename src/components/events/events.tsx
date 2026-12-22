@@ -529,7 +529,7 @@ export default function Events() {
               onClick={goPrev}
               disabled={filteredEvents.length <= 1}
               aria-label="Previous event"
-              className="absolute left-3 z-40 hidden h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-indigo-400/65 hover:text-white disabled:opacity-30 sm:flex"
+              className="absolute left-1 z-40 flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-indigo-400/65 hover:text-white disabled:opacity-30 sm:left-3 sm:h-10 sm:w-10"
               style={{
                 background: "rgba(12, 10, 26, 0.85)",
                 borderColor: "rgba(199, 210, 254, 0.22)",
@@ -588,7 +588,7 @@ export default function Events() {
               onClick={goNext}
               disabled={filteredEvents.length <= 1}
               aria-label="Next event"
-              className="absolute right-4 z-40 hidden h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-indigo-400/65 hover:text-white disabled:opacity-30 sm:flex"
+              className="absolute right-1 z-40 flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-indigo-400/65 hover:text-white disabled:opacity-30 sm:right-4 sm:h-10 sm:w-10"
               style={{
                 background: "rgba(12, 10, 26, 0.85)",
                 borderColor: "rgba(199, 210, 254, 0.22)",
@@ -596,76 +596,6 @@ export default function Events() {
             >
               <svg
                 className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          </div>
-
-          {/* Pagination Dots (+ mobile prev/next controls) */}
-          <div className="mt-4 flex items-center gap-3.5 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={goPrev}
-              disabled={filteredEvents.length <= 1}
-              aria-label="Previous event"
-              className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-indigo-400/65 hover:text-white disabled:opacity-30 sm:hidden"
-              style={{
-                background: "rgba(12, 10, 26, 0.85)",
-                borderColor: "rgba(199, 210, 254, 0.22)",
-              }}
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-
-            <div className="flex items-center gap-2.5" role="tablist" aria-label="Event slides">
-              {filteredEvents.map((item, index) => {
-                const isActive = index === safeActiveIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Go to ${item.title}`}
-                    onClick={() => setActiveIndex(index)}
-                    className={`h-2 rounded-full transition-all duration-300 ${
-                      isActive
-                        ? "w-2.5 bg-indigo-400 shadow-[0_0_12px_rgba(129,140,248,0.85)]"
-                        : "w-2 bg-white/25 hover:bg-white/45"
-                    }`}
-                  />
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={goNext}
-              disabled={filteredEvents.length <= 1}
-              aria-label="Next event"
-              className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-indigo-400/65 hover:text-white disabled:opacity-30 sm:hidden"
-              style={{
-                background: "rgba(12, 10, 26, 0.85)",
-                borderColor: "rgba(199, 210, 254, 0.22)",
-              }}
-            >
-              <svg
-                className="h-3.5 w-3.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
