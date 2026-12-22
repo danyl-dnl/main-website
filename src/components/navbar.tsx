@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import excel2026Logo from "@/app/assets/logo/excel2026.png";
 import type { SceneLayout } from "../app/scene-layout";
 
 export type SectionId = "home" | "competitions" | "events" | "schedule";
@@ -22,11 +24,14 @@ const SECTION_LABELS: Record<SectionId, string> = {
 
 function Brand() {
   return (
-    <span className="excel-nav-brand" aria-label="EXCEL">
-      <svg viewBox="0 0 33 32" aria-hidden="true">
-        <path d="M16.5 0C17.2 12.2 20.6 15.3 33 16C20.6 16.7 17.2 19.8 16.5 32C15.8 19.8 12.4 16.7 0 16C12.4 15.3 15.8 12.2 16.5 0Z" />
-      </svg>
-      <span>EXCEL</span>
+    <span className="excel-nav-brand" aria-label="EXCEL 2026">
+      <Image
+        src={excel2026Logo}
+        alt="EXCEL 2026"
+        priority
+        draggable={false}
+        className="h-10 w-auto select-none object-contain sm:h-11 lg:h-9"
+      />
     </span>
   );
 }
@@ -206,55 +211,88 @@ export default function Navbar({
       </header>
 
       <header className="navbar-compact-header" data-layout={layout}>
-        <nav className={`excel-navbar excel-navbar-compact${menuOpen ? " is-open" : ""}`} aria-label="Primary" data-site-navbar>
-          <div className="excel-navbar-compact-head">
-            <div className="excel-navbar-left"><Brand /></div>
-            <div className="excel-navbar-right">
-              <MenuToggle open={menuOpen} onClick={toggle} buttonRef={compactToggleRef} controls="excel-mobile-navigation-menu" />
-            </div>
+        <nav
+          className="pointer-events-auto flex h-[60px] w-full items-center justify-between rounded-full border pl-4 pr-3 backdrop-blur-xl"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(17, 12, 20, 0.88), rgba(7, 4, 10, 0.86))",
+            borderColor: "rgba(255, 222, 238, 0.20)",
+            boxShadow:
+              "inset 0 1px 0 rgba(255, 242, 250, 0.10), 0 10px 32px rgba(35, 11, 46, 0.38)",
+          }}
+          aria-label="Primary"
+          data-site-navbar
+        >
+          <div className="flex min-w-0 items-center">
+            <Brand />
           </div>
+          <div className="flex shrink-0 items-center">
+            <MenuToggle
+              open={menuOpen}
+              onClick={toggle}
+              buttonRef={compactToggleRef}
+              controls="excel-mobile-navigation-menu"
+            />
+          </div>
+        </nav>
+
+        {menuOpen && (
           <div
             id="excel-mobile-navigation-menu"
             ref={mobileMenuRef}
-            className="excel-mobile-menu-content"
+            className="pointer-events-auto mt-2.5 max-h-[calc(100svh-98px)] w-full overflow-y-auto rounded-[22px] border p-2.5 backdrop-blur-2xl"
+            style={{
+              background:
+                "radial-gradient(ellipse at 90% 2%, rgba(196, 65, 178, 0.14), transparent 46%), linear-gradient(180deg, rgba(14, 8, 22, 0.96), rgba(8, 4, 14, 0.98))",
+              borderColor: "rgba(242, 77, 204, 0.28)",
+              boxShadow:
+                "inset 0 1px 0 rgba(255, 242, 250, 0.12), 0 24px 60px rgba(0, 0, 0, 0.78), 0 12px 36px rgba(120, 40, 160, 0.24)",
+            }}
             role="dialog"
-            aria-modal={menuOpen ? true : undefined}
+            aria-modal="true"
             aria-label="Primary navigation"
-            aria-hidden={!menuOpen}
           >
-            <nav className="excel-menu-links excel-mobile-menu-links" aria-label="Site sections">
-              {NAV_ITEMS.map(({ label, section, href }, index) =>
-                href && section ? (
+            <nav className="flex flex-col" aria-label="Site sections">
+              {NAV_ITEMS.map(({ label, section, href }, index) => {
+                const isSelected = active === label;
+                const itemClass = `relative flex min-h-[46px] items-center rounded-xl px-4 text-[13px] font-light uppercase tracking-[0.2em] transition ${
+                  index < NAV_ITEMS.length - 1
+                    ? "border-b border-white/[0.08]"
+                    : ""
+                } ${
+                  isSelected
+                    ? "bg-gradient-to-r from-[#ff6ebe]/15 to-transparent text-white"
+                    : "text-[#f0e1f5]/75 hover:bg-white/[0.04] hover:text-white"
+                }`;
+
+                return href && section ? (
                   <a
                     key={label}
                     href={href}
-                    aria-current={active === label ? "location" : undefined}
-                    className={active === label ? "is-active" : ""}
+                    aria-current={isSelected ? "location" : undefined}
+                    className={itemClass}
                     onClick={(event) => {
                       event.preventDefault();
                       selectLink(section);
                     }}
-                    style={{ "--menu-index": index } as React.CSSProperties}
                   >
-                    <span className="excel-menu-number">0{index + 1}</span>
-                    <span className="excel-menu-label">{label}</span>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                    {isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-1.5 h-5 w-[3px] rounded-full bg-gradient-to-b from-[#ffb4e1] to-[#ff5ab4] shadow-[0_0_12px_rgba(255,90,180,0.6)]"
+                      />
+                    )}
+                    <span>{label}</span>
                   </a>
                 ) : (
-                  <span
-                    key={label}
-                    className={active === label ? "is-active" : ""}
-                    style={{ "--menu-index": index } as React.CSSProperties}
-                  >
-                    <span className="excel-menu-number">0{index + 1}</span>
-                    <span className="excel-menu-label">{label}</span>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                  <span key={label} className={itemClass}>
+                    <span>{label}</span>
                   </span>
-                ),
-              )}
+                );
+              })}
             </nav>
           </div>
-        </nav>
+        )}
       </header>
 
       <div
