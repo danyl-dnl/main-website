@@ -355,7 +355,7 @@ export default function Events() {
 
       {/* Filter & Search Bar */}
       <div
-        className="relative z-40 mt-[clamp(2px,1svh,12px)] flex w-full max-w-md shrink-0 flex-row items-center justify-between gap-2 rounded-full border px-2.5 py-1 backdrop-blur-md sm:w-auto sm:max-w-none sm:gap-4 sm:px-4 sm:py-1.5"
+        className="relative z-40 mt-[clamp(22px,4svh,42px)] flex w-full max-w-md shrink-0 flex-row items-center justify-between gap-5 rounded-full border px-3.5 py-1.5 backdrop-blur-md sm:w-auto sm:max-w-none sm:gap-8 sm:px-6 sm:py-1.5"
         style={{
           fontFamily: "var(--font-josefin-sans), sans-serif",
           background: "rgba(10, 10, 26, 0.48)",
