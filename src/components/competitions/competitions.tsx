@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import petalWaveLeft from "@/app/assets/petals/left.webp";
 import petalWaveRight from "@/app/assets/petals/right.webp";
-import CompetitionModal from "./cardmodal";
+import CompetitionModal from "./competitionmodal";
 import {
   COMPETITIONS_DATA,
   type CompetitionCategory,
