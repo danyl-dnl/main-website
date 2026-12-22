@@ -123,16 +123,16 @@ function EventCard({
         opacity,
         zIndex,
         background: isCenter
-          ? "radial-gradient(ellipse 90% 42% at 50% 96%, rgba(99, 102, 241, 0.36), transparent 72%), linear-gradient(180deg, rgba(13, 11, 28, 0.96) 0%, rgba(7, 6, 16, 0.98) 65%, rgba(24, 14, 48, 0.98) 100%)"
-          : "radial-gradient(ellipse 85% 40% at 50% 96%, rgba(99, 102, 241, 0.24), transparent 72%), linear-gradient(180deg, rgba(11, 9, 24, 0.94) 0%, rgba(6, 5, 14, 0.97) 70%, rgba(19, 11, 38, 0.96) 100%)",
+          ? "radial-gradient(ellipse 90% 42% at 50% 96%, rgba(112, 78, 210, 0.36), transparent 72%), linear-gradient(180deg, rgba(16, 11, 22, 0.96) 0%, rgba(8, 5, 12, 0.98) 65%, rgba(20, 12, 32, 0.98) 100%)"
+          : "radial-gradient(ellipse 85% 40% at 50% 96%, rgba(92, 64, 178, 0.24), transparent 72%), linear-gradient(180deg, rgba(14, 9, 20, 0.94) 0%, rgba(7, 4, 11, 0.97) 70%, rgba(16, 10, 26, 0.96) 100%)",
         borderColor: isCenter
-          ? "rgba(154, 164, 255, 0.52)"
+          ? "rgba(162, 140, 240, 0.48)"
           : Math.abs(offset) === 1
-            ? "rgba(145, 152, 245, 0.30)"
-            : "rgba(138, 140, 232, 0.20)",
+            ? "rgba(150, 130, 228, 0.28)"
+            : "rgba(140, 120, 216, 0.18)",
         boxShadow: isCenter
-          ? "0 24px 70px rgba(0, 0, 0, 0.8), 0 0 34px rgba(108, 116, 255, 0.22), inset 0 1px 0 rgba(224, 231, 255, 0.16)"
-          : "0 18px 42px rgba(0, 0, 0, 0.65), 0 0 20px rgba(108, 116, 255, 0.10), inset 0 1px 0 rgba(210, 218, 255, 0.08)",
+          ? "0 24px 70px rgba(0, 0, 0, 0.8), 0 0 34px rgba(124, 96, 224, 0.18), inset 0 1px 0 rgba(226, 220, 255, 0.14)"
+          : "0 18px 42px rgba(0, 0, 0, 0.65), 0 0 20px rgba(124, 96, 224, 0.08), inset 0 1px 0 rgba(216, 210, 255, 0.07)",
       }}
     >
       <div style={{ fontFamily: "var(--font-josefin-sans), sans-serif" }}>
