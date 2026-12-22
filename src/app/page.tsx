@@ -7,6 +7,7 @@ import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
 import Competitions from "@/components/competitions/competitions";
+import Events from "@/components/events/events";
 
 const CONFIG = {
   horizon: 0.2295,
@@ -1090,6 +1091,7 @@ export default function Page() {
         </h1>
       </section>
       <Competitions />
+      <Events />
     </>
   );
 }

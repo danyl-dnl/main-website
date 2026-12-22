@@ -6,7 +6,7 @@ import type { SceneLayout } from "../app/scene-layout";
 const NAV_ITEMS: ReadonlyArray<{ label: string; href?: string }> = [
   { label: "Home", href: "#home" },
   { label: "Competitions", href: "#competitions" },
-  { label: "Events" },
+  { label: "Events", href: "#events" },
   { label: "Schedule" },
   { label: "Contact" },
 ];
@@ -66,10 +66,15 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
   useEffect(() => {
     const updateScroll = () => {
       setScrolled(window.scrollY > 12);
+      const eventsEl = document.getElementById("events");
       const compEl = document.getElementById("competitions");
-      if (compEl) {
-        const rect = compEl.getBoundingClientRect();
-        setActive(rect.top <= window.innerHeight * 0.45 ? "Competitions" : "Home");
+      const threshold = window.innerHeight * 0.45;
+      if (eventsEl && eventsEl.getBoundingClientRect().top <= threshold) {
+        setActive("Events");
+      } else if (compEl && compEl.getBoundingClientRect().top <= threshold) {
+        setActive("Competitions");
+      } else {
+        setActive("Home");
       }
     };
     updateScroll();
