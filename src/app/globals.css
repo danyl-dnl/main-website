@@ -89,7 +89,9 @@ html {
   pointer-events: none;
 }
 
-.navbar-wide-header { display: none; }
+.navbar-wide-header {
+  display: none;
+}
 .navbar-compact-header {
   top: calc(12px + env(safe-area-inset-top, 0px));
   left: calc(16px + env(safe-area-inset-left, 0px));
@@ -107,17 +109,36 @@ html {
   border: 1px solid transparent;
   border-radius: 9999px;
   background:
-    linear-gradient(180deg, rgba(17, 12, 20, 0.88), rgba(7, 4, 10, 0.86)) padding-box,
-    linear-gradient(110deg, rgba(255, 255, 255, 0.18), rgba(242, 77, 204, 0.25) 53%, rgba(255, 255, 255, 0.10)) border-box;
-  box-shadow: inset 0 1px 0 rgba(255, 242, 250, 0.10), 0 10px 32px rgba(35, 11, 46, 0.38);
+    linear-gradient(180deg, rgba(17, 12, 20, 0.88), rgba(7, 4, 10, 0.86))
+      padding-box,
+    linear-gradient(
+        110deg,
+        rgba(255, 255, 255, 0.18),
+        rgba(242, 77, 204, 0.25) 53%,
+        rgba(255, 255, 255, 0.1)
+      )
+      border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 250, 0.1),
+    0 10px 32px rgba(35, 11, 46, 0.38);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   backdrop-filter: blur(14px) saturate(140%);
   pointer-events: auto;
-  transition: height 220ms ease, background 220ms ease, box-shadow 220ms ease;
+  transition:
+    height 220ms ease,
+    background 220ms ease,
+    box-shadow 220ms ease;
 }
 
-.excel-navbar-left { min-width: 0; justify-self: start; }
-.excel-navbar-right { justify-self: end; display: flex; align-items: center; }
+.excel-navbar-left {
+  min-width: 0;
+  justify-self: start;
+}
+.excel-navbar-right {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+}
 .excel-nav-brand {
   display: inline-flex;
   align-items: center;
@@ -150,30 +171,50 @@ html {
   position: absolute;
   inset: 4px;
   content: "";
-  border: 1px solid rgba(255, 255, 255, 0.20);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 50%;
-  background: rgba(12, 8, 15, 0.20);
-  transition: background 180ms ease, border-color 180ms ease;
+  background: rgba(12, 8, 15, 0.2);
+  transition:
+    background 180ms ease,
+    border-color 180ms ease;
 }
-.excel-menu-toggle:hover:before { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.34); }
+.excel-menu-toggle:hover:before {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.34);
+}
 .excel-menu-toggle:focus-visible,
 .excel-menu-links a:focus-visible,
 .excel-nav-brand:focus-visible {
   outline: 2px solid #f3d4e5;
   outline-offset: 3px;
 }
-.excel-toggle-lines { position: relative; display: flex; width: 17px; flex-direction: column; gap: 4px; }
+.excel-toggle-lines {
+  position: relative;
+  display: flex;
+  width: 17px;
+  flex-direction: column;
+  gap: 4px;
+}
 .excel-toggle-lines span {
   display: block;
   width: 17px;
   height: 1.5px;
   border-radius: 9px;
   background: rgba(245, 239, 247, 0.92);
-  transition: transform 220ms ease, opacity 160ms ease, width 220ms ease;
+  transition:
+    transform 220ms ease,
+    opacity 160ms ease,
+    width 220ms ease;
 }
-.excel-menu-toggle.is-open .excel-toggle-lines span:first-child { transform: translateY(5.5px) rotate(45deg); }
-.excel-menu-toggle.is-open .excel-toggle-lines span:nth-child(2) { opacity: 0; }
-.excel-menu-toggle.is-open .excel-toggle-lines span:last-child { transform: translateY(-5.5px) rotate(-45deg); }
+.excel-menu-toggle.is-open .excel-toggle-lines span:first-child {
+  transform: translateY(5.5px) rotate(45deg);
+}
+.excel-menu-toggle.is-open .excel-toggle-lines span:nth-child(2) {
+  opacity: 0;
+}
+.excel-menu-toggle.is-open .excel-toggle-lines span:last-child {
+  transform: translateY(-5.5px) rotate(-45deg);
+}
 
 .excel-desktop-links {
   position: relative;
@@ -196,17 +237,27 @@ html {
   justify-content: center;
   white-space: nowrap;
   border-radius: 9999px;
-  color: rgba(255, 255, 255, 0.80);
+  color: rgba(255, 255, 255, 0.8);
   font-size: 15px;
   font-weight: 300;
   line-height: 1;
   text-decoration: none;
-  transition: color 180ms ease, text-shadow 180ms ease;
+  transition:
+    color 180ms ease,
+    text-shadow 180ms ease;
 }
 .excel-desktop-links > span:not(.excel-active-indicator).is-active,
-.excel-desktop-links a:hover { color: #fff; text-shadow: 0 0 12px rgba(255, 190, 228, 0.48); }
-.excel-desktop-links a:focus-visible { outline: 2px solid #f3d4e5; outline-offset: 2px; }
-.excel-desktop-links a.is-active { color: #fff; }
+.excel-desktop-links a:hover {
+  color: #fff;
+  text-shadow: 0 0 12px rgba(255, 190, 228, 0.48);
+}
+.excel-desktop-links a:focus-visible {
+  outline: 2px solid #f3d4e5;
+  outline-offset: 2px;
+}
+.excel-desktop-links a.is-active {
+  color: #fff;
+}
 .excel-active-indicator {
   position: absolute;
   z-index: 0;
@@ -216,14 +267,24 @@ html {
   height: 38px;
   border: 1px solid color-mix(in srgb, var(--excel-magenta) 70%, white 30%);
   border-radius: 9999px;
-  background: linear-gradient(180deg, rgba(190, 60, 130, 0.35), rgba(110, 30, 80, 0.45));
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 0 18px rgba(255,80,170,.40);
-  transition: transform 320ms cubic-bezier(.2,.8,.2,1), width 320ms cubic-bezier(.2,.8,.2,1);
+  background: linear-gradient(
+    180deg,
+    rgba(190, 60, 130, 0.35),
+    rgba(110, 30, 80, 0.45)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 0 18px rgba(255, 80, 170, 0.4);
+  transition:
+    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
   pointer-events: none;
 }
 
 .excel-menu-overlay,
-.excel-menu-scrim { display: none; }
+.excel-menu-scrim {
+  display: none;
+}
 .excel-menu-overlay.is-open {
   position: fixed;
   z-index: 70;
@@ -231,10 +292,19 @@ html {
   display: flex;
   justify-content: center;
   overflow-y: auto;
-  padding: calc(88px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: calc(88px + env(safe-area-inset-top, 0px)) 20px
+    calc(24px + env(safe-area-inset-bottom, 0px));
   background:
-    radial-gradient(ellipse at 50% 28%, rgba(125, 47, 130, 0.27), transparent 52%),
-    radial-gradient(ellipse at 86% 72%, rgba(187, 45, 126, 0.16), transparent 48%),
+    radial-gradient(
+      ellipse at 50% 28%,
+      rgba(125, 47, 130, 0.27),
+      transparent 52%
+    ),
+    radial-gradient(
+      ellipse at 86% 72%,
+      rgba(187, 45, 126, 0.16),
+      transparent 48%
+    ),
     rgba(5, 3, 8, 0.62);
   -webkit-backdrop-filter: blur(9px) saturate(130%);
   backdrop-filter: blur(9px) saturate(130%);
@@ -243,7 +313,7 @@ html {
   position: fixed;
   inset: 0;
   content: "";
-  opacity: .12;
+  opacity: 0.12;
   pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
 }
@@ -255,13 +325,24 @@ html {
   padding: clamp(20px, 5vw, 36px);
   border: 1px solid rgba(255, 230, 247, 0.16);
   border-radius: 28px;
-  background: linear-gradient(150deg, rgba(20, 11, 24, 0.76), rgba(6, 4, 9, 0.72));
-  box-shadow: 0 24px 80px rgba(0,0,0,.40), inset 0 1px rgba(255,255,255,.06);
+  background: linear-gradient(
+    150deg,
+    rgba(20, 11, 24, 0.76),
+    rgba(6, 4, 9, 0.72)
+  );
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.4),
+    inset 0 1px rgba(255, 255, 255, 0.06);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
-.excel-menu-heading { margin-bottom: 26px; }
-.excel-menu-links { display: flex; flex-direction: column; }
+.excel-menu-heading {
+  margin-bottom: 26px;
+}
+.excel-menu-links {
+  display: flex;
+  flex-direction: column;
+}
 .excel-menu-links a {
   position: relative;
   display: grid;
@@ -269,18 +350,40 @@ html {
   grid-template-columns: 48px 1fr 28px;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid rgba(255,255,255,.13);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.13);
   color: #e8e4ec;
   text-decoration: none;
   animation: excel-menu-enter 360ms both;
   animation-delay: calc(var(--menu-index) * 48ms);
-  transition: color 180ms ease, background 180ms ease;
+  transition:
+    color 180ms ease,
+    background 180ms ease;
 }
-.excel-menu-links a:hover { color: #fff; background: linear-gradient(90deg, rgba(179,87,176,.08), transparent); }
-.excel-menu-number { color: rgba(232, 228, 236, .60); font-size: 11px; letter-spacing: .22em; }
-.excel-menu-label { font-size: clamp(30px, 8vw, 40px); font-weight: 300; letter-spacing: .035em; }
-.excel-menu-links a svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.4; }
-.excel-menu-links a.is-active { color: #fff; text-shadow: 0 0 20px rgba(255, 165, 225, .4); }
+.excel-menu-links a:hover {
+  color: #fff;
+  background: linear-gradient(90deg, rgba(179, 87, 176, 0.08), transparent);
+}
+.excel-menu-number {
+  color: rgba(232, 228, 236, 0.6);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+}
+.excel-menu-label {
+  font-size: clamp(30px, 8vw, 40px);
+  font-weight: 300;
+  letter-spacing: 0.035em;
+}
+.excel-menu-links a svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+.excel-menu-links a.is-active {
+  color: #fff;
+  text-shadow: 0 0 20px rgba(255, 165, 225, 0.4);
+}
 .excel-menu-links a.is-active .excel-menu-label {
   color: transparent;
   background: linear-gradient(110deg, #fff, #f3d4e5 68%, #f24dcc);
@@ -295,12 +398,22 @@ html {
   content: "";
   border-radius: 2px;
   background: linear-gradient(#f3d4e5, #f24dcc);
-  box-shadow: 0 0 12px rgba(242, 77, 204, .75);
+  box-shadow: 0 0 12px rgba(242, 77, 204, 0.75);
 }
-.excel-menu-links a[aria-hidden="true"] { pointer-events: none; }
+.excel-menu-links a[aria-hidden="true"] {
+  pointer-events: none;
+}
 @keyframes excel-menu-enter {
-  from { opacity: 0; transform: translateY(10px); filter: blur(3px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
 }
 
 @media (max-aspect-ratio: 1449999 / 1000000) {
@@ -340,7 +453,6 @@ html {
     z-index: 50;
     pointer-events: none;
   }
-
 }
 
 @media (max-aspect-ratio: 749999 / 1000000) {
@@ -412,23 +524,49 @@ html {
     transform: translateX(-50%);
     container-type: normal;
   }
-  .navbar-compact-header { display: none !important; }
+  .navbar-compact-header {
+    display: none !important;
+  }
   .excel-navbar-desktop {
     display: flex;
     justify-content: space-between;
     height: 60px;
     padding: 0 23px 0 35px;
     background:
-      linear-gradient(180deg, color-mix(in srgb, var(--excel-night) 43%, transparent), color-mix(in srgb, var(--excel-night) 48%, transparent)) padding-box,
-      linear-gradient(110deg, rgba(255, 255, 255, 0.18), rgba(242, 77, 204, 0.25) 53%, rgba(255, 255, 255, 0.10)) border-box;
+      linear-gradient(
+          180deg,
+          color-mix(in srgb, var(--excel-night) 43%, transparent),
+          color-mix(in srgb, var(--excel-night) 48%, transparent)
+        )
+        padding-box,
+      linear-gradient(
+          110deg,
+          rgba(255, 255, 255, 0.18),
+          rgba(242, 77, 204, 0.25) 53%,
+          rgba(255, 255, 255, 0.1)
+        )
+        border-box;
   }
   .excel-navbar-desktop.is-scrolled {
     height: 52px;
     background:
-      linear-gradient(180deg, color-mix(in srgb, var(--excel-night) 76%, transparent), color-mix(in srgb, var(--excel-night) 80%, transparent)) padding-box,
-      linear-gradient(110deg, rgba(255, 255, 255, 0.18), rgba(242, 77, 204, 0.25) 53%, rgba(255, 255, 255, 0.10)) border-box;
+      linear-gradient(
+          180deg,
+          color-mix(in srgb, var(--excel-night) 76%, transparent),
+          color-mix(in srgb, var(--excel-night) 80%, transparent)
+        )
+        padding-box,
+      linear-gradient(
+          110deg,
+          rgba(255, 255, 255, 0.18),
+          rgba(242, 77, 204, 0.25) 53%,
+          rgba(255, 255, 255, 0.1)
+        )
+        border-box;
   }
-  .excel-navbar-desktop .excel-navbar-right { margin-right: -2px; }
+  .excel-navbar-desktop .excel-navbar-right {
+    margin-right: -2px;
+  }
   .excel-navbar-desktop .excel-desktop-links {
     position: absolute;
     left: 50%;
@@ -441,12 +579,18 @@ html {
   .excel-navbar-desktop .excel-desktop-links a {
     flex: 0 0 auto;
   }
-  .excel-menu-overlay.is-open { padding-top: calc(108px + env(safe-area-inset-top, 0px)); }
-  .excel-menu-panel { width: min(560px, calc(100vw - 48px)); }
+  .excel-menu-overlay.is-open {
+    padding-top: calc(108px + env(safe-area-inset-top, 0px));
+  }
+  .excel-menu-panel {
+    width: min(560px, calc(100vw - 48px));
+  }
 }
 
 @media (max-width: 1023px) {
-  .navbar-wide-header { display: none !important; }
+  .navbar-wide-header {
+    display: none !important;
+  }
   .navbar-compact-header {
     display: block !important;
     z-index: 80;
@@ -462,28 +606,64 @@ html {
     padding: 0 16px 0 18px;
     overflow: hidden;
     background:
-      linear-gradient(180deg, rgba(10, 6, 14, 0.55), rgba(10, 6, 14, 0.55)) padding-box,
-      linear-gradient(110deg, rgba(255, 255, 255, 0.18), rgba(242, 77, 204, 0.25) 53%, rgba(255, 255, 255, 0.10)) border-box;
+      linear-gradient(180deg, rgba(10, 6, 14, 0.55), rgba(10, 6, 14, 0.55))
+        padding-box,
+      linear-gradient(
+          110deg,
+          rgba(255, 255, 255, 0.18),
+          rgba(242, 77, 204, 0.25) 53%,
+          rgba(255, 255, 255, 0.1)
+        )
+        border-box;
     -webkit-backdrop-filter: blur(18px) saturate(140%);
     backdrop-filter: blur(18px) saturate(140%);
-    transition: height 380ms cubic-bezier(0.16, 1, 0.3, 1), border-radius 380ms cubic-bezier(0.16, 1, 0.3, 1), background 220ms ease, box-shadow 220ms ease;
+    transition:
+      height 380ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-radius 380ms cubic-bezier(0.16, 1, 0.3, 1),
+      background 220ms ease,
+      box-shadow 220ms ease;
   }
   .excel-navbar-compact.is-scrolled {
     height: 48px;
     grid-template-rows: 48px 0fr;
     background:
-      linear-gradient(180deg, color-mix(in srgb, var(--excel-night) 76%, transparent), color-mix(in srgb, var(--excel-night) 80%, transparent)) padding-box,
-      linear-gradient(110deg, rgba(255, 255, 255, 0.18), rgba(242, 77, 204, 0.25) 53%, rgba(255, 255, 255, 0.10)) border-box;
+      linear-gradient(
+          180deg,
+          color-mix(in srgb, var(--excel-night) 76%, transparent),
+          color-mix(in srgb, var(--excel-night) 80%, transparent)
+        )
+        padding-box,
+      linear-gradient(
+          110deg,
+          rgba(255, 255, 255, 0.18),
+          rgba(242, 77, 204, 0.25) 53%,
+          rgba(255, 255, 255, 0.1)
+        )
+        border-box;
   }
   .excel-navbar-compact.is-open {
     height: 360px;
     grid-template-rows: 56px 1fr;
     border-radius: 28px;
     background:
-      radial-gradient(ellipse at 90% 2%, rgba(196, 65, 178, 0.12), transparent 42%) padding-box,
-      linear-gradient(180deg, rgba(12, 7, 18, 0.88), rgba(12, 7, 18, 0.88)) padding-box,
-      linear-gradient(110deg, rgba(255, 255, 255, 0.18), rgba(242, 77, 204, 0.28) 53%, rgba(255, 255, 255, 0.08)) border-box;
-    box-shadow: inset 0 1px 0 rgba(255, 242, 250, 0.12), 0 24px 60px rgba(120, 40, 160, 0.25);
+      radial-gradient(
+          ellipse at 90% 2%,
+          rgba(196, 65, 178, 0.12),
+          transparent 42%
+        )
+        padding-box,
+      linear-gradient(180deg, rgba(12, 7, 18, 0.88), rgba(12, 7, 18, 0.88))
+        padding-box,
+      linear-gradient(
+          110deg,
+          rgba(255, 255, 255, 0.18),
+          rgba(242, 77, 204, 0.28) 53%,
+          rgba(255, 255, 255, 0.08)
+        )
+        border-box;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 242, 250, 0.12),
+      0 24px 60px rgba(120, 40, 160, 0.25);
     -webkit-backdrop-filter: blur(24px) saturate(130%);
     backdrop-filter: blur(24px) saturate(130%);
   }
@@ -499,8 +679,13 @@ html {
     justify-content: space-between;
   }
   .excel-navbar-compact-head .excel-navbar-left,
-  .excel-navbar-compact-head .excel-navbar-right { display: flex; align-items: center; }
-  .excel-navbar-compact-head .excel-navbar-right { margin-left: auto; }
+  .excel-navbar-compact-head .excel-navbar-right {
+    display: flex;
+    align-items: center;
+  }
+  .excel-navbar-compact-head .excel-navbar-right {
+    margin-left: auto;
+  }
   .excel-navbar-compact .excel-menu-toggle:focus-visible {
     outline: 1.5px solid var(--excel-chrome);
     outline-offset: 2px;
@@ -509,8 +694,12 @@ html {
     outline: none;
     box-shadow: none;
   }
-  .excel-navbar-compact .excel-nav-logo { width: 104px; }
-  .excel-navbar-compact .excel-menu-toggle:before { inset: 2px; }
+  .excel-navbar-compact .excel-nav-logo {
+    width: 104px;
+  }
+  .excel-navbar-compact .excel-menu-toggle:before {
+    inset: 2px;
+  }
   .excel-mobile-menu-content {
     min-height: 0;
     width: 100%;
@@ -518,9 +707,13 @@ html {
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
-    transition: opacity 220ms ease, visibility 0s linear 220ms;
+    transition:
+      opacity 220ms ease,
+      visibility 0s linear 220ms;
   }
-  .excel-mobile-menu-content[aria-hidden="true"] { visibility: hidden; }
+  .excel-mobile-menu-content[aria-hidden="true"] {
+    visibility: hidden;
+  }
   .excel-navbar-compact.is-open .excel-mobile-menu-content {
     opacity: 1;
     pointer-events: auto;
@@ -547,7 +740,10 @@ html {
     text-transform: uppercase;
     white-space: nowrap;
     animation: none;
-    transition: color 180ms ease, background 180ms ease, transform 150ms ease;
+    transition:
+      color 180ms ease,
+      background 180ms ease,
+      transform 150ms ease;
   }
   .excel-navbar-compact.is-open .excel-mobile-menu-links a {
     animation: excel-mobile-menu-enter 260ms;
@@ -564,13 +760,22 @@ html {
     pointer-events: none;
   }
   .excel-mobile-menu-links a:active {
-    background: linear-gradient(90deg, rgba(255, 110, 190, 0.08), rgba(255, 110, 190, 0.015) 78%, transparent);
+    background: linear-gradient(
+      90deg,
+      rgba(255, 110, 190, 0.08),
+      rgba(255, 110, 190, 0.015) 78%,
+      transparent
+    );
     transform: scale(0.99);
   }
   .excel-mobile-menu-links a.is-active {
     color: #f3eaf3;
     text-shadow: 0 0 16px rgba(255, 140, 205, 0.25);
-    background: linear-gradient(90deg, rgba(255, 110, 190, 0.12), transparent 82%);
+    background: linear-gradient(
+      90deg,
+      rgba(255, 110, 190, 0.12),
+      transparent 82%
+    );
   }
   .excel-mobile-menu-links a.is-active .excel-menu-label {
     color: transparent;
@@ -610,7 +815,10 @@ html {
     opacity: 0.6;
     stroke-width: 1.25;
   }
-  .excel-mobile-menu-links a.is-active svg { color: #ff8ad0; opacity: 1; }
+  .excel-mobile-menu-links a.is-active svg {
+    color: #ff8ad0;
+    opacity: 1;
+  }
   .excel-menu-scrim {
     position: fixed;
     z-index: 70;
@@ -622,7 +830,9 @@ html {
     background: rgba(5, 3, 8, 0.55);
     -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
-    transition: opacity 380ms ease, visibility 0s linear 380ms;
+    transition:
+      opacity 380ms ease,
+      visibility 0s linear 380ms;
   }
   .excel-menu-scrim.is-open {
     visibility: visible;
@@ -630,7 +840,9 @@ html {
     pointer-events: auto;
     transition-delay: 0s;
   }
-  .desktop-menu-overlay.is-open { display: none !important; }
+  .desktop-menu-overlay.is-open {
+    display: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -648,13 +860,25 @@ html {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
-  .excel-menu-links a { animation: none; }
-  .excel-navbar-compact.is-open .excel-mobile-menu-links a { animation: none; }
+  .excel-menu-links a {
+    animation: none;
+  }
+  .excel-navbar-compact.is-open .excel-mobile-menu-links a {
+    animation: none;
+  }
 }
 
 @keyframes excel-mobile-menu-enter {
-  from { opacity: 0; transform: translateY(10px); filter: blur(4px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
 }
 
 @keyframes card-page-unfold {
@@ -677,6 +901,196 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   .card-page-unfold {
+    animation: none;
+  }
+}
+
+/* Hero wordmark parallax offset */
+.scene-wordmark {
+  translate: var(--wm-px, 0px) var(--wm-py, 0px);
+}
+
+/* Procedural 4-point chrome star glint on EXCEL letters */
+.excel-chrome-glint {
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(255, 210, 238, 0.72) 22%,
+    rgba(242, 77, 204, 0.22) 52%,
+    transparent 74%
+  );
+  mix-blend-mode: screen;
+}
+
+.excel-chrome-glint::before,
+.excel-chrome-glint::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 226, 245, 0.85) 38%,
+    #ffffff 50%,
+    rgba(255, 226, 245, 0.85) 62%,
+    transparent 100%
+  );
+}
+
+.excel-chrome-glint::before {
+  width: 240%;
+  height: 1.5px;
+}
+
+.excel-chrome-glint::after {
+  width: 1.5px;
+  height: 240%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 226, 245, 0.85) 38%,
+    #ffffff 50%,
+    rgba(255, 226, 245, 0.85) 62%,
+    transparent 100%
+  );
+}
+
+/* Choreographed navbar reveal */
+.navbar-wide-header,
+.navbar-compact-header {
+  transition:
+    opacity 720ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.navbar-wide-header[data-revealed="false"] {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-18px);
+  pointer-events: none;
+}
+
+.navbar-compact-header[data-revealed="false"] {
+  opacity: 0;
+  transform: translateY(-18px);
+  pointer-events: none;
+}
+.navbar-wide-header,
+.navbar-compact-header {
+  transition:
+    opacity 760ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.navbar-wide-header[data-revealed="false"] {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-18px);
+  pointer-events: none;
+}
+
+.navbar-compact-header[data-revealed="false"] {
+  opacity: 0;
+  transform: translateY(-18px);
+  pointer-events: none;
+}
+
+/* Multiverse singularity preloader shown immediately while WebGL2 shaders compile */
+.hero-preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(38, 12, 52, 0.92) 0%,
+    rgba(12, 4, 18, 0.98) 38%,
+    #000000 72%
+  );
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-preloader[data-ready="true"] {
+  opacity: 0;
+}
+
+.hero-preloader-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+}
+
+.hero-preloader-glow {
+  position: absolute;
+  inset: -18px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 226, 245, 0.65) 0%,
+    rgba(242, 77, 204, 0.32) 32%,
+    rgba(104, 52, 198, 0.14) 56%,
+    transparent 74%
+  );
+  filter: blur(10px);
+  animation: excelSingularityPulse 2.4s ease-in-out infinite;
+}
+
+.hero-preloader-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 214, 242, 0.0) 0deg,
+    rgba(242, 77, 204, 0.72) 85deg,
+    rgba(148, 92, 245, 0.35) 160deg,
+    rgba(36, 180, 232, 0.55) 235deg,
+    rgba(255, 214, 242, 0.0) 315deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 0.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 0.5px));
+  animation: excelRingSpin 3.6s linear infinite;
+}
+
+.hero-preloader-seed {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #fff5fb;
+  box-shadow:
+    0 0 12px 3px rgba(255, 196, 236, 0.85),
+    0 0 32px 10px rgba(242, 77, 204, 0.45);
+  animation: excelSingularityPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes excelSingularityPulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes excelRingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-preloader-glow,
+  .hero-preloader-ring,
+  .hero-preloader-seed {
     animation: none;
   }
 }
