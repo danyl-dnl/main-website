@@ -693,9 +693,9 @@ export default function Competitions() {
             type="search"
             value={searchQuery}
             onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder="Search competitions..."
+            placeholder="Search..."
             aria-label="Search competitions"
-            className="w-full bg-transparent text-sm text-white placeholder:text-white/45 focus:outline-none"
+            className="w-full bg-transparent text-xs text-white placeholder:truncate placeholder:text-white/45 focus:outline-none sm:text-sm"
           />
         </label>
       </div>
