@@ -185,206 +185,6 @@ function EventCard({
   );
 }
 
-interface StarParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  depth: number;
-  size: number;
-  alpha: number;
-  phase: number;
-  color: string;
-}
-
-function MultiverseBackdrop({
-  pointerRef,
-}: {
-  pointerRef: React.MutableRefObject<{ x: number; y: number; active: boolean }>;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const palette = ["#60a5fa", "#818cf8", "#a78bfa", "#6366f1", "#c4b5fd"];
-    const stars: StarParticle[] = Array.from({ length: 68 }, (_, i) => ({
-      x: Math.random(),
-      y: Math.random(),
-      vx: (Math.random() - 0.5) * 0.00034,
-      vy: (Math.random() - 0.5) * 0.00028,
-      depth: 0.4 + (i % 5) * 0.2,
-      size: 1.5 + (i % 3) * 0.75,
-      alpha: 0.48 + (i % 4) * 0.1,
-      phase: i * 0.7,
-      color: palette[i % palette.length],
-    }));
-
-    let width = 0;
-    let height = 0;
-    let dpr = 1;
-    let visible = true;
-    let rafId = 0;
-    let smoothX = 0.5;
-    let smoothY = 0.4;
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      width = Math.max(1, rect.width);
-      height = Math.max(1, rect.height);
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    resize();
-    window.addEventListener("resize", resize);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        visible = entries[0]?.isIntersecting ?? true;
-      },
-      { threshold: 0.02 },
-    );
-    observer.observe(canvas);
-
-    const drawFrame = (now: number) => {
-      if (visible) {
-        const target = pointerRef.current;
-        const time = now * 0.001;
-        const goalX = target.active ? target.x : 0.5 + Math.sin(time * 0.28) * 0.28;
-        const goalY = target.active ? target.y : 0.46 + Math.cos(time * 0.21) * 0.22;
-        smoothX += (goalX - smoothX) * (target.active ? 0.08 : 0.03);
-        smoothY += (goalY - smoothY) * (target.active ? 0.08 : 0.03);
-        const offsetX = (smoothX - 0.5) * 34;
-        const offsetY = (smoothY - 0.5) * 24;
-
-        ctx.clearRect(0, 0, width, height);
-
-        const cursorPxX = smoothX * width;
-        const cursorPxY = smoothY * height;
-        const aura = ctx.createRadialGradient(
-          cursorPxX,
-          cursorPxY,
-          0,
-          cursorPxX,
-          cursorPxY,
-          Math.max(width, height) * 0.4,
-        );
-        aura.addColorStop(0, "rgba(99, 102, 241, 0.22)");
-        aura.addColorStop(0.45, "rgba(139, 92, 246, 0.14)");
-        aura.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = aura;
-        ctx.fillRect(0, 0, width, height);
-
-        const portalX = width * 0.5 + offsetX * 0.45;
-        const portalY = height * 0.48 + offsetY * 0.45;
-        const ringRadii = [
-          Math.min(width, height) * 0.24,
-          Math.min(width, height) * 0.38,
-          Math.min(width, height) * 0.54,
-        ];
-
-        ringRadii.forEach((radius, idx) => {
-          ctx.save();
-          ctx.translate(portalX, portalY);
-          ctx.rotate((idx % 2 === 0 ? 1 : -1) * (0.14 + time * 0.024 * (idx + 1) * 0.4));
-          ctx.scale(1.45, 0.56);
-          ctx.beginPath();
-          ctx.arc(0, 0, radius, 0, Math.PI * 2);
-          ctx.strokeStyle =
-            idx === 1
-              ? "rgba(139, 92, 246, 0.24)"
-              : idx === 0
-                ? "rgba(96, 165, 250, 0.26)"
-                : "rgba(99, 102, 241, 0.18)";
-          ctx.lineWidth = 1.15;
-          ctx.setLineDash(idx === 1 ? [12, 14] : [5, 10]);
-          ctx.stroke();
-          ctx.restore();
-        });
-
-        const linkRadius = 185;
-        const neighborRadius = 128;
-        const positions: Array<{ x: number; y: number; size: number; alpha: number; color: string; twinkle: number }> = [];
-
-        for (const star of stars) {
-          if (!reducedMotion) {
-            star.x = (star.x + star.vx + 1) % 1;
-            star.y = (star.y + star.vy + 1) % 1;
-          }
-          const sx = star.x * width + offsetX * star.depth;
-          const sy = star.y * height + offsetY * star.depth;
-          const twinkle = 0.72 + 0.28 * Math.sin(time * 1.6 + star.phase);
-          positions.push({ x: sx, y: sy, size: star.size, alpha: star.alpha, color: star.color, twinkle });
-        }
-
-        for (let i = 0; i < positions.length; i++) {
-          const a = positions[i];
-          for (let j = i + 1; j < positions.length; j++) {
-            const b = positions[j];
-            const dist = Math.hypot(a.x - b.x, a.y - b.y);
-            if (dist < neighborRadius) {
-              ctx.beginPath();
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-              ctx.strokeStyle = i % 2 === 0 ? "#60a5fa" : "#8b5cf6";
-              ctx.globalAlpha = (1 - dist / neighborRadius) * 0.24;
-              ctx.lineWidth = 0.9;
-              ctx.stroke();
-            }
-          }
-
-          const distToFocus = Math.hypot(a.x - cursorPxX, a.y - cursorPxY);
-          if (distToFocus < linkRadius) {
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(cursorPxX, cursorPxY);
-            ctx.strokeStyle = target.active ? "#c7d2fe" : "#818cf8";
-            ctx.globalAlpha = (1 - distToFocus / linkRadius) * (target.active ? 0.4 : 0.28);
-            ctx.lineWidth = 1;
-            ctx.stroke();
-          }
-
-          ctx.beginPath();
-          ctx.arc(a.x, a.y, a.size, 0, Math.PI * 2);
-          ctx.fillStyle = a.color;
-          ctx.globalAlpha = a.alpha * a.twinkle;
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
-      }
-
-      if (!reducedMotion) {
-        rafId = window.requestAnimationFrame(drawFrame);
-      }
-    };
-
-    if (reducedMotion) {
-      drawFrame(0);
-    } else {
-      rafId = window.requestAnimationFrame(drawFrame);
-    }
-
-    return () => {
-      window.removeEventListener("resize", resize);
-      observer.disconnect();
-      if (rafId) window.cancelAnimationFrame(rafId);
-    };
-  }, [pointerRef]);
-
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-      <canvas ref={canvasRef} className="h-full w-full" />
-    </div>
-  );
-}
-
 export default function Events() {
   const [selectedCategory, setSelectedCategory] = useState<"ALL" | EventCategory>("ALL");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -393,9 +193,7 @@ export default function Events() {
   const [selectedItem, setSelectedItem] = useState<EventItem | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>("wide");
   const filterRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
   const touchStartXRef = useRef<number | null>(null);
-  const pointerRef = useRef({ x: 0.5, y: 0.4, active: false });
 
   useEffect(() => {
     const update = () => {
@@ -470,33 +268,16 @@ export default function Events() {
     );
   };
 
-  const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const nx = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const ny = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    pointerRef.current = { x: nx, y: ny, active: true };
-  };
-
-  const handlePointerLeave = () => {
-    pointerRef.current = { x: 0.5, y: 0.4, active: false };
-  };
-
   return (
     <section
-      ref={sectionRef}
       id="events"
       aria-label="Events"
       tabIndex={-1}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
       className="relative z-10 flex min-h-[100svh] flex-col items-center justify-evenly overflow-hidden px-3 pb-8 pt-24 sm:h-[100svh] sm:justify-start sm:px-8 sm:pb-5 sm:pt-32"
       style={{
         background: "#000000",
       }}
     >
-      <MultiverseBackdrop pointerRef={pointerRef} />
 
       {/* Heading flanked by left & right indigo-blue-purple petal waves */}
       <div className="relative flex w-full max-w-[1480px] shrink-0 items-center justify-center py-0 sm:py-1">

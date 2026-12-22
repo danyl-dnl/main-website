@@ -370,9 +370,7 @@ export default function Competitions() {
   const [selectedItem, setSelectedItem] = useState<CompetitionItem | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>("wide");
   const filterRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
   const touchStartXRef = useRef<number | null>(null);
-  const pointerRef = useRef({ x: 0.5, y: 0.4, active: false });
 
   useEffect(() => {
     const update = () => {
@@ -447,37 +445,16 @@ export default function Competitions() {
     );
   };
 
-  const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const nx = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const ny = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    pointerRef.current = { x: nx, y: ny, active: true };
-    el.style.setProperty("--mx", `${(nx * 100).toFixed(2)}%`);
-    el.style.setProperty("--my", `${(ny * 100).toFixed(2)}%`);
-  };
-
-  const handlePointerLeave = () => {
-    pointerRef.current = { x: 0.5, y: 0.4, active: false };
-    sectionRef.current?.style.setProperty("--mx", "50%");
-    sectionRef.current?.style.setProperty("--my", "42%");
-  };
-
   return (
     <section
-      ref={sectionRef}
       id="competitions"
       aria-label="Competitions"
       tabIndex={-1}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
       className="relative z-10 flex min-h-[100svh] flex-col items-center justify-evenly overflow-hidden px-3 pb-8 pt-24 sm:h-[100svh] sm:justify-start sm:px-8 sm:pb-5 sm:pt-32"
       style={{
         background: "#000000",
       }}
     >
-      <MultiverseBackdrop pointerRef={pointerRef} />
 
       {/* Heading flanked by left & right petal waves */}
       <div className="relative flex w-full max-w-[1480px] shrink-0 items-center justify-center py-0 sm:py-1">
