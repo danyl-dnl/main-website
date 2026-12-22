@@ -83,7 +83,7 @@ function getOrbitGeometry(width: number, height: number) {
   }
 
   if (width < 1280) {
-    const navClearance = Math.min(104, Math.max(76, height * 0.12));
+    const navClearance = Math.min(116, Math.max(88, height * 0.13));
     const usableH = Math.max(220, height - navClearance - 20);
     const stepRad = 0.48;
     const cardSlotH = Math.min(104, Math.max(60, usableH * 0.18));
@@ -113,7 +113,7 @@ function getOrbitGeometry(width: number, height: number) {
     };
   }
 
-  const navClearance = Math.min(112, Math.max(82, height * 0.115));
+  const navClearance = Math.min(124, Math.max(96, height * 0.125));
   const usableH = Math.max(250, height - navClearance - 24);
   const stepRad = 0.48;
   const cardSlotH = Math.min(120, Math.max(66, usableH * 0.18));
@@ -376,7 +376,7 @@ export default function Schedule() {
       id="schedule"
       aria-label="Schedule"
       tabIndex={-1}
-      className="relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain pt-[clamp(60px,8svh,76px)] sm:pt-[clamp(66px,8.5svh,80px)] lg:pt-0"
+      className="relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain pt-[clamp(92px,11.5svh,112px)] sm:pt-[clamp(96px,12svh,116px)] lg:pt-0"
       style={{
         background: "#000000",
         fontFamily: "var(--font-josefin-sans), sans-serif",

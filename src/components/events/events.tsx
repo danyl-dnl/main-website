@@ -202,21 +202,21 @@ export default function Events() {
       const h = window.innerHeight;
       if (w < 640) {
         setViewport("compact");
-        const navPad = Math.max(66, Math.min(92, h * 0.095));
+        const navPad = Math.max(112, Math.min(142, h * 0.145));
         const petalH = Math.max(52, Math.min(86, h * 0.12));
         const barH = 54;
         const avail = h - navPad - petalH - barH - 24;
-        setCarouselScale(Math.max(0.58, Math.min(1.12, avail / 290)));
+        setCarouselScale(Math.max(0.54, Math.min(1.12, avail / 290)));
       } else {
         setViewport(w < 1200 ? "medium" : "wide");
         const navPad =
           w >= 1024
-            ? Math.max(96, Math.min(124, h * 0.115))
-            : Math.max(66, Math.min(92, h * 0.095));
+            ? Math.max(128, Math.min(160, h * 0.15))
+            : Math.max(112, Math.min(142, h * 0.145));
         const petalH = Math.max(82, Math.min(210, h * 0.2));
         const barH = 66;
         const avail = h - navPad - petalH - barH - 28;
-        setCarouselScale(Math.max(0.45, Math.min(1.18, avail / 462)));
+        setCarouselScale(Math.max(0.45, Math.min(1.16, avail / 462)));
       }
     };
     update();
@@ -291,7 +291,7 @@ export default function Events() {
       id="events"
       aria-label="Events"
       tabIndex={-1}
-      className="relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col items-center justify-evenly overflow-hidden px-3 pb-[clamp(8px,2svh,28px)] pt-[clamp(66px,9.5svh,92px)] sm:px-8 lg:pt-[clamp(96px,11.5svh,124px)]"
+      className="relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col items-center justify-evenly overflow-hidden px-3 pb-[clamp(8px,2svh,28px)] pt-[clamp(112px,14.5svh,142px)] sm:px-8 lg:pt-[clamp(128px,15svh,160px)]"
       style={{
         background: "#000000",
       }}
