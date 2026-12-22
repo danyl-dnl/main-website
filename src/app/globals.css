@@ -39,6 +39,12 @@ html {
   overflow-x: clip;
 }
 
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
 .scene-stage {
   position: absolute;
   top: 50%;
