@@ -15,10 +15,26 @@ const NAV_ITEMS: ReadonlyArray<{ label: string; href: string }> = [
 
 function Brand() {
   return (
-    <a className="excel-nav-brand" href="#home" aria-label="EXCEL 2026 home"
-      style={{ display: "inline-flex", alignItems: "center", width: "clamp(104px, 20vw, 120px)", height: 44, overflow: "hidden", flexShrink: 0 }}>
-      <Image src={excelLogo} alt="" priority className="excel-nav-logo"
-        style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+    <a
+      className="excel-nav-brand"
+      href="#home"
+      aria-label="EXCEL 2026 home"
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        width: "clamp(104px, 20vw, 120px)",
+        height: 44,
+        overflow: "hidden",
+        flexShrink: 0,
+      }}
+    >
+      <Image
+        src={excelLogo}
+        alt=""
+        priority
+        className="excel-nav-logo"
+        style={{ width: "100%", height: "100%", objectFit: "contain" }}
+      />
     </a>
   );
 }
@@ -53,7 +69,13 @@ function MenuToggle({
   );
 }
 
-export default function Navbar({ layout }: { layout: SceneLayout }) {
+export default function Navbar({
+  layout,
+  revealed = true,
+}: {
+  layout: SceneLayout;
+  revealed?: boolean;
+}) {
   const [active, setActive] = useState("Home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -69,7 +91,10 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
       setScrolled(window.scrollY > 12);
       const current = [...NAV_ITEMS].reverse().find(({ href }) => {
         const section = document.getElementById(href.slice(1));
-        return section && section.getBoundingClientRect().top <= window.innerHeight * 0.45;
+        return (
+          section &&
+          section.getBoundingClientRect().top <= window.innerHeight * 0.45
+        );
       });
       setActive(current?.label ?? "Home");
     };
@@ -97,7 +122,9 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
     const menu = mobile ? mobileMenuRef.current : desktopMenuRef.current;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const firstFocusable = menu?.querySelector<HTMLElement>('a[href], button:not([disabled])');
+    const firstFocusable = menu?.querySelector<HTMLElement>(
+      "a[href], button:not([disabled])",
+    );
     requestAnimationFrame(() => firstFocusable?.focus());
 
     const closeMenu = () => {
@@ -117,8 +144,10 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
       }
       if (event.key !== "Tab" || !menu) return;
       const focusable = Array.from(
-        menu.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
-      ).filter((element) => element.offsetParent !== null && element.tabIndex >= 0);
+        menu.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
+      ).filter(
+        (element) => element.offsetParent !== null && element.tabIndex >= 0,
+      );
       if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -160,9 +189,19 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
 
   return (
     <>
-      <header className="navbar-wide-header" data-layout={layout}>
-        <nav className={`excel-navbar excel-navbar-desktop${scrolled ? " is-scrolled" : ""}`} aria-label="Primary" data-site-navbar>
-          <div className="excel-navbar-left"><Brand /></div>
+      <header
+        className="navbar-compact-header"
+        data-layout={layout}
+        data-revealed={revealed ? "true" : "false"}
+      >
+        <nav
+          className={`excel-navbar excel-navbar-desktop${scrolled ? " is-scrolled" : ""}`}
+          aria-label="Primary"
+          data-site-navbar
+        >
+          <div className="excel-navbar-left">
+            <Brand />
+          </div>
           <div className="excel-desktop-links" aria-label="Sections">
             <span
               className="excel-active-indicator"
@@ -203,17 +242,37 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
             )}
           </div>
           <div className="excel-navbar-right">
-            <MenuToggle open={menuOpen} onClick={toggle} buttonRef={desktopToggleRef} controls="excel-desktop-navigation-menu" />
+            <MenuToggle
+              open={menuOpen}
+              onClick={toggle}
+              buttonRef={desktopToggleRef}
+              controls="excel-desktop-navigation-menu"
+            />
           </div>
         </nav>
       </header>
 
-      <header className="navbar-compact-header" data-layout={layout}>
-        <nav className={`excel-navbar excel-navbar-compact${scrolled ? " is-scrolled" : ""}${menuOpen ? " is-open" : ""}`} aria-label="Primary" data-site-navbar>
+      <header
+        className="navbar-compact-header"
+        data-layout={layout}
+        data-revealed={revealed ? "true" : "false"}
+      >
+        <nav
+          className={`excel-navbar excel-navbar-compact${scrolled ? " is-scrolled" : ""}${menuOpen ? " is-open" : ""}`}
+          aria-label="Primary"
+          data-site-navbar
+        >
           <div className="excel-navbar-compact-head">
-            <div className="excel-navbar-left"><Brand /></div>
+            <div className="excel-navbar-left">
+              <Brand />
+            </div>
             <div className="excel-navbar-right">
-              <MenuToggle open={menuOpen} onClick={toggle} buttonRef={compactToggleRef} controls="excel-mobile-navigation-menu" />
+              <MenuToggle
+                open={menuOpen}
+                onClick={toggle}
+                buttonRef={compactToggleRef}
+                controls="excel-mobile-navigation-menu"
+              />
             </div>
           </div>
           <div
@@ -225,7 +284,10 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
             aria-label="Primary navigation"
             aria-hidden={!menuOpen}
           >
-            <nav className="excel-menu-links excel-mobile-menu-links" aria-label="Site sections">
+            <nav
+              className="excel-menu-links excel-mobile-menu-links"
+              aria-label="Site sections"
+            >
               {NAV_ITEMS.map(({ label, href }, index) =>
                 href ? (
                   <a
@@ -241,7 +303,9 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
                   >
                     <span className="excel-menu-number">0{index + 1}</span>
                     <span className="excel-menu-label">{label}</span>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 12h13m-5-5 5 5-5 5" />
+                    </svg>
                   </a>
                 ) : (
                   <span
@@ -251,7 +315,9 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
                   >
                     <span className="excel-menu-number">0{index + 1}</span>
                     <span className="excel-menu-label">{label}</span>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 12h13m-5-5 5 5-5 5" />
+                    </svg>
                   </span>
                 ),
               )}
@@ -279,7 +345,9 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
         }}
       >
         <div className="excel-menu-panel">
-          <div className="excel-menu-heading"><Brand /></div>
+          <div className="excel-menu-heading">
+            <Brand />
+          </div>
           <nav className="excel-menu-links" aria-label="Site sections">
             {NAV_ITEMS.map(({ label, href }, index) =>
               href ? (
@@ -296,7 +364,9 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
                 >
                   <span className="excel-menu-number">0{index + 1}</span>
                   <span className="excel-menu-label">{label}</span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h13m-5-5 5 5-5 5" />
+                  </svg>
                 </a>
               ) : (
                 <span
@@ -306,7 +376,9 @@ export default function Navbar({ layout }: { layout: SceneLayout }) {
                 >
                   <span className="excel-menu-number">0{index + 1}</span>
                   <span className="excel-menu-label">{label}</span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" /></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 12h13m-5-5 5 5-5 5" />
+                  </svg>
                 </span>
               ),
             )}
