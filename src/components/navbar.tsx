@@ -8,6 +8,8 @@ import type { SceneLayout } from "../app/scene-layout";
 const NAV_ITEMS: ReadonlyArray<{ label: string; href: string }> = [
   { label: "Home", href: "#home" },
   { label: "Competitions", href: "#competitions" },
+  { label: "Events", href: "#events" },
+  { label: "Schedule", href: "#schedule" },
   { label: "About", href: "#about" },
   { label: "Explore", href: "#explore" },
   { label: "Contact", href: "#contact" },

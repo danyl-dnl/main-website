@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import petalWaveLeft from "@/app/assets/petals/left.webp";
 import petalWaveRight from "@/app/assets/petals/right.webp";
-import CompetitionModal from "./cardmodal";
+import CompetitionModal from "./competitionmodal";
 import {
   COMPETITIONS_DATA,
   type CompetitionCategory,
@@ -369,16 +369,32 @@ export default function Competitions() {
   const [activeIndex, setActiveIndex] = useState(2);
   const [selectedItem, setSelectedItem] = useState<CompetitionItem | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>("wide");
+  const [carouselScale, setCarouselScale] = useState(1);
   const filterRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
   const touchStartXRef = useRef<number | null>(null);
-  const pointerRef = useRef({ x: 0.5, y: 0.4, active: false });
 
   useEffect(() => {
     const update = () => {
-      if (window.innerWidth < 640) setViewport("compact");
-      else if (window.innerWidth < 1200) setViewport("medium");
-      else setViewport("wide");
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (w < 640) {
+        setViewport("compact");
+        const navPad = Math.max(112, Math.min(142, h * 0.145));
+        const petalH = Math.max(52, Math.min(86, h * 0.12));
+        const barH = 54;
+        const avail = h - navPad - petalH - barH - 24;
+        setCarouselScale(Math.max(0.54, Math.min(1.12, avail / 290)));
+      } else {
+        setViewport(w < 1200 ? "medium" : "wide");
+        const navPad =
+          w >= 1024
+            ? Math.max(128, Math.min(160, h * 0.15))
+            : Math.max(112, Math.min(142, h * 0.145));
+        const petalH = Math.max(82, Math.min(210, h * 0.2));
+        const barH = 66;
+        const avail = h - navPad - petalH - barH - 28;
+        setCarouselScale(Math.max(0.45, Math.min(1.16, avail / 462)));
+      }
     };
     update();
     window.addEventListener("resize", update);
@@ -447,37 +463,16 @@ export default function Competitions() {
     );
   };
 
-  const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const nx = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const ny = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    pointerRef.current = { x: nx, y: ny, active: true };
-    el.style.setProperty("--mx", `${(nx * 100).toFixed(2)}%`);
-    el.style.setProperty("--my", `${(ny * 100).toFixed(2)}%`);
-  };
-
-  const handlePointerLeave = () => {
-    pointerRef.current = { x: 0.5, y: 0.4, active: false };
-    sectionRef.current?.style.setProperty("--mx", "50%");
-    sectionRef.current?.style.setProperty("--my", "42%");
-  };
-
   return (
     <section
-      ref={sectionRef}
       id="competitions"
       aria-label="Competitions"
       tabIndex={-1}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      className="relative z-10 flex min-h-[100svh] flex-col items-center justify-evenly overflow-hidden px-3 pb-8 pt-24 sm:h-[100svh] sm:justify-start sm:px-8 sm:pb-5 sm:pt-32"
+      className="relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col items-center justify-evenly overflow-hidden px-3 pb-[clamp(8px,2svh,28px)] pt-[clamp(112px,14.5svh,142px)] sm:px-8 lg:pt-[clamp(128px,15svh,160px)]"
       style={{
         background: "#000000",
       }}
     >
-      <MultiverseBackdrop pointerRef={pointerRef} />
 
       {/* Heading flanked by left & right petal waves */}
       <div className="relative flex w-full max-w-[1480px] shrink-0 items-center justify-center py-0 sm:py-1">
@@ -490,21 +485,21 @@ export default function Competitions() {
             src={petalWaveLeft}
             alt=""
             draggable={false}
-            className="h-auto max-h-[82px] w-full max-w-[580px] object-contain opacity-95 sm:max-h-[188px] md:max-h-[210px] md:max-w-[660px]"
+            className="h-auto max-h-[clamp(52px,12svh,86px)] w-full max-w-[580px] object-contain opacity-95 sm:max-h-[clamp(82px,20svh,210px)] md:max-w-[660px]"
           />
         </div>
 
         <div className="relative z-10 shrink-0 sm:translate-x-4">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 h-24 w-[115%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl sm:h-36"
+            className="pointer-events-none absolute left-1/2 top-1/2 h-[clamp(56px,10svh,144px)] w-[115%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-2xl"
             style={{
               background:
                 "radial-gradient(ellipse at center, rgba(6, 2, 14, 0.72) 0%, rgba(36, 10, 52, 0.36) 52%, transparent 80%)",
             }}
           />
           <h2
-            className="relative z-10 select-none whitespace-nowrap text-center text-[clamp(26px,7.5vw,34px)] font-normal tracking-[0.06em] text-white sm:text-6xl sm:tracking-[0.08em] md:text-[68px]"
+            className="relative z-10 select-none whitespace-nowrap text-center text-[clamp(22px,min(7.5vw,5svh),34px)] font-normal tracking-[0.06em] text-white sm:text-[clamp(34px,min(5vw,7.4svh),68px)] sm:tracking-[0.08em]"
             style={{
               fontFamily: "var(--font-bodoni-moda), serif",
               textShadow:
@@ -530,14 +525,14 @@ export default function Competitions() {
             src={petalWaveRight}
             alt=""
             draggable={false}
-            className="h-auto max-h-[82px] w-full max-w-[520px] object-contain opacity-95 sm:max-h-[188px] md:max-h-[210px] md:max-w-[620px]"
+            className="h-auto max-h-[clamp(52px,12svh,86px)] w-full max-w-[520px] object-contain opacity-95 sm:max-h-[clamp(82px,20svh,210px)] md:max-w-[620px]"
           />
         </div>
       </div>
 
       {/* Filter & Search Bar */}
       <div
-        className="relative z-40 mt-1.5 flex w-full max-w-sm shrink-0 flex-col items-stretch justify-center gap-2 rounded-2xl border px-2.5 py-2 backdrop-blur-md sm:mt-2 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-4 sm:rounded-full sm:px-4 sm:py-1.5"
+        className="relative z-40 mt-[clamp(22px,4svh,42px)] flex w-full max-w-md shrink-0 flex-row items-center justify-between gap-5 rounded-full border px-3.5 py-1.5 backdrop-blur-md sm:w-auto sm:max-w-none sm:gap-8 sm:px-6 sm:py-1.5"
         style={{
           fontFamily: "var(--font-josefin-sans), sans-serif",
           background: "rgba(12, 6, 20, 0.42)",
@@ -545,19 +540,19 @@ export default function Competitions() {
           boxShadow: "0 10px 30px rgba(0, 0, 0, 0.32)",
         }}
       >
-        <div ref={filterRef} className="relative">
+        <div ref={filterRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => setFilterOpen((open) => !open)}
             aria-expanded={filterOpen}
             aria-haspopup="listbox"
-            className="group relative inline-flex h-12 items-center gap-3 pr-4 text-sm text-white/90 transition hover:text-white focus:outline-none"
+            className="group relative inline-flex h-10 items-center gap-2 pr-1 text-xs text-white/90 transition hover:text-white focus:outline-none sm:h-12 sm:gap-3 sm:pr-4 sm:text-sm"
           >
             {/* Glowing Planet Sphere with Orbital Ring & Star (Schedule/Account style) */}
-            <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center sm:h-12 sm:w-12">
               {/* Outer thin orbital arc + orbiting star/dot */}
               <svg
-                className={`pointer-events-none absolute inset-0 h-12 w-12 transition-transform duration-700 ${filterOpen ? "rotate-90" : "group-hover:rotate-45"
+                className={`pointer-events-none absolute inset-0 h-9 w-9 transition-transform duration-700 sm:h-12 sm:w-12 ${filterOpen ? "rotate-90" : "group-hover:rotate-45"
                   }`}
                 viewBox="0 0 48 48"
                 fill="none"
@@ -695,7 +690,7 @@ export default function Competitions() {
         </div>
 
         <label
-          className="flex h-10 w-full items-center gap-2.5 rounded-full border px-4 backdrop-blur-md transition focus-within:border-[#f24dcc]/55 sm:w-80"
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border px-3 backdrop-blur-md transition focus-within:border-[#f24dcc]/55 sm:h-10 sm:w-80 sm:flex-initial sm:gap-2.5 sm:px-4"
           style={{
             background: "rgba(14, 7, 20, 0.78)",
             borderColor: "rgba(255, 222, 238, 0.18)",
@@ -713,26 +708,38 @@ export default function Competitions() {
             <path d="m20 20-3.5-3.5" strokeLinecap="round" />
           </svg>
           <input
-            type="search"
+            type="text"
             value={searchQuery}
             onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder="Search competitions..."
+            placeholder="Search..."
             aria-label="Search competitions"
-            className="w-full bg-transparent text-sm text-white placeholder:text-white/45 focus:outline-none"
+            className="w-full bg-transparent text-xs text-white placeholder:truncate placeholder:text-white/45 focus:outline-none sm:text-sm"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => handleSearchChange("")}
+              aria-label="Clear search"
+              className="shrink-0 text-white/75 transition hover:text-white"
+            >
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          )}
         </label>
       </div>
 
       {/* 3D Perspective Carousel */}
       {filteredCompetitions.length > 0 ? (
-        <div className="relative mt-2 flex w-full max-w-[1560px] flex-col items-center justify-start sm:mt-4">
+        <div className="relative flex min-h-0 w-full max-w-[1560px] flex-1 flex-col items-center justify-center">
           <div className="relative flex w-full items-center justify-center">
             <button
               type="button"
               onClick={goPrev}
               disabled={filteredCompetitions.length <= 1}
               aria-label="Previous competition"
-              className="absolute left-3 z-40 hidden h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:flex"
+              className="absolute left-1 z-40 flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:left-3 sm:h-10 sm:w-10"
               style={{
                 background: "rgba(16, 8, 22, 0.85)",
                 borderColor: "rgba(255, 222, 238, 0.22)",
@@ -751,7 +758,10 @@ export default function Competitions() {
             </button>
 
             <div
-              className="relative h-[290px] w-full touch-pan-y sm:h-[462px]"
+              className="relative w-full touch-pan-y"
+              style={{
+                height: `${Math.round((viewport === "compact" ? 290 : 462) * carouselScale)}px`,
+              }}
               onTouchStart={(event) => {
                 touchStartXRef.current = event.touches[0]?.clientX ?? null;
               }}
@@ -764,26 +774,34 @@ export default function Competitions() {
                 else if (delta < -45) goNext();
               }}
             >
-              {filteredCompetitions.map((item, index) => {
-                const offset = getRelativeOffset(
-                  index,
-                  safeActiveIndex,
-                  filteredCompetitions.length,
-                );
-                if (Math.abs(offset) > 2) return null;
-                return (
-                  <CompetitionCard
-                    key={item.id}
-                    item={item}
-                    offset={offset}
-                    viewport={viewport}
-                    onSelect={() => {
-                      if (offset === 0) setSelectedItem(item);
-                      else setActiveIndex(index);
-                    }}
-                  />
-                );
-              })}
+              <div
+                className="absolute inset-x-0 top-1/2 h-[290px] sm:h-[462px]"
+                style={{
+                  transform: `translateY(-50%) scale(${carouselScale})`,
+                  transformOrigin: "center center",
+                }}
+              >
+                {filteredCompetitions.map((item, index) => {
+                  const offset = getRelativeOffset(
+                    index,
+                    safeActiveIndex,
+                    filteredCompetitions.length,
+                  );
+                  if (Math.abs(offset) > 2) return null;
+                  return (
+                    <CompetitionCard
+                      key={item.id}
+                      item={item}
+                      offset={offset}
+                      viewport={viewport}
+                      onSelect={() => {
+                        if (offset === 0) setSelectedItem(item);
+                        else setActiveIndex(index);
+                      }}
+                    />
+                  );
+                })}
+              </div>
             </div>
 
             <button
@@ -791,7 +809,7 @@ export default function Competitions() {
               onClick={goNext}
               disabled={filteredCompetitions.length <= 1}
               aria-label="Next competition"
-              className="absolute right-4 z-40 hidden h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:flex"
+              className="absolute right-1 z-40 flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:right-4 sm:h-10 sm:w-10"
               style={{
                 background: "rgba(16, 8, 22, 0.85)",
                 borderColor: "rgba(255, 222, 238, 0.22)",
@@ -809,79 +827,10 @@ export default function Competitions() {
               </svg>
             </button>
           </div>
-
-          {/* Pagination Dots (+ mobile prev/next controls) */}
-          <div className="mt-4 flex items-center gap-3.5 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={goPrev}
-              disabled={filteredCompetitions.length <= 1}
-              aria-label="Previous competition"
-              className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:hidden"
-              style={{
-                background: "rgba(16, 8, 22, 0.85)",
-                borderColor: "rgba(255, 222, 238, 0.22)",
-              }}
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-
-            <div className="flex items-center gap-2.5" role="tablist" aria-label="Competition slides">
-              {filteredCompetitions.map((item, index) => {
-                const isActive = index === safeActiveIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Go to ${item.title}`}
-                    onClick={() => setActiveIndex(index)}
-                    className={`h-2 rounded-full transition-all duration-300 ${isActive
-                      ? "w-2.5 bg-[#f24dcc] shadow-[0_0_12px_rgba(242,77,204,0.8)]"
-                      : "w-2 bg-white/25 hover:bg-white/45"
-                      }`}
-                  />
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={goNext}
-              disabled={filteredCompetitions.length <= 1}
-              aria-label="Next competition"
-              className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:hidden"
-              style={{
-                background: "rgba(16, 8, 22, 0.85)",
-                borderColor: "rgba(255, 222, 238, 0.22)",
-              }}
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          </div>
         </div>
       ) : (
         <div
-          className="mt-16 flex flex-col items-center rounded-3xl border px-8 py-12 text-center"
+          className="my-auto flex flex-col items-center rounded-3xl border px-8 py-10 text-center"
           style={{
             background: "rgba(14, 7, 20, 0.8)",
             borderColor: "rgba(255, 222, 238, 0.14)",
