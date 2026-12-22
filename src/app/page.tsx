@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import wordmarkReflectionTexture from "./assets/wordmark-reflection-texture.webp";
 import cloudsImg from "./assets/petals/clouds.webp";
-import Navbar from "../components/navbar";
+import Navbar, { type SectionId } from "../components/navbar";
 import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
@@ -684,6 +684,24 @@ function createProgram(gl: WebGL2RenderingContext) {
 export default function Page() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [layout, setLayout] = useState<SceneLayout>("desktop");
+  const [activeSection, setActiveSection] = useState<SectionId>("home");
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const hash = window.location.hash.replace("#", "") as SectionId;
+      if (
+        hash === "home" ||
+        hash === "competitions" ||
+        hash === "events" ||
+        hash === "schedule"
+      ) {
+        setActiveSection(hash);
+      }
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1079,21 +1097,30 @@ export default function Page() {
           <ExcelWordmark />
         </div>
       </main>
-      <Navbar layout={layout} />
-      <section
-        id="home"
-        aria-labelledby="home-heading"
-        tabIndex={-1}
-        className="relative z-10 snap-start"
-        style={{ height: "100svh" }}
-      >
-        <h1 id="home-heading" className="sr-only">
-          EXCEL Tech Fest
-        </h1>
-      </section>
-      <Competitions />
-      <Events />
-      <Schedule />
+      <Navbar
+        layout={layout}
+        activeSection={activeSection}
+        onNavigate={(section) => {
+          setActiveSection(section);
+          window.history.replaceState(null, "", `#${section}`);
+        }}
+      />
+      {activeSection === "home" && (
+        <section
+          id="home"
+          aria-labelledby="home-heading"
+          tabIndex={-1}
+          className="relative z-10"
+          style={{ height: "100svh" }}
+        >
+          <h1 id="home-heading" className="sr-only">
+            EXCEL Tech Fest
+          </h1>
+        </section>
+      )}
+      {activeSection === "competitions" && <Competitions />}
+      {activeSection === "events" && <Events />}
+      {activeSection === "schedule" && <Schedule />}
     </>
   );
 }
