@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
+import scheduleSphere from "@/app/assets/sphere/schedule.webp";
 import {
   SCHEDULE_DATA,
   type ScheduleDay,
@@ -18,12 +20,46 @@ const REALMS: Array<{ label: string; value: "ALL" | ScheduleRealm }> = [
   { label: "Talk", value: "TALK" },
 ];
 
-const PLANET_SIZE = 380;
-const PLANET_RADIUS = PLANET_SIZE / 2; // 190
-const PLANET_CX = 60; // planet peeks cleanly from left edge (-130px to +250px)
-const ORBIT_GAP = 80; // clear gap between planet outer edge and orbital ring
-const ORBIT_RADIUS = PLANET_RADIUS + ORBIT_GAP; // 270
-const ORBIT_STEP_RAD = 0.44; // ~25 deg per item along the orbital arc
+const PLANET_SIZE = 500;
+const PLANET_RADIUS = PLANET_SIZE / 2; // 250
+const PLANET_CX = 45; // sphere peeks boldly from left edge (-205px to +295px)
+const ORBIT_GAP = 65; // clear gap between sphere outer edge and orbital ring
+const ORBIT_RADIUS = PLANET_RADIUS + ORBIT_GAP; // 315
+const ORBIT_STEP_RAD = 0.56; // ~32 deg spacing so 3 taller cards sit cleanly on arc
+
+function getScheduleTheme(isBlue: boolean, isFocused: boolean) {
+  if (isBlue) {
+    return {
+      background:
+        "radial-gradient(ellipse 90% 42% at 50% 96%, rgba(112, 78, 210, 0.36), transparent 72%), linear-gradient(180deg, rgba(16, 11, 22, 0.96) 0%, rgba(8, 5, 12, 0.98) 65%, rgba(20, 12, 32, 0.98) 100%)",
+      borderColor: isFocused
+        ? "rgba(162, 140, 240, 0.56)"
+        : "rgba(150, 130, 228, 0.36)",
+      boxShadow:
+        "0 18px 46px rgba(0, 0, 0, 0.72), 0 0 26px rgba(124, 96, 218, 0.16), inset 0 1px 0 rgba(214, 206, 255, 0.12)",
+      timeColor: "#a5b4fc",
+      realmColor: "rgba(165, 180, 252, 0.92)",
+      pinColor: "#818cf8",
+      dotFill: "#e0e7ff",
+      lineStroke: "rgba(129, 140, 248, 0.72)",
+    };
+  }
+
+  return {
+    background:
+      "radial-gradient(ellipse 90% 42% at 50% 96%, rgba(162, 68, 118, 0.36), transparent 72%), linear-gradient(180deg, rgba(19, 10, 20, 0.96) 0%, rgba(10, 5, 12, 0.98) 65%, rgba(28, 10, 22, 0.98) 100%)",
+    borderColor: isFocused
+      ? "rgba(220, 140, 184, 0.56)"
+      : "rgba(220, 140, 184, 0.36)",
+    boxShadow:
+      "0 18px 46px rgba(0, 0, 0, 0.72), 0 0 26px rgba(198, 108, 158, 0.14), inset 0 1px 0 rgba(255, 220, 238, 0.12)",
+    timeColor: "#d98ab4",
+    realmColor: "rgba(217, 138, 180, 0.9)",
+    pinColor: "#cc78a6",
+    dotFill: "#ffd9ee",
+    lineStroke: "rgba(217, 138, 180, 0.72)",
+  };
+}
 
 export default function Schedule() {
   const [selectedTimeline, setSelectedTimeline] = useState<"All" | ScheduleDay>("Day 1");
@@ -87,7 +123,7 @@ export default function Schedule() {
       if (!sectionEl) return;
       const sRect = sectionEl.getBoundingClientRect();
       setSectionSize({ width: sRect.width, height: sRect.height });
-      setOrbitCenterY(sRect.height * 0.56);
+      setOrbitCenterY(sRect.width >= 1024 ? sRect.height * 0.54 : sRect.height * 0.56);
     };
     updateSize();
     window.addEventListener("resize", updateSize);
@@ -136,17 +172,18 @@ export default function Schedule() {
     return () => sectionEl.removeEventListener("wheel", onWheel);
   }, []);
 
-  // Compute orbital nodes & star angle along the outer circle
+  // Compute up to 3 orbital nodes & star angle along the outer circle
   const orbitalNodes = filteredItems
     .map((item, idx) => {
       const delta = idx - safeOrbitIndex;
-      if (Math.abs(delta) > 2) return null;
+      if (Math.abs(delta) > 1) return null;
       const angle = delta * ORBIT_STEP_RAD;
       const dotX = PLANET_CX + ORBIT_RADIUS * Math.cos(angle);
       const dotY = orbitCenterY + ORBIT_RADIUS * Math.sin(angle);
       const lineLen = 36;
-      const opacity = delta === 0 ? 1 : Math.abs(delta) === 1 ? 0.85 : 0.25;
-      return { item, idx, delta, dotX, dotY, lineLen, opacity };
+      const opacity = delta === 0 ? 1 : 0.88;
+      const theme = getScheduleTheme(idx % 2 === 1, delta === 0);
+      return { item, idx, delta, dotX, dotY, lineLen, opacity, theme };
     })
     .filter((node): node is NonNullable<typeof node> => node !== null);
 
@@ -160,14 +197,14 @@ export default function Schedule() {
       id="schedule"
       aria-label="Schedule"
       tabIndex={-1}
-      className="relative z-10 flex min-h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain px-4 pb-10 pt-28 sm:h-[100svh] sm:px-8 sm:pb-6 sm:pt-36"
+      className="relative z-10 flex min-h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain px-4 pb-10 pt-28 sm:h-[100svh] sm:px-8 sm:pb-6 lg:pt-24"
       style={{
         background: "#000000",
         fontFamily: "var(--font-josefin-sans), sans-serif",
       }}
     >
-      {/* Top Filter / Multiverse Controls Bar */}
-      <div className="relative z-40 mx-auto flex w-full max-w-6xl shrink-0 flex-wrap items-center justify-between gap-3 sm:gap-4">
+      {/* Mobile / Tablet Top Filter Bar (Desktop uses right-side panel) */}
+      <div className="relative z-40 mx-auto flex w-full max-w-6xl shrink-0 flex-wrap items-center justify-between gap-3 sm:gap-4 lg:hidden">
         {/* Left: REALM & TIMELINES */}
         <div className="flex flex-wrap items-center gap-3 sm:gap-5">
           {/* REALM (replaces TUNING) */}
@@ -365,7 +402,7 @@ export default function Schedule() {
         />
 
         {/* Exact horizontal connector lines + node dots moving along the outer circle */}
-        {orbitalNodes.map(({ item, dotX, dotY, lineLen, opacity }) => (
+        {orbitalNodes.map(({ item, dotX, dotY, lineLen, opacity, theme }) => (
           <g
             key={item.id}
             style={{ opacity }}
@@ -376,43 +413,45 @@ export default function Schedule() {
               y1={dotY}
               x2={dotX + lineLen}
               y2={dotY}
-              stroke="rgba(217, 138, 180, 0.72)"
-              strokeWidth="1.15"
+              stroke={theme.lineStroke}
+              strokeWidth="1.25"
             />
             <circle
               cx={dotX}
               cy={dotY}
-              r="4.5"
-              fill="#ffd9ee"
+              r="5"
+              fill={theme.dotFill}
               filter="url(#sched-node-glow)"
             />
           </g>
         ))}
       </svg>
 
-      {/* Desktop Dark Glowing Rose-Pink Planet Sphere (pinned to left edge of page) */}
+      {/* Desktop Schedule Sphere Asset (pinned to left edge of page) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute z-10 hidden items-center justify-center rounded-full border pl-28 text-center lg:flex"
+        className="pointer-events-none absolute z-10 hidden items-center justify-center pl-[220px] pr-8 text-center lg:flex"
         style={{
           left: `${PLANET_CX - PLANET_RADIUS}px`,
           top: `${orbitCenterY}px`,
           width: `${PLANET_SIZE}px`,
           height: `${PLANET_SIZE}px`,
           transform: "translateY(-50%)",
-          borderColor: "rgba(220, 140, 184, 0.55)",
-          background:
-            "radial-gradient(circle at 78% 22%, rgba(217, 138, 180, 0.34), rgba(140, 48, 98, 0.16) 36%, transparent 66%), radial-gradient(circle at 65% 86%, rgba(162, 68, 118, 0.30), rgba(90, 32, 74, 0.14) 40%, transparent 68%), radial-gradient(circle at 38% 50%, rgba(5, 2, 8, 0.99) 0%, rgba(10, 4, 14, 0.97) 58%, rgba(44, 14, 38, 0.92) 92%, rgba(162, 68, 118, 0.55) 100%)",
-          boxShadow:
-            "0 0 56px rgba(162, 68, 118, 0.24), inset -18px 0 42px rgba(217, 138, 180, 0.24), inset -4px 4px 16px rgba(255, 200, 228, 0.20), inset 36px 0 64px rgba(0, 0, 0, 0.95)",
         }}
       >
-        <div className="relative z-10 pr-6">
+        <Image
+          src={scheduleSphere}
+          alt=""
+          priority
+          draggable={false}
+          className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
+        />
+        <div className="relative z-10">
           <p className="text-xl italic text-[#d98ab4]">
             {selectedTimeline === "All" ? "All Days" : selectedTimeline}
           </p>
           <h2
-            className="mt-0.5 text-[46px] font-medium leading-tight tracking-tight text-white"
+            className="mt-0.5 text-[52px] font-medium leading-tight tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.8)]"
             style={{ fontFamily: "var(--font-bodoni-moda), serif" }}
           >
             Schedule
@@ -420,89 +459,91 @@ export default function Schedule() {
         </div>
       </div>
 
-      {/* Desktop Orbital Event Cards positioned right along the outer circle arc */}
+      {/* Desktop Orbital Event Cards positioned right along the outer circle arc (3 visible at a time) */}
       {filteredItems.length > 0 ? (
         <div className="pointer-events-none absolute inset-0 z-20 hidden lg:block">
-          {orbitalNodes.map(({ item, idx, delta, dotX, dotY, lineLen }) => {
-            const abs = Math.abs(delta);
-            const rowLeft = dotX + lineLen + 14;
-            const opacity = delta === 0 ? 1 : abs === 1 ? 0.92 : 0.22;
-            const scale = delta === 0 ? 1 : abs === 1 ? 0.95 : 0.86;
-            return (
-              <div
-                key={item.id}
-                onClick={() => setOrbitIndex(idx)}
-                className="pointer-events-auto group absolute right-8 flex cursor-pointer items-center gap-6 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{
-                  left: `${rowLeft}px`,
-                  top: `${dotY}px`,
-                  transform: `translateY(-50%) scale(${scale})`,
-                  transformOrigin: "left center",
-                  opacity,
-                }}
-              >
-                {/* Time Column */}
-                <div className="flex w-28 shrink-0 flex-col items-end gap-0.5">
-                  <span className="text-[22px] font-medium italic tracking-wide text-[#d98ab4]">
-                    {item.startTime}
-                  </span>
-                  <span className="text-[11px] text-white/55">{item.endTime}</span>
-                </div>
-
-                {/* Skewed Parallelogram Card (Competitions Rose-Pink Format) */}
-                <div className="relative max-w-3xl flex-1 px-3">
-                  <div
-                    className="relative flex items-center justify-between rounded-2xl border px-8 py-5 transition-all duration-300 group-hover:brightness-110"
-                    style={{
-                      transform: "skewX(-14deg)",
-                      background:
-                        "radial-gradient(ellipse 90% 42% at 50% 96%, rgba(162, 68, 118, 0.36), transparent 72%), linear-gradient(180deg, rgba(19, 10, 20, 0.96) 0%, rgba(10, 5, 12, 0.98) 65%, rgba(28, 10, 22, 0.98) 100%)",
-                      borderColor:
-                        delta === 0
-                          ? "rgba(220, 140, 184, 0.56)"
-                          : "rgba(220, 140, 184, 0.34)",
-                      boxShadow:
-                        "0 18px 46px rgba(0, 0, 0, 0.72), 0 0 26px rgba(198, 108, 158, 0.14), inset 0 1px 0 rgba(255, 220, 238, 0.12)",
-                    }}
-                  >
-                    <div
-                      className="flex w-full items-center justify-between gap-4"
-                      style={{ transform: "skewX(14deg)" }}
+          {orbitalNodes.map(
+            ({ item, idx, delta, dotX, dotY, lineLen, opacity, theme }) => {
+              const rowLeft = dotX + lineLen + 16;
+              const scale = delta === 0 ? 1 : 0.94;
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => setOrbitIndex(idx)}
+                  className="pointer-events-auto group absolute right-[285px] flex cursor-pointer items-center gap-6 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] xl:right-[360px]"
+                  style={{
+                    left: `${rowLeft}px`,
+                    top: `${dotY}px`,
+                    transform: `translateY(-50%) scale(${scale})`,
+                    transformOrigin: "left center",
+                    opacity,
+                  }}
+                >
+                  {/* Time Column */}
+                  <div className="flex w-28 shrink-0 flex-col items-end gap-1">
+                    <span
+                      className="text-2xl font-medium italic tracking-wide xl:text-[26px]"
+                      style={{ color: theme.timeColor }}
                     >
-                      <div className="min-w-0">
-                        <p className="text-[11px] uppercase tracking-[0.2em] text-[#d98ab4]/90">
-                          {item.realm} <span className="mx-1.5 text-white/30">|</span>{" "}
-                          {item.type}
-                        </p>
-                        <h3 className="mt-1 truncate text-xl font-medium uppercase tracking-[0.12em] text-white">
-                          {item.title}
-                        </h3>
-                      </div>
+                      {item.startTime}
+                    </span>
+                    <span className="text-xs text-white/55">{item.endTime}</span>
+                  </div>
 
-                      <div className="flex shrink-0 items-center gap-1.5 text-sm tracking-wider text-white/85">
-                        <svg
-                          className="h-4 w-4 text-[#cc78a6]"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          aria-hidden="true"
-                        >
-                          <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
-                          <circle cx="12" cy="11" r="2.2" />
-                        </svg>
-                        <span>{item.venue}</span>
+                  {/* Enlarged Skewed Parallelogram Card (Pink for 1st/3rd, Events Blue-Purple for 2nd) */}
+                  <div className="relative max-w-[700px] flex-1 px-2">
+                    <div
+                      className="relative flex min-h-[116px] items-center justify-between rounded-2xl border px-9 py-7 transition-all duration-300 group-hover:brightness-110 xl:min-h-[130px] xl:px-11 xl:py-8"
+                      style={{
+                        transform: "skewX(-14deg)",
+                        background: theme.background,
+                        borderColor: theme.borderColor,
+                        boxShadow: theme.boxShadow,
+                      }}
+                    >
+                      <div
+                        className="flex w-full items-center justify-between gap-5"
+                        style={{ transform: "skewX(14deg)" }}
+                      >
+                        <div className="min-w-0">
+                          <p
+                            className="text-xs uppercase tracking-[0.22em]"
+                            style={{ color: theme.realmColor }}
+                          >
+                            {item.realm}{" "}
+                            <span className="mx-1.5 text-white/30">|</span>{" "}
+                            {item.type}
+                          </p>
+                          <h3 className="mt-1.5 truncate text-xl font-medium uppercase tracking-[0.12em] text-white xl:text-2xl">
+                            {item.title}
+                          </h3>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2 text-sm tracking-wider text-white/85 xl:text-base">
+                          <svg
+                            className="h-4 w-4 xl:h-[18px] xl:w-[18px]"
+                            style={{ color: theme.pinColor }}
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            aria-hidden="true"
+                          >
+                            <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
+                            <circle cx="12" cy="11" r="2.2" />
+                          </svg>
+                          <span>{item.venue}</span>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-
+              );
+            },
+          )}
         </div>
       ) : (
-        <div className="relative z-20 hidden flex-1 items-center justify-center lg:flex lg:pl-[360px]">
+        <div className="relative z-20 hidden flex-1 items-center justify-center lg:flex lg:pl-[340px] lg:pr-[340px]">
           <div
             className="flex max-w-md flex-col items-center rounded-3xl border px-8 py-10 text-center"
             style={{
@@ -527,19 +568,142 @@ export default function Schedule() {
         </div>
       )}
 
+      {/* Desktop Frameless Editorial Right-Side Controls */}
+      <aside
+        aria-label="Schedule filters"
+        className="absolute right-16 z-30 hidden w-[210px] -translate-y-1/2 flex-col gap-8 lg:flex xl:right-28 xl:w-[236px]"
+        style={{ top: `${orbitCenterY}px` }}
+      >
+        {/* Minimal underline search */}
+        <label className="group flex items-center gap-2.5 border-b border-white/15 pb-2.5 transition-colors focus-within:border-[#d98ab4]">
+          <svg
+            className="h-4 w-4 shrink-0 text-white/40 transition-colors group-focus-within:text-[#d98ab4]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+          </svg>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              setOrbitIndex(0);
+            }}
+            placeholder="Search schedule..."
+            aria-label="Search schedule"
+            className="w-full bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setOrbitIndex(0);
+              }}
+              aria-label="Clear search"
+              className="shrink-0 text-white/75 transition hover:text-white"
+            >
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          )}
+        </label>
+
+        {/* Vertical Timeline Index with hairline rail */}
+        <div>
+          <p className="mb-3 text-[10px] uppercase tracking-[0.26em] text-white/35">
+            Timelines
+          </p>
+          <div className="flex flex-col border-l border-white/12">
+            {TIMELINES.map((day, i) => {
+              const active = selectedTimeline === day;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => {
+                    setSelectedTimeline(day);
+                    setOrbitIndex(1);
+                  }}
+                  className={`group relative -ml-[1px] flex items-center justify-between border-l-2 py-2 pl-4 text-left transition-all duration-300 ${
+                    active
+                      ? "border-[#d98ab4] text-white"
+                      : "border-transparent text-white/40 hover:border-white/25 hover:text-white/80"
+                  }`}
+                >
+                  <span
+                    className={`text-sm tracking-wide transition-transform duration-300 ${
+                      active ? "translate-x-1 font-medium" : "group-hover:translate-x-0.5"
+                    }`}
+                  >
+                    {day}
+                  </span>
+                  <span
+                    className={`text-[10px] tabular-nums transition-colors ${
+                      active ? "text-[#d98ab4]" : "text-white/25"
+                    }`}
+                  >
+                    0{i + 1}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Minimal Realms selector */}
+        <div>
+          <p className="mb-3 text-[10px] uppercase tracking-[0.26em] text-white/35">
+            Realm
+          </p>
+          <div className="flex flex-col border-l border-white/12">
+            {REALMS.map(({ label, value }) => {
+              const active = selectedRealm === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => {
+                    setSelectedRealm(value);
+                    setOrbitIndex(1);
+                  }}
+                  className={`group relative -ml-[1px] flex items-center gap-2.5 border-l-2 py-1.5 pl-4 text-left text-xs tracking-wider transition-all duration-300 ${
+                    active
+                      ? "border-[#d98ab4] text-white"
+                      : "border-transparent text-white/40 hover:border-white/25 hover:text-white/80"
+                  }`}
+                >
+                  <span
+                    className={`h-1 w-1 rounded-full transition-all ${
+                      active
+                        ? "scale-125 bg-[#d98ab4] shadow-[0_0_8px_#d98ab4]"
+                        : "bg-transparent group-hover:bg-white/35"
+                    }`}
+                  />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+      </aside>
+
       {/* Mobile Content: Planet Header + Scrollable Cards (hidden on lg+) */}
       <div className="relative z-20 mx-auto mt-6 flex min-h-0 w-full max-w-[1440px] flex-1 flex-col items-center justify-center gap-6 lg:hidden">
-        {/* Mobile Header (Dark glowing rose-pink planet badge + Schedule title) */}
+        {/* Mobile Header (Schedule Sphere asset + Schedule title) */}
         <div className="flex w-full items-center gap-4">
-          <div
-            className="relative h-14 w-14 shrink-0 rounded-full border"
-            style={{
-              borderColor: "rgba(220, 140, 184, 0.55)",
-              background:
-                "radial-gradient(circle at 75% 25%, rgba(217, 138, 180, 0.40), transparent 58%), radial-gradient(circle at 38% 55%, rgba(5, 2, 8, 0.99) 0%, rgba(18, 6, 20, 0.96) 66%, rgba(162, 68, 118, 0.52) 100%)",
-              boxShadow:
-                "0 0 22px rgba(162, 68, 118, 0.30), inset -5px 2px 10px rgba(217, 138, 180, 0.28)",
-            }}
+          <Image
+            src={scheduleSphere}
+            alt=""
+            draggable={false}
+            className="h-20 w-20 shrink-0 select-none object-contain"
           />
           <div>
             <p className="text-sm italic text-[#d98ab4]">
@@ -558,67 +722,76 @@ export default function Schedule() {
         <div className="relative min-h-0 w-full flex-1 overflow-y-auto pr-1">
           {filteredItems.length > 0 ? (
             <div className="flex flex-col gap-5 py-2 sm:gap-6">
-              {filteredItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="group relative flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5"
-                >
-                  <div className="flex shrink-0 items-baseline gap-2.5 sm:w-28 sm:flex-col sm:items-end sm:gap-0.5">
-                    <span className="text-xl font-medium italic tracking-wide text-[#d98ab4] sm:text-[22px]">
-                      {item.startTime}
-                    </span>
-                    <span className="text-[11px] text-white/55">
-                      {item.endTime}
-                    </span>
-                  </div>
-
-                  {/* Skewed Parallelogram Card (Competitions Rose-Pink Format) */}
-                  <div className="relative flex-1 px-2 sm:px-3">
-                    <div
-                      className="relative flex items-center justify-between rounded-2xl border px-6 py-4 transition-all duration-300 group-hover:brightness-110 sm:px-8 sm:py-5"
-                      style={{
-                        transform: "skewX(-14deg)",
-                        background:
-                          "radial-gradient(ellipse 90% 42% at 50% 96%, rgba(162, 68, 118, 0.36), transparent 72%), linear-gradient(180deg, rgba(19, 10, 20, 0.96) 0%, rgba(10, 5, 12, 0.98) 65%, rgba(28, 10, 22, 0.98) 100%)",
-                        borderColor: "rgba(220, 140, 184, 0.44)",
-                        boxShadow:
-                          "0 18px 46px rgba(0, 0, 0, 0.72), 0 0 26px rgba(198, 108, 158, 0.14), inset 0 1px 0 rgba(255, 220, 238, 0.12)",
-                      }}
-                    >
-                      {/* Un-skewed inner text */}
-                      <div
-                        className="flex w-full items-center justify-between gap-4"
-                        style={{ transform: "skewX(14deg)" }}
+              {filteredItems.map((item, idx) => {
+                const theme = getScheduleTheme(idx % 2 === 1, true);
+                return (
+                  <div
+                    key={item.id}
+                    className="group relative flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5"
+                  >
+                    <div className="flex shrink-0 items-baseline gap-2.5 sm:w-28 sm:flex-col sm:items-end sm:gap-0.5">
+                      <span
+                        className="text-xl font-medium italic tracking-wide sm:text-2xl"
+                        style={{ color: theme.timeColor }}
                       >
-                        <div className="min-w-0">
-                          <p className="text-[10px] uppercase tracking-[0.2em] text-[#d98ab4]/90 sm:text-[11px]">
-                            {item.realm} <span className="mx-1.5 text-white/30">|</span>{" "}
-                            {item.type}
-                          </p>
-                          <h3 className="mt-1 truncate text-base font-medium uppercase tracking-[0.12em] text-white sm:text-xl">
-                            {item.title}
-                          </h3>
-                        </div>
+                        {item.startTime}
+                      </span>
+                      <span className="text-[11px] text-white/55 sm:text-xs">
+                        {item.endTime}
+                      </span>
+                    </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5 text-xs tracking-wider text-white/85 sm:text-sm">
-                          <svg
-                            className="h-3.5 w-3.5 text-[#cc78a6] sm:h-4 sm:w-4"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            aria-hidden="true"
-                          >
-                            <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
-                            <circle cx="12" cy="11" r="2.2" />
-                          </svg>
-                          <span>{item.venue}</span>
+                    {/* Enlarged Skewed Parallelogram Card (Pink / Events Blue-Purple alternating) */}
+                    <div className="relative flex-1 px-2 sm:px-3">
+                      <div
+                        className="relative flex min-h-[100px] items-center justify-between rounded-2xl border px-7 py-6 transition-all duration-300 group-hover:brightness-110 sm:min-h-[114px] sm:px-9 sm:py-7"
+                        style={{
+                          transform: "skewX(-14deg)",
+                          background: theme.background,
+                          borderColor: theme.borderColor,
+                          boxShadow: theme.boxShadow,
+                        }}
+                      >
+                        {/* Un-skewed inner text */}
+                        <div
+                          className="flex w-full items-center justify-between gap-4"
+                          style={{ transform: "skewX(14deg)" }}
+                        >
+                          <div className="min-w-0">
+                            <p
+                              className="text-[11px] uppercase tracking-[0.2em] sm:text-xs"
+                              style={{ color: theme.realmColor }}
+                            >
+                              {item.realm}{" "}
+                              <span className="mx-1.5 text-white/30">|</span>{" "}
+                              {item.type}
+                            </p>
+                            <h3 className="mt-1.5 truncate text-lg font-medium uppercase tracking-[0.12em] text-white sm:text-xl">
+                              {item.title}
+                            </h3>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5 text-xs tracking-wider text-white/85 sm:text-sm">
+                            <svg
+                              className="h-4 w-4"
+                              style={{ color: theme.pinColor }}
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              aria-hidden="true"
+                            >
+                              <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
+                              <circle cx="12" cy="11" r="2.2" />
+                            </svg>
+                            <span>{item.venue}</span>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <div
