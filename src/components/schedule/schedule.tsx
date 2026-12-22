@@ -23,85 +23,121 @@ const DEFAULT_STAGE_SIZE = { width: 1440, height: 760 };
 
 function getOrbitGeometry(width: number, height: number) {
   if (width < 640) {
-    const planetSize = 256;
-    const planetRadius = planetSize / 2; // 128
-    const planetCx = -32; // peeks 96px cleanly from left edge
     const stepRad = 0.54;
-    const maxR = Math.max(
-      136,
-      (height - 72) / (2 * Math.sin(1.5 * stepRad)),
+    const usableH = Math.max(160, height - 16);
+    const cardSlotH = Math.min(72, Math.max(44, usableH * 0.175));
+    const orbitRadius = Math.max(
+      76,
+      Math.min(196, (usableH - cardSlotH) / (2 * Math.sin(1.5 * stepRad))),
     );
-    const orbitRadius = Math.min(184, maxR);
+    const planetSize = Math.round(
+      Math.max(152, Math.min(276, orbitRadius * 1.44)),
+    );
+    const planetRadius = planetSize / 2;
+    const planetCx = Math.round(-planetRadius * 0.25);
+    const centerY = height * 0.5;
+    const cardScale = Math.max(0.68, Math.min(1, usableH / 410));
     return {
       tier: "mobile" as const,
       planetSize,
       planetRadius,
       planetCx,
       orbitRadius,
+      centerY,
+      cardScale,
       stepRad,
-      lineLen: 12,
+      lineLen: Math.max(8, Math.round(orbitRadius * 0.072)),
       lineGap: 6,
       skewDeg: 10,
     };
   }
 
   if (width < 1024) {
-    const planetSize = 350;
-    const planetRadius = planetSize / 2; // 175
-    const planetCx = -12; // peeks 163px cleanly from left edge
     const stepRad = 0.5;
-    const maxR = Math.max(
-      195,
-      (height - 105) / (2 * Math.sin(1.5 * stepRad)),
+    const usableH = Math.max(200, height - 24);
+    const cardSlotH = Math.min(82, Math.max(52, usableH * 0.18));
+    const orbitRadius = Math.max(
+      104,
+      Math.min(268, (usableH - cardSlotH) / (2 * Math.sin(1.5 * stepRad))),
     );
-    const orbitRadius = Math.min(242, maxR);
+    const planetSize = Math.round(
+      Math.max(204, Math.min(390, orbitRadius * 1.48)),
+    );
+    const planetRadius = planetSize / 2;
+    const planetCx = Math.round(-planetRadius * 0.08);
+    const centerY = height * 0.5;
+    const cardScale = Math.max(0.68, Math.min(1, usableH / 470));
     return {
       tier: "tablet" as const,
       planetSize,
       planetRadius,
       planetCx,
       orbitRadius,
+      centerY,
+      cardScale,
       stepRad,
-      lineLen: 26,
+      lineLen: Math.max(16, Math.round(orbitRadius * 0.11)),
       lineGap: 12,
       skewDeg: 14,
     };
   }
 
   if (width < 1280) {
+    const navClearance = Math.min(104, Math.max(76, height * 0.12));
+    const usableH = Math.max(220, height - navClearance - 20);
     const stepRad = 0.48;
-    const maxR = Math.max(
-      255,
-      (height - 130) / (2 * Math.sin(1.5 * stepRad)),
+    const cardSlotH = Math.min(104, Math.max(60, usableH * 0.18));
+    const orbitRadius = Math.max(
+      120,
+      Math.min(332, (usableH - cardSlotH) / (2 * Math.sin(1.5 * stepRad))),
     );
-    const orbitRadius = Math.min(312, maxR);
+    const planetSize = Math.round(
+      Math.max(250, Math.min(540, orbitRadius * 1.62)),
+    );
+    const planetRadius = planetSize / 2;
+    const planetCx = Math.round(planetRadius * 0.14);
+    const centerY = navClearance + (height - navClearance - 20) / 2;
+    const cardScale = Math.max(0.64, Math.min(1, usableH / 600));
     return {
       tier: "laptop" as const,
-      planetSize: 510,
-      planetRadius: 255,
-      planetCx: 35,
+      planetSize,
+      planetRadius,
+      planetCx,
       orbitRadius,
+      centerY,
+      cardScale,
       stepRad,
-      lineLen: 32,
+      lineLen: Math.max(20, Math.round(orbitRadius * 0.1)),
       lineGap: 14,
       skewDeg: 14,
     };
   }
 
+  const navClearance = Math.min(112, Math.max(82, height * 0.115));
+  const usableH = Math.max(250, height - navClearance - 24);
   const stepRad = 0.48;
-  const maxR = Math.max(
-    295,
-    (height - 135) / (2 * Math.sin(1.5 * stepRad)),
+  const cardSlotH = Math.min(120, Math.max(66, usableH * 0.18));
+  const orbitRadius = Math.max(
+    136,
+    Math.min(440, (usableH - cardSlotH) / (2 * Math.sin(1.5 * stepRad))),
   );
-  const orbitRadius = Math.min(370, maxR);
+  const planetSize = Math.round(
+    Math.max(290, Math.min(680, orbitRadius * 1.62)),
+  );
+  const planetRadius = planetSize / 2;
+  const planetCx = Math.round(planetRadius * 0.18);
+  const centerY = navClearance + (height - navClearance - 24) / 2;
+  const cardScale = Math.max(0.64, Math.min(1, usableH / 660));
   return {
     tier: "desktop" as const,
-    planetSize: 600,
-    planetRadius: 300,
-    planetCx: 55,
+    planetSize,
+    planetRadius,
+    planetCx,
     orbitRadius,
+    centerY,
+    cardScale,
     stepRad,
-    lineLen: 38,
+    lineLen: Math.max(24, Math.round(orbitRadius * 0.105)),
     lineGap: 18,
     skewDeg: 14,
   };
@@ -292,12 +328,13 @@ export default function Schedule() {
   }, []);
 
   const geometry = getOrbitGeometry(stageSize.width, stageSize.height);
-  const orbitCenterY =
-    geometry.tier === "desktop" || geometry.tier === "laptop"
-      ? stageSize.height * 0.54
-      : geometry.tier === "tablet"
-        ? stageSize.height * 0.48
-        : stageSize.height * 0.45;
+  const orbitCenterY = geometry.centerY;
+  const sphereTextPadLeft = Math.max(
+    0,
+    geometry.planetRadius -
+      geometry.planetCx +
+      (geometry.tier === "mobile" ? 4 : geometry.tier === "tablet" ? -6 : 10),
+  );
 
   const visibleCount = Math.min(4, filteredItems.length);
   const windowStart =
@@ -339,18 +376,18 @@ export default function Schedule() {
       id="schedule"
       aria-label="Schedule"
       tabIndex={-1}
-      className="relative z-10 flex h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain pt-14 sm:pt-18 lg:pt-0"
+      className="relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain pt-[clamp(60px,8svh,76px)] sm:pt-[clamp(66px,8.5svh,80px)] lg:pt-0"
       style={{
         background: "#000000",
         fontFamily: "var(--font-josefin-sans), sans-serif",
       }}
     >
       {/* Mobile / Tablet Frameless Editorial Filter Header (Search on top + 2-column Timelines & Realm below) */}
-      <div className="relative z-40 mx-auto flex w-full max-w-6xl shrink-0 flex-col gap-6 px-5 pb-2 sm:gap-7 sm:px-8 lg:hidden">
+      <div className="relative z-40 mx-auto flex w-full max-w-6xl shrink-0 flex-col gap-[clamp(10px,2.2svh,24px)] px-5 pb-[clamp(4px,1svh,10px)] sm:px-8 lg:hidden">
         {/* Gradient-bordered search pill button (pink-to-blue accent) */}
         <div className="rounded-full bg-gradient-to-r from-[#d98ab4]/65 via-[#a5b4fc]/55 to-[#818cf8]/65 p-[1.25px] shadow-[0_0_20px_rgba(165,180,252,0.14)] transition-all duration-300 focus-within:from-[#d98ab4] focus-within:via-[#a5b4fc] focus-within:to-[#818cf8] focus-within:shadow-[0_0_24px_rgba(165,180,252,0.32)]">
           <label
-            className="flex h-11 w-full cursor-text items-center gap-2.5 rounded-full px-4 sm:px-5"
+            className="flex h-[clamp(36px,5.2svh,44px)] w-full cursor-text items-center gap-2.5 rounded-full px-4 sm:px-5"
             style={{
               background:
                 "linear-gradient(135deg, rgba(36, 12, 30, 0.94), rgba(18, 13, 38, 0.94))",
@@ -400,7 +437,7 @@ export default function Schedule() {
         <div className="grid grid-cols-2 gap-6 sm:gap-10">
           {/* Left Column: Timelines */}
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#d98ab4]/85 sm:text-[11px]">
+            <p className="mb-[clamp(4px,1svh,8px)] flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#d98ab4]/85 sm:text-[11px]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#d98ab4] shadow-[0_0_8px_#d98ab4]" />
               <span>Timelines</span>
             </p>
@@ -415,7 +452,7 @@ export default function Schedule() {
                       setSelectedTimeline(day);
                       setOrbitIndex(1);
                     }}
-                    className={`group relative -ml-[1px] flex items-center border-l-2 py-1 pl-3.5 text-left text-xs tracking-wide transition-all duration-300 sm:py-1.5 sm:text-sm ${
+                    className={`group relative -ml-[1px] flex items-center border-l-2 py-[clamp(2px,0.5svh,5px)] pl-3.5 text-left text-xs tracking-wide transition-all duration-300 sm:text-sm ${
                       active
                         ? "border-[#d98ab4] font-medium text-white"
                         : "border-transparent text-white/45 hover:border-[#d98ab4]/40 hover:text-white/85"
@@ -430,7 +467,7 @@ export default function Schedule() {
 
           {/* Right Column: Realm */}
           <div>
-            <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#a5b4fc]/90 sm:text-[11px]">
+            <p className="mb-[clamp(4px,1svh,8px)] flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#a5b4fc]/90 sm:text-[11px]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#818cf8] shadow-[0_0_8px_#818cf8]" />
               <span>Realm</span>
             </p>
@@ -445,7 +482,7 @@ export default function Schedule() {
                       setSelectedRealm(value);
                       setOrbitIndex(1);
                     }}
-                    className={`group relative -ml-[1px] flex items-center gap-2 border-l-2 py-1 pl-3.5 text-left text-xs tracking-wide transition-all duration-300 sm:py-1.5 sm:text-sm ${
+                    className={`group relative -ml-[1px] flex items-center gap-2 border-l-2 py-[clamp(2px,0.5svh,5px)] pl-3.5 text-left text-xs tracking-wide transition-all duration-300 sm:text-sm ${
                       active
                         ? "border-[#818cf8] font-medium text-white"
                         : "border-transparent text-white/45 hover:border-[#818cf8]/40 hover:text-white/85"
@@ -536,18 +573,19 @@ export default function Schedule() {
           aria-hidden="true"
           className={`pointer-events-none absolute z-10 flex items-center justify-center text-center ${
             geometry.tier === "mobile"
-              ? "pl-[164px] pr-2"
+              ? "pr-2"
               : geometry.tier === "tablet"
-                ? "pl-[176px] pr-4"
+                ? "pr-4"
                 : geometry.tier === "laptop"
-                  ? "pl-[225px] pr-6"
-                  : "pl-[260px] pr-8"
+                  ? "pr-6"
+                  : "pr-8"
           }`}
           style={{
             left: `${geometry.planetCx - geometry.planetRadius}px`,
             top: `${orbitCenterY}px`,
             width: `${geometry.planetSize}px`,
             height: `${geometry.planetSize}px`,
+            paddingLeft: `${sphereTextPadLeft}px`,
             transform: "translateY(-50%)",
           }}
         >
@@ -559,12 +597,20 @@ export default function Schedule() {
             className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
           />
           <div className="relative z-10">
-            <p className="text-[11px] italic text-[#d98ab4] sm:text-base lg:text-lg xl:text-xl">
+            <p
+              className="italic text-[#d98ab4]"
+              style={{
+                fontSize: `${Math.round(Math.max(10, Math.min(22, geometry.planetSize * 0.036)))}px`,
+              }}
+            >
               {selectedTimeline === "All" ? "All Days" : selectedTimeline}
             </p>
             <h2
-              className="mt-0.5 text-[22px] font-medium leading-tight tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.8)] sm:text-4xl lg:text-[48px] xl:text-[58px]"
-              style={{ fontFamily: "var(--font-bodoni-moda), serif" }}
+              className="mt-0.5 font-medium leading-tight tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.8)]"
+              style={{
+                fontFamily: "var(--font-bodoni-moda), serif",
+                fontSize: `${Math.round(Math.max(18, Math.min(62, geometry.planetSize * 0.095)))}px`,
+              }}
             >
               Schedule
             </h2>
@@ -577,7 +623,7 @@ export default function Schedule() {
             {orbitalNodes.map(
               ({ item, idx, isFocused, dotX, dotY, lineLen, opacity, theme }) => {
                 const rowLeft = dotX + lineLen + geometry.lineGap;
-                const scale = isFocused ? 1 : 0.95;
+                const scale = (isFocused ? 1 : 0.95) * geometry.cardScale;
                 return (
                   <div
                     key={item.id}
@@ -688,13 +734,13 @@ export default function Schedule() {
       {/* Desktop Frameless Editorial Right-Side Controls */}
       <aside
         aria-label="Schedule filters"
-        className="absolute right-10 z-30 hidden w-[232px] -translate-y-1/2 flex-col gap-9 lg:flex lg:right-14 lg:w-[248px] xl:right-24 xl:w-[276px]"
+        className="absolute right-10 z-30 hidden max-h-[calc(100svh-120px)] w-[232px] -translate-y-1/2 flex-col gap-[clamp(14px,3.2svh,36px)] overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex lg:right-14 lg:w-[248px] xl:right-24 xl:w-[276px]"
         style={{ top: `${orbitCenterY}px` }}
       >
         {/* Gradient-bordered search pill button (pink-to-blue accent) */}
         <div className="rounded-full bg-gradient-to-r from-[#d98ab4]/65 via-[#a5b4fc]/55 to-[#818cf8]/65 p-[1.25px] shadow-[0_0_20px_rgba(165,180,252,0.14)] transition-all duration-300 focus-within:from-[#d98ab4] focus-within:via-[#a5b4fc] focus-within:to-[#818cf8] focus-within:shadow-[0_0_24px_rgba(165,180,252,0.32)]">
           <label
-            className="flex h-11 w-full cursor-text items-center gap-3 rounded-full px-4"
+            className="flex h-[clamp(36px,5svh,44px)] w-full cursor-text items-center gap-3 rounded-full px-4"
             style={{
               background:
                 "linear-gradient(135deg, rgba(36, 12, 30, 0.94), rgba(18, 13, 38, 0.94))",
@@ -742,7 +788,7 @@ export default function Schedule() {
 
         {/* Vertical Timeline Index (Competitions Pink accent) */}
         <div>
-          <p className="mb-3.5 flex items-center gap-2 text-xs uppercase tracking-[0.26em] text-[#d98ab4]/85">
+          <p className="mb-[clamp(8px,1.5svh,14px)] flex items-center gap-2 text-xs uppercase tracking-[0.26em] text-[#d98ab4]/85">
             <span className="h-1.5 w-1.5 rounded-full bg-[#d98ab4] shadow-[0_0_8px_#d98ab4]" />
             <span>Timelines</span>
           </p>
@@ -757,7 +803,7 @@ export default function Schedule() {
                     setSelectedTimeline(day);
                     setOrbitIndex(1);
                   }}
-                  className={`group relative -ml-[1px] flex items-center border-l-2 py-2.5 pl-5 text-left transition-all duration-300 ${
+                  className={`group relative -ml-[1px] flex items-center border-l-2 py-[clamp(4px,1svh,10px)] pl-5 text-left transition-all duration-300 ${
                     active
                       ? "border-[#d98ab4] text-white"
                       : "border-transparent text-white/45 hover:border-[#d98ab4]/40 hover:text-white/85"
@@ -778,7 +824,7 @@ export default function Schedule() {
 
         {/* Realms Selector (Events Blue-Purple accent) */}
         <div>
-          <p className="mb-3.5 flex items-center gap-2 text-xs uppercase tracking-[0.26em] text-[#a5b4fc]/90">
+          <p className="mb-[clamp(8px,1.5svh,14px)] flex items-center gap-2 text-xs uppercase tracking-[0.26em] text-[#a5b4fc]/90">
             <span className="h-1.5 w-1.5 rounded-full bg-[#818cf8] shadow-[0_0_8px_#818cf8]" />
             <span>Realm</span>
           </p>
@@ -793,7 +839,7 @@ export default function Schedule() {
                     setSelectedRealm(value);
                     setOrbitIndex(1);
                   }}
-                  className={`group relative -ml-[1px] flex items-center gap-3 border-l-2 py-2 pl-5 text-left text-[15px] tracking-wider transition-all duration-300 ${
+                  className={`group relative -ml-[1px] flex items-center gap-3 border-l-2 py-[clamp(3px,0.85svh,8px)] pl-5 text-left text-[15px] tracking-wider transition-all duration-300 ${
                     active
                       ? "border-[#818cf8] text-white"
                       : "border-transparent text-white/45 hover:border-[#818cf8]/40 hover:text-white/85"
