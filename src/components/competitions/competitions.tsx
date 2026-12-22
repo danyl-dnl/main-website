@@ -370,9 +370,7 @@ export default function Competitions() {
   const [selectedItem, setSelectedItem] = useState<CompetitionItem | null>(null);
   const [viewport, setViewport] = useState<ViewportSize>("wide");
   const filterRef = useRef<HTMLDivElement>(null);
-  const sectionRef = useRef<HTMLElement>(null);
   const touchStartXRef = useRef<number | null>(null);
-  const pointerRef = useRef({ x: 0.5, y: 0.4, active: false });
 
   useEffect(() => {
     const update = () => {
@@ -447,37 +445,16 @@ export default function Competitions() {
     );
   };
 
-  const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const nx = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const ny = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    pointerRef.current = { x: nx, y: ny, active: true };
-    el.style.setProperty("--mx", `${(nx * 100).toFixed(2)}%`);
-    el.style.setProperty("--my", `${(ny * 100).toFixed(2)}%`);
-  };
-
-  const handlePointerLeave = () => {
-    pointerRef.current = { x: 0.5, y: 0.4, active: false };
-    sectionRef.current?.style.setProperty("--mx", "50%");
-    sectionRef.current?.style.setProperty("--my", "42%");
-  };
-
   return (
     <section
-      ref={sectionRef}
       id="competitions"
       aria-label="Competitions"
       tabIndex={-1}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      className="relative z-10 flex min-h-[100svh] flex-col items-center justify-evenly overflow-hidden px-3 pb-8 pt-24 sm:h-[100svh] sm:justify-start sm:px-8 sm:pb-5 sm:pt-32"
+      className="relative z-10 flex min-h-[100svh] snap-start flex-col items-center justify-evenly overflow-hidden px-3 pb-8 pt-24 sm:h-[100svh] sm:justify-start sm:px-8 sm:pb-5 sm:pt-32"
       style={{
         background: "#000000",
       }}
     >
-      <MultiverseBackdrop pointerRef={pointerRef} />
 
       {/* Heading flanked by left & right petal waves */}
       <div className="relative flex w-full max-w-[1480px] shrink-0 items-center justify-center py-0 sm:py-1">
@@ -537,7 +514,7 @@ export default function Competitions() {
 
       {/* Filter & Search Bar */}
       <div
-        className="relative z-40 mt-1.5 flex w-full max-w-sm shrink-0 flex-col items-stretch justify-center gap-2 rounded-2xl border px-2.5 py-2 backdrop-blur-md sm:mt-2 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-4 sm:rounded-full sm:px-4 sm:py-1.5"
+        className="relative z-40 mt-1.5 flex w-full max-w-md shrink-0 flex-row items-center justify-between gap-2 rounded-full border px-2.5 py-1 backdrop-blur-md sm:mt-2 sm:w-auto sm:max-w-none sm:gap-4 sm:px-4 sm:py-1.5"
         style={{
           fontFamily: "var(--font-josefin-sans), sans-serif",
           background: "rgba(12, 6, 20, 0.42)",
@@ -545,19 +522,19 @@ export default function Competitions() {
           boxShadow: "0 10px 30px rgba(0, 0, 0, 0.32)",
         }}
       >
-        <div ref={filterRef} className="relative">
+        <div ref={filterRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => setFilterOpen((open) => !open)}
             aria-expanded={filterOpen}
             aria-haspopup="listbox"
-            className="group relative inline-flex h-12 items-center gap-3 pr-4 text-sm text-white/90 transition hover:text-white focus:outline-none"
+            className="group relative inline-flex h-10 items-center gap-2 pr-1 text-xs text-white/90 transition hover:text-white focus:outline-none sm:h-12 sm:gap-3 sm:pr-4 sm:text-sm"
           >
             {/* Glowing Planet Sphere with Orbital Ring & Star (Schedule/Account style) */}
-            <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center sm:h-12 sm:w-12">
               {/* Outer thin orbital arc + orbiting star/dot */}
               <svg
-                className={`pointer-events-none absolute inset-0 h-12 w-12 transition-transform duration-700 ${filterOpen ? "rotate-90" : "group-hover:rotate-45"
+                className={`pointer-events-none absolute inset-0 h-9 w-9 transition-transform duration-700 sm:h-12 sm:w-12 ${filterOpen ? "rotate-90" : "group-hover:rotate-45"
                   }`}
                 viewBox="0 0 48 48"
                 fill="none"
@@ -695,7 +672,7 @@ export default function Competitions() {
         </div>
 
         <label
-          className="flex h-10 w-full items-center gap-2.5 rounded-full border px-4 backdrop-blur-md transition focus-within:border-[#f24dcc]/55 sm:w-80"
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border px-3 backdrop-blur-md transition focus-within:border-[#f24dcc]/55 sm:h-10 sm:w-80 sm:flex-initial sm:gap-2.5 sm:px-4"
           style={{
             background: "rgba(14, 7, 20, 0.78)",
             borderColor: "rgba(255, 222, 238, 0.18)",
@@ -716,9 +693,9 @@ export default function Competitions() {
             type="search"
             value={searchQuery}
             onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder="Search competitions..."
+            placeholder="Search..."
             aria-label="Search competitions"
-            className="w-full bg-transparent text-sm text-white placeholder:text-white/45 focus:outline-none"
+            className="w-full bg-transparent text-xs text-white placeholder:truncate placeholder:text-white/45 focus:outline-none sm:text-sm"
           />
         </label>
       </div>
@@ -732,7 +709,7 @@ export default function Competitions() {
               onClick={goPrev}
               disabled={filteredCompetitions.length <= 1}
               aria-label="Previous competition"
-              className="absolute left-3 z-40 hidden h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:flex"
+              className="absolute left-1 z-40 flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:left-3 sm:h-10 sm:w-10"
               style={{
                 background: "rgba(16, 8, 22, 0.85)",
                 borderColor: "rgba(255, 222, 238, 0.22)",
@@ -791,7 +768,7 @@ export default function Competitions() {
               onClick={goNext}
               disabled={filteredCompetitions.length <= 1}
               aria-label="Next competition"
-              className="absolute right-4 z-40 hidden h-10 w-10 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:flex"
+              className="absolute right-1 z-40 flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:right-4 sm:h-10 sm:w-10"
               style={{
                 background: "rgba(16, 8, 22, 0.85)",
                 borderColor: "rgba(255, 222, 238, 0.22)",
@@ -799,75 +776,6 @@ export default function Competitions() {
             >
               <svg
                 className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          </div>
-
-          {/* Pagination Dots (+ mobile prev/next controls) */}
-          <div className="mt-4 flex items-center gap-3.5 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={goPrev}
-              disabled={filteredCompetitions.length <= 1}
-              aria-label="Previous competition"
-              className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:hidden"
-              style={{
-                background: "rgba(16, 8, 22, 0.85)",
-                borderColor: "rgba(255, 222, 238, 0.22)",
-              }}
-            >
-              <svg
-                className="h-3.5 w-3.5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                aria-hidden="true"
-              >
-                <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-
-            <div className="flex items-center gap-2.5" role="tablist" aria-label="Competition slides">
-              {filteredCompetitions.map((item, index) => {
-                const isActive = index === safeActiveIndex;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Go to ${item.title}`}
-                    onClick={() => setActiveIndex(index)}
-                    className={`h-2 rounded-full transition-all duration-300 ${isActive
-                      ? "w-2.5 bg-[#f24dcc] shadow-[0_0_12px_rgba(242,77,204,0.8)]"
-                      : "w-2 bg-white/25 hover:bg-white/45"
-                      }`}
-                  />
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={goNext}
-              disabled={filteredCompetitions.length <= 1}
-              aria-label="Next competition"
-              className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 backdrop-blur-md transition hover:border-[#f24dcc]/65 hover:text-white disabled:opacity-30 sm:hidden"
-              style={{
-                background: "rgba(16, 8, 22, 0.85)",
-                borderColor: "rgba(255, 222, 238, 0.22)",
-              }}
-            >
-              <svg
-                className="h-3.5 w-3.5"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"

@@ -7,6 +7,7 @@ import Crystals from "./crystals";
 import ExcelWordmark from "./excel-wordmark";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
 import Competitions from "@/components/competitions/competitions";
+import Events from "@/components/events/events";
 
 const CONFIG = {
   horizon: 0.2295,
@@ -1082,7 +1083,7 @@ export default function Page() {
         id="home"
         aria-labelledby="home-heading"
         tabIndex={-1}
-        className="relative z-10"
+        className="relative z-10 snap-start"
         style={{ height: "100svh" }}
       >
         <h1 id="home-heading" className="sr-only">
@@ -1090,6 +1091,7 @@ export default function Page() {
         </h1>
       </section>
       <Competitions />
+      <Events />
     </>
   );
 }
