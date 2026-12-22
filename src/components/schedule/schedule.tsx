@@ -636,7 +636,7 @@ export default function Schedule() {
             <span>Timelines</span>
           </p>
           <div className="flex flex-col border-l border-[#d98ab4]/20">
-            {TIMELINES.map((day, i) => {
+            {TIMELINES.map((day) => {
               const active = selectedTimeline === day;
               return (
                 <button
@@ -646,7 +646,7 @@ export default function Schedule() {
                     setSelectedTimeline(day);
                     setOrbitIndex(1);
                   }}
-                  className={`group relative -ml-[1px] flex items-center justify-between border-l-2 py-2.5 pl-5 text-left transition-all duration-300 ${
+                  className={`group relative -ml-[1px] flex items-center border-l-2 py-2.5 pl-5 text-left transition-all duration-300 ${
                     active
                       ? "border-[#d98ab4] text-white"
                       : "border-transparent text-white/45 hover:border-[#d98ab4]/40 hover:text-white/85"
@@ -658,13 +658,6 @@ export default function Schedule() {
                     }`}
                   >
                     {day}
-                  </span>
-                  <span
-                    className={`text-xs tabular-nums transition-colors ${
-                      active ? "text-[#d98ab4]" : "text-white/25"
-                    }`}
-                  >
-                    0{i + 1}
                   </span>
                 </button>
               );
