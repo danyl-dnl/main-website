@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import wordmarkReflectionTexture from "./assets/wordmark-reflection-texture.webp";
+import excelLogoImg from "./assets/excel-2026-logo.webp";
 import cloudsImg from "./assets/petals/clouds.webp";
 import letterELeftImage from "./assets/letters/letter-e-left.png";
 import letterXImage from "./assets/letters/letter-x.png";
@@ -126,7 +127,10 @@ const LETTER_SPECS = [
     offsetX: 0,
     offsetY: 0,
     introDelay: 2.58,
-    strings: [],
+    strings: [
+      { x: 695, attachY: 458, cloudEdgeY: 365 },
+      { x: 750, attachY: 458, cloudEdgeY: 368 },
+    ],
   },
   {
     id: "C",
@@ -387,17 +391,16 @@ void main() {
     vec2 dp = vUv - uPtr.xy;
     dp.x *= 1.65;
     float d2 = dot(dp, dp);
-    // Wide Gaussian incense puff — never creates a hard circular bubble hole!
-    float splat = exp(-d2 / 0.036);
+    float splat = exp(-d2 / 0.055);
     float speed = length(uPtrVel);
-    vec2 swirl = vec2(-dp.y, dp.x) / max(sqrt(d2), 0.05);
-    vAdv += (uPtrVel * 0.52 + swirl * 0.12 * uPtr.w) * splat;
-    sheen = min(1.0, sheen + splat * (min(speed * 0.42, 0.36) + uPtr.w * 0.35));
-    wisp += splat * (min(speed * 0.35, 0.30) + uPtr.w * 0.40);
+    vec2 swirl = vec2(-dp.y, dp.x) / max(sqrt(d2), 0.06);
+    vAdv += (uPtrVel * 0.38 + swirl * 0.08 * uPtr.w) * splat;
+    sheen = min(1.0, sheen + splat * (min(speed * 0.45, 0.48) + uPtr.w * 0.38));
+    wisp += splat * (min(speed * 0.32, 0.36) + uPtr.w * 0.32);
   }
 
-  vAdv *= exp(-uDt * 1.15);
-  vAdv = clamp(vAdv, vec2(-0.55), vec2(0.55));
+  vAdv *= exp(-uDt * 0.62);
+  vAdv = clamp(vAdv, vec2(-0.52), vec2(0.52));
   wisp = clamp(wisp, -1.0, 1.0);
 
   outState = vec4(vAdv * 0.5 + 0.5, clamp(sheen, 0.0, 1.0), wisp * 0.5 + 0.5);
@@ -450,9 +453,10 @@ uniform vec4  uLetterRect[5];  // xy = centerUV, zw = halfSizeUV
 uniform vec4  uLetterState[5]; // x = swingRad, y = tiltX, z = tiltY, w = reveal(0..1)
 uniform vec4  uLetterFx[5];    // x = flare, y = sweepGlint, z = isL, w = hologramScan
 
-// 8 Live-Tracked EXCEL Hanging Strings
-uniform vec4  uStringA[8];     // xy = topUV, zw = endUV
-uniform vec4  uStringB[8];     // x = emergeV, y = fadeEndV, z = alpha, w = 0
+// 10 Live-Tracked EXCEL Hanging Strings (including 2 on X!)
+uniform vec4  uStringA[10];     // xy = topUV, zw = endUV
+uniform vec4  uStringB[10];     // x = emergeV, y = fadeEndV, z = alpha, w = 0
+uniform vec2  uRimSway;         // smooth inertial hover sway for bottom rim smoke
 
 uniform sampler2D uFluidTex;
 uniform sampler2D uDyeTex;
@@ -463,6 +467,8 @@ uniform sampler2D uCloudsTex;
 uniform float uHasClouds;
 uniform sampler2D uLettersTex;
 uniform float uHasLetters;
+uniform sampler2D uLogoTex;
+uniform float uHasLogo;
 
 out vec4 outColor;
 
@@ -820,17 +826,19 @@ vec3 shadeFluidDisc(
   float introSwirlBoost,
   float discFade
 ) {
-  // Real incompressible Navier-Stokes velocity (NO elastic jelly localMask snapping back!)
+  // True advected UV field from incompressible Navier-Stokes solver:
+  // swirls the ACTUAL cyan veins & magenta clouds on the floor directly (zero overlay, zero jelly snap-back!)
   vec2 fuv = clamp(p * 0.46 + 0.5, 0.01, 0.99);
-  vec2 rawVel = (texture(uFluidTex, fuv).rg - 0.5) * 2.0;
-  vec2 fVel = clamp(rawVel, vec2(-0.55), vec2(0.55));
-  float fDye = clamp(length(fVel) * 0.85, 0.0, 1.0);
+  vec2 advUv = texture(uDyeTex, fuv).rg; // bound to plasmaFluid.warpTexture
+  vec2 advP = (advUv - 0.5) / 0.46;
   vec2 waveGrad = vec2(0.0);
+  float fDye = clamp(length(advUv - fuv) * 6.5, 0.0, 1.0);
+  vec3 mixedDye = vec3(0.0);
 
-  // Calm, cohesive galaxy plasma flow underneath obsidian glass
+  // Move the ACTUAL floor coordinates directly with the advected Navier-Stokes field!
   float rotA = introSwirlBoost;
   mat2 flowRot = mat2(cos(rotA), -sin(rotA), sin(rotA), cos(rotA));
-  vec2 pFluid = flowRot * (p + fVel * 0.055);
+  vec2 pFluid = flowRot * advP;
   vec2 q = pFluid + vec2(t * 0.731, t * 0.417) + vec2(uMotion * 0.022, -uMotion * 0.014);
 
   vec2 w = vec2(fbm(q * 1.85), fbm(q * 1.85 + vec2(5.2, 1.3)));
@@ -915,8 +923,7 @@ vec3 shadeFluidDisc(
   floorCol += mix(hue, vec3(0.9, 0.85, 1.0), 0.15) * filaments * 0.90;
   floorCol += mix(CYAN, vec3(0.32, 0.68, 1.0), 0.22) * cyanWisp;
 
-  // Subtle local violet-magenta shimmer only where cursor passes
-  floorCol += mix(PURPLE, MAGENTA, smoothstep(0.0, 0.6, abs(p.x))) * fDye * 0.18 * sideOut;
+  // No separate dye overlay — the ACTUAL cyan veins, magenta clouds, and filaments swirl directly!
 
   // Living obsidian fluid swirls (integer harmonic 3.0 eliminates the atan wrap seam!)
   float swirlAngle = atan(pFluid.y, pFluid.x + 0.0001);
@@ -967,7 +974,7 @@ vec3 shadeFluidDisc(
   float floorSpill = exp(-(p.x * p.x * 4.0 + spillY * spillY * 10.5)) * smoothstep(0.02, -0.08, p.y);
   floorCol += mix(vec3(0.54, 0.12, 0.52), vec3(0.88, 0.28, 0.70), exp(-r * 2.6)) * floorSpill * 0.30;
 
-  float bxRef = (p.x - 0.024 - waveGrad.x * 0.018 - fVel.x * 0.014) / 0.044;
+  float bxRef = (p.x - 0.024) / 0.044;
   float sxL = (p.x + 0.25) / 0.032;
   float sxR = (p.x - 0.22) / 0.036;
   float beamRefl = exp(-(bxRef * bxRef)) * smoothstep(0.0, -0.08, p.y) * exp(pyNeg * 2.0) * specRipple;
@@ -983,9 +990,9 @@ vec3 shadeFluidDisc(
     float txOffset = mix(mix(0.0, 0.065, desktopMix), 0.0, uMobile);
     float tx = p.x / txScale + 0.5 + txOffset;
     if (tx > -0.10 && tx < 1.10 && ty > -0.10 && ty < 1.10) {
-      // Calm shadow resting on obsidian glass — shifts only subtly with pointer fluid flow
-      vec2 tuv = vec2(tx, ty) + clamp(fVel, vec2(-0.5), vec2(0.5)) * 0.016;
-      float churn = clamp(length(fVel) * 0.25, 0.0, 0.25);
+      // Calm shadow — stays locked in place while softly dissolving into mixed glow on hover (no jelly wobble!)
+      vec2 tuv = vec2(tx, ty);
+      float churn = fDye * 0.42;
       vec2 r1 = vec2(0.00825, 0.0150) * (1.0 + churn * 0.9);
       vec2 r2 = vec2(0.01875, 0.0345) * (1.0 + churn * 1.1);
       float textAlpha = texture(uTextTex, clamp(tuv, 0.0, 1.0)).a * 0.22;
@@ -998,8 +1005,9 @@ vec3 shadeFluidDisc(
                   + texture(uTextTex, clamp(tuv + vec2( r2.x, -r2.y * 0.7), 0.0, 1.0)).a
                   + texture(uTextTex, clamp(tuv + vec2(-r2.x, -r2.y * 0.7), 0.0, 1.0)).a) * 0.085;
       float shFade = smoothstep(-0.02, 0.10, ty) * (1.0 - smoothstep(0.82, 1.02, ty));
-      float shadow = clamp(textAlpha * (1.42 - churn * 0.25), 0.0, 1.0) * shFade * shadowFade;
+      float shadow = clamp(textAlpha * (1.42 - churn * 0.55), 0.0, 1.0) * shFade * shadowFade;
       floorCol *= (1.0 - 0.88 * shadow);
+      floorCol += mixedDye * shadow * 0.24;
       textShadow = shadow;
     }
   }
@@ -1020,9 +1028,9 @@ void main() {
 
   /* ---------- 5-Act Multiverse Intro Choreography Timings ---------- */
   // Act I & II (0.0 - 2.18s): Singularity seed -> smoky 3D disc quaternion-rotates to floor
-  // Act III (2.16 - 2.34s): Abrupt upward hologram light push from the settled floor core
-  float beamT = clamp((uIntro - 2.16) / 0.18, 0.0, 1.0);
-  float beamRise = 1.0 - pow(1.0 - beamT, 4.0); // snappy punch upward!
+  // Act III (2.16 - 2.46s): Starts strictly from the bottom floor core (poolY) & rockets upward!
+  float beamT = clamp((uIntro - 2.16) / 0.30, 0.0, 1.0);
+  float beamRise = beamT * beamT * (2.2 - 1.2 * beamT); // crisp bottom-up launch (never jumps to center!)
   // Act IV (2.32 - 3.58s): Top smoke canopy rises calmly upward from inside the hologram beam
   float cloudRiseT = smoothstep(2.32, 3.58, uIntro);
   float cloudBloom = smoothstep(2.32, 3.45, uIntro);
@@ -1035,7 +1043,7 @@ void main() {
   float compactProgress = clamp((aspect - 0.75) / 0.70, 0.0, 1.0);
   float responsiveCloudRatio = mix(0.93, 0.90, smoothstep(0.75, 0.80, aspect));
   responsiveCloudRatio = mix(responsiveCloudRatio, 859.0 / 1600.0, smoothstep(1.35, 1.45, aspect));
-  float responsiveCloudTop = mix(0.30, 0.3101, compactProgress) + 0.08 * belowMd;
+  float responsiveCloudTop = mix(0.30, 0.3101, compactProgress) - 0.025 * belowMd;
   float sceneScaleX = mix(1.0, responsiveCloudRatio * ax / 0.9544444, compactLayout);
   float floorAx = mix(ax, ax / sceneScaleX, compactLayout);
 
@@ -1093,12 +1101,13 @@ void main() {
     float nearFade = mix(0.5, 1.0, smoothstep(0.3, 0.8, z));
     floorCol *= horizonFade * mix(0.08, 1.0, distFade) * nearFade;
 
-    // Flowing side cyan veins & crimson sheen coupled with live fluid field
+    // Flowing side cyan veins & crimson sheen coupled directly with persistent Navier-Stokes warp field
     {
       vec2 fuvS = clamp(p * 0.46 + 0.5, 0.01, 0.99);
-      vec2 fVelS = (texture(uFluidTex, fuvS).rg - 0.5) * 2.0;
+      vec2 advUvS = texture(uDyeTex, fuvS).rg;
+      vec2 warpOffsetS = (advUvS - fuvS) / 0.46;
       vec2 s = vec2((uv.x - 0.5) * ax * 900.0 + 800.0, (1.0 - uv.y) * 900.0);
-      vec2 sFlow = s + fVelS * 44.0 + vec2(uMotion * 16.0, -uMotion * 7.0);
+      vec2 sFlow = s + warpOffsetS * vec2(ax * 420.0, 260.0) + vec2(uMotion * 16.0, -uMotion * 7.0);
       vec2 warp = vec2(fbm(sFlow / vec2(90.0, 30.0)), fbm(sFlow / vec2(90.0, 30.0) + 7.3)) - 0.5;
       vec2 v = sFlow / vec2(62.0, 17.0) + warp * 3.2;
       float veins = pow(ridged(v), 3.0) * 1.5 + pow(ridged(v * 2.3 + 4.0), 5.0);
@@ -1130,10 +1139,10 @@ void main() {
     float coreOffset = mix(0.03556 + coreShiftPx / 900.0, 0.0, compactLayout);
     float bxCore = (bx - coreOffset * beamScale) / beamScale;
 
-    // Beam projects smoothly UPWARD from floor poolY to top (1.10)
-    float beamTopY = mix(poolY - 0.02, 1.10, beamRise);
-    float riseMask = 1.0 - smoothstep(beamTopY - 0.12, beamTopY + 0.02, uv.y);
-    float riseHead = exp(-pow((uv.y - beamTopY) / 0.055, 2.0)) * (1.0 - smoothstep(0.88, 1.0, beamRise));
+    // Beam launches strictly UPWARD from the bottom floor core (poolY) to top (1.10)
+    float beamTopY = mix(poolY, 1.10, beamRise);
+    float riseMask = 1.0 - smoothstep(beamTopY - 0.05, beamTopY + 0.01, uv.y);
+    float riseHead = exp(-pow((uv.y - beamTopY) / 0.038, 2.0)) * smoothstep(0.0, 0.08, beamRise) * (1.0 - smoothstep(0.90, 1.0, beamRise));
 
     if (uv.y > poolY - 0.02 && abs(bxCol) < 0.30 && beamRise > 0.001) {
       float vMask = smoothstep(poolY - 0.016, poolY + 0.018, uv.y) * riseMask;
@@ -1199,16 +1208,16 @@ void main() {
       beamFront = smoothstep(0.024, 0.008, abs(bxCore));
     }
   }
-    // Fine-scale luminous plasma smoke rising gently across the ENTIRE bottom floor rim (matching crystal smoke intensity!)
+    // Fine-scale luminous plasma smoke rising calmly across the bottom rim (no elastic curtain snap!)
     vec2 ambientP = (uv - 0.5) * vec2(aspect, 1.0);
     vec3 rimSmoke1 = plasmaSmoke(ambientP * 5.6 + vec2(0.0, -uMotion * 0.24), uMotion * 1.12, 1.1);
     vec3 rimSmoke2 = plasmaSmoke(ambientP * 8.2 + vec2(3.7, -uMotion * 0.34), uMotion * 1.32, 4.6);
-    float rimY = smoothstep(poolY - 0.08, poolY + 0.03, uv.y) * exp(-max(uv.y - (poolY + 0.02), 0.0) * 8.2);
+    float rimY = smoothstep(poolY - 0.06, poolY + 0.015, uv.y) * exp(-max(uv.y - (poolY + 0.01), 0.0) * 17.0);
     float rimX = exp(-pow((uv.x - 0.5) * 1.35, 2.0));
     float rimMask = rimY * rimX;
     // Subtle cyan tint at outer edges matching the floor veins, lavender/magenta toward center
     vec3 rimTint = mix(vec3(1.0), vec3(0.45, 0.85, 1.0), smoothstep(0.24, 0.52, abs(uv.x - 0.5)) * 0.55);
-    col += (rimSmoke1 * 0.88 + rimSmoke2 * 0.50) * rimTint * rimMask * 0.72 * smoothstep(1.8, 3.0, uIntro);
+    col += (rimSmoke1 * 0.88 + rimSmoke2 * 0.50) * rimTint * rimMask * 0.78 * smoothstep(1.8, 3.0, uIntro);
 
     col += beamCol * (1.0 - beamFront);
 
@@ -1221,15 +1230,15 @@ void main() {
     float desktopStageTop = (uRes.y - 900.0 * desktopStageScale) * 0.5;
     float desktopCloudCy = 1.0 - (desktopStageTop + 240.5 * desktopStageScale) / uRes.y;
     float desktopCloudH = 287.0 * desktopStageScale / uRes.y;
-    // Calmly rises UP from inside the lower-middle hologram beam to its resting canopy position
+    // Calmly rises ALL THE WAY UP from the exact bottom center of the liquid layer (poolY) to its resting height!
     float restCloudCy = mix(desktopCloudCy, 1.0 - responsiveCloudTop, mobileMix);
-    float cloudCy = mix(poolY + 0.14, restCloudCy, cloudRiseT);
+    float cloudCy = mix(poolY - 0.02, restCloudCy, cloudRiseT);
     float responsiveCloudH = responsiveCloudRatio * (287.0 / 859.0) * aspect;
     float cloudH = mix(desktopCloudH, responsiveCloudH, mobileMix);
     float cloudAx = mix(uRes.x / (900.0 * desktopStageScale), ax, mobileMix);
 
     float cloudBx = (uv.x - 0.5) * cloudAx;
-    float unfurlScale = mix(0.32, 1.0, cloudBloom);
+    float unfurlScale = mix(0.14, 1.0, cloudBloom);
     // Calm continuous zero-gravity auto-floating levitation for the main canopy
     float floatX = sin(uMotion * 0.26) * 0.014;
     float floatY = sin(uMotion * 0.38) * 0.018 + cos(uMotion * 0.19) * 0.008;
@@ -1256,7 +1265,7 @@ void main() {
       vec2 smokeCurl = vec2(cU - cD, -(cR - cL)) * 0.072 * animMask;
       // Smooth slow-moving vertical billowing wave along wings of the canopy
       float wingBillow = sin(qx * 5.8 - ct * 0.85) * 0.024 * animMask;
-      vec2 smokeDrift = clamp(tVel * 0.052, vec2(-0.055), vec2(0.055)) * animMask;
+      vec2 smokeDrift = clamp(tVel * 0.042, vec2(-0.048), vec2(0.048)) * animMask;
 
       vec2 flowA = vec2(qx, qy) + smokeCurl + smokeDrift + vec2(0.0, wingBillow);
       vec2 flowB = vec2(qx, qy) - smokeCurl * 0.78 + smokeDrift * 1.35 + vec2(sin(ct * 0.55 + qy * 3.0) * 0.016, -wingBillow * 0.85) * animMask;
@@ -1287,16 +1296,29 @@ void main() {
         cloudRgb += mistCol * (tSheen * 0.34 + max(tWisp, 0.0) * 0.14) * rawLum * texEdge * radialReveal;
         cloudRgb += mistCol * pow(mist, 2.2) * (0.14 + tSheen * 0.25) * texEdge * radialReveal * animMask;
 
-        // Lush color-matched smoke halo surrounding the ENTIRE top canopy (indigo left -> rose center -> violet right!)
-        vec3 canopyTint = mix(vec3(0.32, 0.30, 0.98), vec3(1.0, 0.34, 0.72), smoothstep(0.08, 0.50, qx));
-        canopyTint = mix(canopyTint, vec3(0.76, 0.28, 0.96), smoothstep(0.50, 0.90, qx));
-        vec3 canopyPlasma1 = plasmaSmoke(vec2(qx * 4.8, qy * 3.4) - smokeDrift * 10.0, uMotion * 1.18, 5.1);
-        vec3 canopyPlasma2 = plasmaSmoke(vec2(qx * 7.2, qy * 5.0 + uMotion * 0.25), uMotion * 1.38, 8.7);
-        float wispMask = smoothstep(0.02, 0.26, rawLum) * texEdge * radialReveal;
-        // Soft aura extending around & above the outer edges of the canopy into the black sky
-        float haloEnv = exp(-pow((qx - 0.5) * 1.75, 2.0)) * exp(-pow((qy - 0.48) * 1.85, 2.0)) * radialReveal;
-        col += (canopyPlasma1 * 0.72 + canopyPlasma2 * 0.42) * canopyTint * haloEnv * (0.48 + tSheen * 0.52);
-        cloudRgb += (canopyPlasma1 * 0.52 + canopyPlasma2 * 0.30) * canopyTint * wispMask * (0.72 + tSheen * 0.60);
+        // EXACT silhouette edge-hugging smoke halo from dilated cloud alpha taps — ZERO rectangle border!
+        vec2 dil = vec2(0.022, 0.042);
+        vec3 s1 = texture(uCloudsTex, clamp(uvA + vec2( dil.x,  0.0), 0.0, 1.0)).rgb;
+        vec3 s2 = texture(uCloudsTex, clamp(uvA + vec2(-dil.x,  0.0), 0.0, 1.0)).rgb;
+        vec3 s3 = texture(uCloudsTex, clamp(uvA + vec2( 0.0,  dil.y), 0.0, 1.0)).rgb;
+        vec3 s4 = texture(uCloudsTex, clamp(uvA + vec2( 0.0, -dil.y), 0.0, 1.0)).rgb;
+        vec2 dil2 = dil * 2.1;
+        vec3 s5 = texture(uCloudsTex, clamp(uvA + vec2( dil2.x,  dil2.y * 0.7), 0.0, 1.0)).rgb;
+        vec3 s6 = texture(uCloudsTex, clamp(uvA + vec2(-dil2.x,  dil2.y * 0.7), 0.0, 1.0)).rgb;
+        vec3 s7 = texture(uCloudsTex, clamp(uvA + vec2( dil2.x, -dil2.y * 0.7), 0.0, 1.0)).rgb;
+        vec3 s8 = texture(uCloudsTex, clamp(uvA + vec2(-dil2.x, -dil2.y * 0.7), 0.0, 1.0)).rgb;
+        vec3 blurredCol = (s1 + s2 + s3 + s4) * 0.16 + (s5 + s6 + s7 + s8) * 0.09;
+        float dilLum = max(blurredCol.r, max(blurredCol.g, blurredCol.b));
+        // Strongest right along the outer organic edges of the cloud silhouette, zero inside flat black void!
+        float edgeAura = smoothstep(0.012, 0.18, dilLum) * (1.0 - smoothstep(0.18, 0.58, rawLum)) * texEdge * radialReveal;
+        float bodyWisp = smoothstep(0.02, 0.28, rawLum) * texEdge * radialReveal;
+
+        // Match exact local cloud color right along the silhouette!
+        vec3 localTint = normalize(blurredCol + vec3(0.05, 0.02, 0.08)) * 1.15;
+        vec3 canopyPlasma1 = plasmaSmoke(vec2(qx * 5.2, qy * 3.6) - smokeDrift * 10.0, uMotion * 1.12, 5.1);
+        vec3 canopyPlasma2 = plasmaSmoke(vec2(qx * 7.8, qy * 5.2 + uMotion * 0.24), uMotion * 1.32, 8.7);
+        col += (canopyPlasma1 * 0.96 + canopyPlasma2 * 0.56) * localTint * edgeAura * (1.15 + tSheen * 0.72);
+        cloudRgb += (canopyPlasma1 * 0.56 + canopyPlasma2 * 0.32) * localTint * bodyWisp * (0.72 + tSheen * 0.68);
 
         float cloudVeil = smoothstep(0.025, 0.22, rawLum) * texEdge * radialReveal;
         col *= (1.0 - 0.62 * cloudVeil);
@@ -1343,11 +1365,71 @@ void main() {
       col += smokeTint * smokeAlpha * 0.65;
     }
 
+    // Curved Morphing Holographic Beam Projection:
+    // EXCEL Logo Mark -> INSPIRE (JAN 15) -> INNOVATE (JAN 16) -> ENGINEER (JAN 17) -> loop!
+    // Wraps around the curved 3D volume of the hologram beam and smoothly morphs between slots.
+    if (uHasLogo > 0.5 && beamRise > 0.45) {
+      float introGate = smoothstep(2.45, 3.15, uIntro);
+      float cycleLen = 3.4;
+      float totalT = max(uIntro - 2.45, 0.0);
+      float phaseF = totalT / cycleLen;
+      float currSlot = mod(floor(phaseF), 5.0);
+      float nextSlot = mod(currSlot + 1.0, 5.0);
+      float p = fract(phaseF); // 0..1 within current slot
+
+      // Smooth morph window during last 28% of each cycle (0 -> 1 cross-morph into nextSlot)
+      float morphT = smoothstep(0.72, 1.0, p);
+      // Gentle rise & scale growth from bottom core only on very first entry
+      float firstRise = smoothstep(0.0, 0.45, totalT / cycleLen);
+      float centerY = mix(poolY + 0.04, poolY + 0.145, 1.0 - pow(1.0 - firstRise, 2.4));
+      float scaleGrow = mix(0.55, 1.0, 1.0 - pow(1.0 - firstRise, 2.2));
+
+      // Proportional square-aspect box centered cleanly inside the hologram beam
+      float boxSize = 0.185 * scaleGrow;
+      vec2 lDelta = vec2(((uv.x - 0.5) * aspect) / max(boxSize, 0.008), (centerY - uv.y) / max(boxSize, 0.008));
+      // Gentle subtle cylindrical vertical arc (no horizontal clipping or stretching!)
+      float curveX = lDelta.x * 1.04;
+      float curveY = lDelta.y + (lDelta.x * lDelta.x) * 0.075;
+      vec2 slotLocal = vec2(curveX, curveY) + 0.5;
+
+      if (introGate > 0.01 && abs(lDelta.x) < 0.52 && abs(lDelta.y) < 0.56 && slotLocal.x > 0.005 && slotLocal.x < 0.995 && slotLocal.y > 0.005 && slotLocal.y < 0.995) {
+        // Swirling energy warp peaking at mid-morph so shapes dissolve & re-form organically
+        float morphEnergy = sin(morphT * 3.14159265);
+        vec2 mWarp = (vec2(
+          fbm3(slotLocal * 5.0 + vec2(uMotion * 0.8, 0.0)),
+          fbm3(slotLocal * 5.0 + vec2(4.2, -uMotion * 0.8))
+        ) - 0.5) * 0.065 * morphEnergy;
+
+        vec2 currUv = vec2((currSlot + clamp(slotLocal.x + mWarp.x, 0.004, 0.996)) / 5.0, clamp(slotLocal.y + mWarp.y, 0.004, 0.996));
+        vec2 nextUv = vec2((nextSlot + clamp(slotLocal.x - mWarp.x, 0.004, 0.996)) / 5.0, clamp(slotLocal.y - mWarp.y, 0.004, 0.996));
+        vec2 e = vec2(0.0008, 0.0040);
+
+        float aCurr = texture(uLogoTex, currUv).a;
+        float eCurr = length(vec2(
+          texture(uLogoTex, currUv + vec2( e.x, 0.0)).a - texture(uLogoTex, currUv - vec2( e.x, 0.0)).a,
+          texture(uLogoTex, currUv + vec2(0.0,  e.y)).a - texture(uLogoTex, currUv - vec2(0.0,  e.y)).a
+        ));
+        float aNext = texture(uLogoTex, nextUv).a;
+        float eNext = length(vec2(
+          texture(uLogoTex, nextUv + vec2( e.x, 0.0)).a - texture(uLogoTex, nextUv - vec2( e.x, 0.0)).a,
+          texture(uLogoTex, nextUv + vec2(0.0,  e.y)).a - texture(uLogoTex, nextUv - vec2(0.0,  e.y)).a
+        ));
+
+        float aMorphed = mix(aCurr, aNext, morphT);
+        float eMorphed = mix(eCurr, eNext, morphT);
+        float wire = clamp(eMorphed * 1.45 + aMorphed * 0.65, 0.0, 1.0);
+        float scanlines = 0.76 + 0.24 * sin(frag.y * 1.5 - uMotion * 8.0);
+        vec3 holoCol = mix(vec3(0.42, 0.88, 1.0), vec3(1.0, 0.44, 0.88), 0.5 + 0.5 * sin(slotLocal.x * 4.5 - uMotion * 1.4));
+        holoCol = mix(holoCol, vec3(1.0, 0.95, 1.0), smoothstep(0.40, 0.92, wire));
+        col += holoCol * (wire * 0.95 + aMorphed * morphEnergy * 0.55) * scanlines * introGate;
+      }
+    }
+
     // Background dots/motes removed for a clean obsidian sky matching the glowing crystal smoke
   }
 
   /* ================= 6. LIVE EXCEL HANGING THREADS ================= */
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < 10; i++) {
     float sAlpha = uStringB[i].z;
     if (sAlpha <= 0.005) continue;
     vec2 aPx = uStringA[i].xy * uRes;
@@ -1420,14 +1502,32 @@ void main() {
         }
       }
 
-      // Delicate plasma-smoke wisps around each letter (fades smoothly to 0 well before bounding box!)
-      float lReveal = smoothstep(0.35, 1.0, reveal);
-      if (lReveal > 0.02) {
-        vec2 lSmokeP = (uv - rect.xy) / max(rect.w * 1.4, 0.02);
-        float boxFade = smoothstep(1.36, 0.72, max(abs(rel.x), abs(rel.y)));
-        float lEnv = exp(-dot(lSmokeP, lSmokeP) * 0.95) * boxFade;
-        vec3 lPlasma = plasmaSmoke(lSmokeP * 1.35, uMotion * 0.95, 11.0 + float(i) * 2.3);
-        col += lPlasma * lEnv * (0.16 + uLetterFx[i].x * 0.24) * lReveal;
+      // Organic, noise-warped soft plasma smoke billowing off each EXCEL letter (ZERO hard stencil cutout!)
+      float lReveal = smoothstep(0.30, 1.0, reveal);
+      if (lReveal > 0.02 && luv.x > -0.26 && luv.x < 1.26 && luv.y > -0.26 && luv.y < 1.26) {
+        float slotBase = float(i) / 5.0;
+        float slotW = 1.0 / 5.0;
+        vec2 lSmokeP = (uv - rect.xy) / max(rect.w * 0.85, 0.02);
+        // Warp letter sampling coords with flowing curl-noise so the outer smoke edge is feathery & organic!
+        vec2 sWarp = (vec2(
+          fbm3(lSmokeP * 2.6 + vec2(0.0, -uMotion * 0.35)),
+          fbm3(lSmokeP * 2.6 + vec2(5.1, -uMotion * 0.28))
+        ) - 0.5) * 0.22;
+        vec2 wl = luv + sWarp;
+        float aC = texture(uLettersTex, vec2(slotBase + clamp(wl.x, 0.004, 0.996) * slotW, clamp(wl.y, 0.004, 0.996))).a;
+        vec2 ld = vec2(0.042, 0.13);
+        float aBlur = (texture(uLettersTex, vec2(slotBase + clamp(wl.x + ld.x, 0.004, 0.996) * slotW, clamp(wl.y, 0.004, 0.996))).a
+                     + texture(uLettersTex, vec2(slotBase + clamp(wl.x - ld.x, 0.004, 0.996) * slotW, clamp(wl.y, 0.004, 0.996))).a
+                     + texture(uLettersTex, vec2(slotBase + clamp(wl.x, 0.004, 0.996) * slotW, clamp(wl.y + ld.y, 0.004, 0.996))).a
+                     + texture(uLettersTex, vec2(slotBase + clamp(wl.x, 0.004, 0.996) * slotW, clamp(wl.y - ld.y, 0.004, 0.996))).a
+                     + texture(uLettersTex, vec2(slotBase + clamp(wl.x + ld.x * 1.4, 0.004, 0.996) * slotW, clamp(wl.y + ld.y, 0.004, 0.996))).a
+                     + texture(uLettersTex, vec2(slotBase + clamp(wl.x - ld.x * 1.4, 0.004, 0.996) * slotW, clamp(wl.y + ld.y, 0.004, 0.996))).a
+                     + texture(uLettersTex, vec2(slotBase + clamp(wl.x + ld.x * 1.4, 0.004, 0.996) * slotW, clamp(wl.y - ld.y, 0.004, 0.996))).a
+                     + texture(uLettersTex, vec2(slotBase + clamp(wl.x - ld.x * 1.4, 0.004, 0.996) * slotW, clamp(wl.y - ld.y, 0.004, 0.996))).a) * 0.125;
+        float softMask = pow(clamp(aC * 0.35 + aBlur * 0.95, 0.0, 1.0), 1.35);
+        float boxFade = smoothstep(1.26, 0.80, max(abs(luv.x - 0.5) * 2.0, abs(luv.y - 0.5) * 2.0));
+        vec3 lPlasma = plasmaSmoke(lSmokeP * 2.3 + vec2(0.0, -uMotion * 0.30), uMotion * 1.18, 11.0 + float(i) * 2.3);
+        col += lPlasma * softMask * boxFade * (0.95 + uLetterFx[i].x * 0.45) * lReveal;
       }
 
       // Procedural 4-point chrome star glints on key corners of each letter
@@ -1438,7 +1538,12 @@ void main() {
                   : i == 2 ? vec2(-0.32,  0.05)
                   : i == 3 ? vec2( 0.28,  0.34)
                   :          vec2( 0.34, -0.34);
-        vec2 gPos = rect.xy + gOff * rect.zw;
+        // Rotate the 4-point glint by exact inverse of pRot (-st.x => +st.x column-major!)
+        float gCs = cos(st.x), gSn = sin(st.x);
+        vec2 gScaled = gOff * vec2(1.0, rect.w / max(rect.z, 1e-4));
+        vec2 gOffRot = vec2(gCs * gScaled.x + gSn * gScaled.y, -gSn * gScaled.x + gCs * gScaled.y);
+        gOffRot.y /= max(rect.w / max(rect.z, 1e-4), 1e-4);
+        vec2 gPos = rect.xy + gOffRot * rect.zw;
         vec2 gDelta = (uv - gPos) * vec2(aspect, 1.0);
         float gl = starGlint(gDelta, rect.w * 0.46, uMotion * 0.25 + float(i) * 0.6);
         col += vec3(1.0, 0.86, 0.96) * gl * glintStrength * 0.95;
@@ -1864,7 +1969,7 @@ function computeWordmarkBox(viewW: number, viewH: number) {
     );
   }
   if (viewW < 768) {
-    centerY = 0.56 * viewH;
+    centerY = 0.495 * viewH;
   }
   const height = width * (BOX_H / BOX_W);
   return {
@@ -1882,9 +1987,11 @@ function computeWordmarkBox(viewW: number, viewH: number) {
 export default function HeroCanvas({
   onLayoutChange,
   onNavReveal,
+  onReady,
 }: {
   onLayoutChange?: (layout: SceneLayout) => void;
   onNavReveal?: (revealed: boolean) => void;
+  onReady?: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -1901,6 +2008,7 @@ export default function HeroCanvas({
     });
     if (!gl) {
       onNavReveal?.(true);
+      onReady?.();
       return;
     }
 
@@ -1974,8 +2082,22 @@ export default function HeroCanvas({
       const coreLeft = targetCx - scaledCoreW / 2;
       const pngLeft = coreLeft - spec.core.x * scale * sx;
       const pngTop = spec.target.y + spec.offsetY - spec.core.y * scale;
+      // Copy strings into mutable array so we can auto-snap each attachY to the real opaque pixel!
+      const strings = spec.strings.map((st) => ({
+        x: st.x as number,
+        attachY: st.attachY as number,
+        cloudEdgeY: st.cloudEdgeY as number,
+        // Exact normalized position within the letter PNG [0..1]
+        uInPng: (st.x - pngLeft) / pngW,
+        vInPng: (st.attachY - pngTop) / pngH,
+      }));
       return {
         ...spec,
+        strings,
+        pngLeft,
+        pngTop,
+        pngW,
+        pngH,
         relCx: (pngLeft + pngW * 0.5 - BOX_X) / BOX_W,
         relCy: (pngTop + pngH * 0.5 - BOX_Y) / BOX_H,
         relHalfW: (pngW * 0.5) / BOX_W,
@@ -2036,6 +2158,7 @@ export default function HeroCanvas({
       uLetterFx: gl.getUniformLocation(sceneProg, "uLetterFx"),
       uStringA: gl.getUniformLocation(sceneProg, "uStringA"),
       uStringB: gl.getUniformLocation(sceneProg, "uStringB"),
+      uRimSway: gl.getUniformLocation(sceneProg, "uRimSway"),
       uFluidTex: gl.getUniformLocation(sceneProg, "uFluidTex"),
       uDyeTex: gl.getUniformLocation(sceneProg, "uDyeTex"),
       uTopFluidTex: gl.getUniformLocation(sceneProg, "uTopFluidTex"),
@@ -2045,6 +2168,8 @@ export default function HeroCanvas({
       uHasClouds: gl.getUniformLocation(sceneProg, "uHasClouds"),
       uLettersTex: gl.getUniformLocation(sceneProg, "uLettersTex"),
       uHasLetters: gl.getUniformLocation(sceneProg, "uHasLetters"),
+      uLogoTex: gl.getUniformLocation(sceneProg, "uLogoTex"),
+      uHasLogo: gl.getUniformLocation(sceneProg, "uHasLogo"),
     };
     const eLoc = {
       uTex: gl.getUniformLocation(extractProg, "uTex"),
@@ -2066,6 +2191,7 @@ export default function HeroCanvas({
     let hasText = 0;
     let hasClouds = 0;
     let hasLetters = 0;
+    let hasLogo = 0;
 
     const loadTex = (src: string, onReady: () => void) => {
       const tex = gl.createTexture()!;
@@ -2112,6 +2238,97 @@ export default function HeroCanvas({
     const cloudsTex = loadTex(cloudsImg.src, () => {
       hasClouds = 1;
     });
+    // Build 4-slot holographic beam atlas (2048x512): [EXCEL logo icon | INSPIRE | INNOVATE | ENGINEER]
+    const logoTex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, logoTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array([0, 0, 0, 0]),
+    );
+    const holoCanvas = document.createElement("canvas");
+    holoCanvas.width = 512 * 5;
+    holoCanvas.height = 512;
+    const holoCtx = holoCanvas.getContext("2d");
+    const drawHoloWords = () => {
+      if (!holoCtx) return;
+      holoCtx.save();
+      holoCtx.textAlign = "center";
+      holoCtx.textBaseline = "middle";
+
+      // Slot 1: INSPIRE / INNOVATE / ENGINEER stacked cleanly
+      const cx1 = 512 + 256;
+      const lines = ["INSPIRE", "INNOVATE", "ENGINEER"];
+      const lineYs = [156, 256, 356];
+      holoCtx.font = '300 44px "Josefin Sans", "Urbanist", system-ui, sans-serif';
+      holoCtx.fillStyle = "rgba(255,255,255,0.42)";
+      holoCtx.strokeStyle = "#ffffff";
+      holoCtx.lineWidth = 1.8;
+      lines.forEach((word, li) => {
+        const chars = word.split("");
+        const sp = word.length > 7 ? 42 : 46;
+        const startX = cx1 - ((chars.length - 1) * sp) * 0.5;
+        chars.forEach((ch, ci) => {
+          holoCtx.fillText(ch, startX + ci * sp, lineYs[li]);
+          holoCtx.strokeText(ch, startX + ci * sp, lineYs[li]);
+        });
+      });
+
+      // Slots 2, 3, 4: Small "JAN" above huge "15" / "16" / "17"
+      ["15", "16", "17"].forEach((day, di) => {
+        const cx = (di + 2) * 512 + 256;
+        holoCtx.font = '300 46px "Josefin Sans", "Urbanist", system-ui, sans-serif';
+        holoCtx.lineWidth = 2.0;
+        holoCtx.fillStyle = "rgba(255,255,255,0.42)";
+        const jChars = ["J", "A", "N"];
+        const jSp = 54;
+        const jStart = cx - jSp;
+        jChars.forEach((ch, ci) => {
+          holoCtx.fillText(ch, jStart + ci * jSp, 152);
+          holoCtx.strokeText(ch, jStart + ci * jSp, 152);
+        });
+        holoCtx.font = '300 285px "Josefin Sans", "Urbanist", system-ui, sans-serif';
+        holoCtx.lineWidth = 3.8;
+        holoCtx.fillStyle = "rgba(255,255,255,0.36)";
+        holoCtx.fillText(day, cx, 348);
+        holoCtx.strokeText(day, cx, 348);
+      });
+      holoCtx.restore();
+    };
+    const logoImage = new window.Image();
+    const uploadHoloAtlas = () => {
+      if (!alive || !holoCtx) return;
+      holoCtx.clearRect(0, 0, holoCanvas.width, holoCanvas.height);
+      // Slot 0: crop just the EXCEL ribbon icon centered cleanly
+      const sx = logoImage.width * 0.012;
+      const sy = logoImage.height * 0.03;
+      const sw = logoImage.width * 0.345;
+      const sh = logoImage.height * 0.94;
+      const pad = 42;
+      const maxDim = 512 - pad * 2;
+      const fitScale = Math.min(maxDim / Math.max(sw, 1), maxDim / Math.max(sh, 1));
+      const dw = sw * fitScale;
+      const dh = sh * fitScale;
+      holoCtx.drawImage(logoImage, sx, sy, sw, sh, 256 - dw * 0.5, 256 - dh * 0.5, dw, dh);
+      // Slots 1-3: INSPIRE / INNOVATE / ENGINEER
+      drawHoloWords();
+      gl.bindTexture(gl.TEXTURE_2D, logoTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, holoCanvas);
+      hasLogo = 1;
+    };
+    logoImage.onload = uploadHoloAtlas;
+    logoImage.src = excelLogoImg.src;
+    if (logoImage.complete && logoImage.naturalWidth > 0) uploadHoloAtlas();
 
     // Build 5-slot 2560x512 GPU atlas from the 5 exact EXCEL letter PNGs
     const lettersTex = gl.createTexture()!;
@@ -2143,6 +2360,30 @@ export default function HeroCanvas({
         if (!alive || !atlasCtx) return;
         atlasCtx.clearRect(idx * 512, 0, 512, 512);
         atlasCtx.drawImage(img, idx * 512 + 2, 2, 508, 508);
+
+        // Auto-detect exact topmost OPAQUE pixel (alpha > 140) on each string column!
+        const pl = preLetters[idx];
+        if (pl && pl.strings.length > 0) {
+          const slotData = atlasCtx.getImageData(idx * 512, 0, 512, 512).data;
+          for (const st of pl.strings) {
+            const colX = Math.max(4, Math.min(507, Math.round(st.uInPng * 508 + 2)));
+            let hitY = -1;
+            for (let py = 0; py < 512; py++) {
+              const a = slotData[(py * 512 + colX) * 4 + 3];
+              if (a > 140) {
+                hitY = py;
+                break;
+              }
+            }
+            if (hitY >= 0) {
+              // Tuck 4 atlas pixels inside the solid chrome body so there is NEVER a visible gap
+              const vSolid = Math.min(0.98, (hitY + 4 - 2) / 508);
+              st.attachY = pl.pngTop + vSolid * pl.pngH;
+              st.vInPng = vSolid;
+            }
+          }
+        }
+
         loadedLetterCount += 1;
         if (loadedLetterCount === LETTER_SPECS.length) {
           gl.bindTexture(gl.TEXTURE_2D, lettersTex);
@@ -2162,10 +2403,12 @@ export default function HeroCanvas({
       if (img.complete && img.naturalWidth > 0) drawSlot();
     });
 
-    // Physics state for 5 crystals & 5 letters
+    // Physics state for 5 crystals & 5 letters (elastic rubber-thread 2D drag + bounce!)
     const crystalStates = CRYSTAL_SPECS.map((c, idx) => ({
       angle: 0,
       angVel: 0,
+      stretch: 0,
+      stretchVel: 0,
       rotX: 0.3 + idx * 0.45,
       rotY: c.seed * 1.1,
       rotZ: 0,
@@ -2188,6 +2431,8 @@ export default function HeroCanvas({
       swingVel: 0,
       bobY: 0,
       bobVel: 0,
+      dragX: 0,
+      dragXVel: 0,
       tiltX: 0,
       tiltY: 0,
       flare: 0,
@@ -2221,8 +2466,8 @@ export default function HeroCanvas({
     const uLetterRectBuf = new Float32Array(20);
     const uLetterStateBuf = new Float32Array(20);
     const uLetterFxBuf = new Float32Array(20);
-    const uStringABuf = new Float32Array(32);
-    const uStringBBuf = new Float32Array(32);
+    const uStringABuf = new Float32Array(40);
+    const uStringBBuf = new Float32Array(40);
 
     const pulses = Array.from({ length: 4 }, () => ({
       x: 0.5,
@@ -2252,7 +2497,7 @@ export default function HeroCanvas({
       }
     };
 
-    // Pointer & interaction state
+    // Pointer & interaction state (with smooth inertial velocity envelope: slow attack -> gentle coast decay!)
     const ptr = {
       x: 0.5,
       y: 0.5,
@@ -2262,15 +2507,19 @@ export default function HeroCanvas({
       clientY: 0,
       vx: 0,
       vy: 0,
+      iVx: 0, // inertial smoothed velocity X
+      iVy: 0, // inertial smoothed velocity Y
       strength: 0,
       targetStrength: 0,
       active: false,
     };
     const parallax = { x: 0, y: 0 };
     let draggedCrystal = -1;
+    let draggedLetter = -1;
     let hoveredCrystal = -1;
     let hoveredLetter = -1;
     let dragStartX = 0;
+    let dragStartY = 0;
     let dragMoved = false;
 
     const reducedMotionQuery = window.matchMedia(
@@ -2280,8 +2529,8 @@ export default function HeroCanvas({
     let introStart = reducedMotion
       ? performance.now() - 10_000
       : performance.now();
-    let navRevealed = reducedMotion;
-    if (reducedMotion) onNavReveal?.(true);
+    let navRevealed = true;
+    onNavReveal?.(true);
 
     let sceneLayout = getSceneLayout(
       window.innerWidth,
@@ -2403,7 +2652,11 @@ export default function HeroCanvas({
 
       const lHit = hitTestLetter(e.clientX, e.clientY);
       if (lHit >= 0) {
-        pluckLetter(lHit, e.clientX, e.clientY, true);
+        draggedLetter = lHit;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragMoved = false;
+        document.body.style.cursor = "grabbing";
         return;
       }
 
@@ -2441,17 +2694,41 @@ export default function HeroCanvas({
 
       if (draggedCrystal >= 0) {
         const st = crystalStates[draggedCrystal];
-        if (Math.abs(e.clientX - dragStartX) > 4) dragMoved = true;
+        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 4) dragMoved = true;
         const dx = e.clientX - st.anchorX;
-        const targetAngle = Math.max(
-          -0.55,
-          Math.min(0.55, Math.atan2(dx, Math.max(st.cordLen, 80))),
+        const dy = Math.max(40, e.clientY - st.anchorY);
+        const pullDist = Math.hypot(dx, dy);
+        const targetAngle = Math.max(-0.82, Math.min(0.82, Math.atan2(dx, dy)));
+        const targetStretch = Math.max(
+          -st.cordLen * 0.45,
+          Math.min(st.cordLen * 0.85, pullDist - st.cordLen),
         );
-        const delta = targetAngle - st.angle;
+        const dA = targetAngle - st.angle;
+        st.angVel = dA * 18;
         st.angle = targetAngle;
-        st.angVel = delta * 14;
-        st.spinY += delta * 16;
-        st.energy = 1.15;
+        st.stretchVel = (targetStretch - st.stretch) * 18;
+        st.stretch = targetStretch;
+        st.spinY += dA * 14;
+        st.energy = 1.05;
+        return;
+      }
+
+      if (draggedLetter >= 0) {
+        const ls = letterStates[draggedLetter];
+        if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 4) dragMoved = true;
+        const dxPx = e.clientX - dragStartX;
+        const dyPx = e.clientY - dragStartY;
+        // Elastic rubber-thread 2D drag on hanging EXCEL letters!
+        const targetBob = Math.max(-0.08, Math.min(0.18, dyPx / Math.max(viewH, 1)));
+        const targetDx = Math.max(-140, Math.min(140, dxPx));
+        const targetSwing = Math.max(-0.48, Math.min(0.48, -dxPx / 190));
+        ls.bobVel = (targetBob - ls.bobY) * 16;
+        ls.bobY = targetBob;
+        ls.dragXVel = (targetDx - ls.dragX) * 16;
+        ls.dragX = targetDx;
+        ls.swingVel = (targetSwing - ls.swing) * 14;
+        ls.swing = targetSwing;
+        ls.flare = 0.65;
         return;
       }
 
@@ -2471,6 +2748,13 @@ export default function HeroCanvas({
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      if (draggedLetter >= 0) {
+        const idx = draggedLetter;
+        draggedLetter = -1;
+        document.body.style.cursor = hoveredLetter >= 0 ? "grab" : "";
+        if (!dragMoved) pluckLetter(idx, e.clientX, e.clientY, true);
+        return;
+      }
       if (draggedCrystal < 0) return;
       const idx = draggedCrystal;
       draggedCrystal = -1;
@@ -2480,6 +2764,7 @@ export default function HeroCanvas({
         st.spinY += (idx % 2 === 0 ? 1 : -1) * 2.4;
         st.spinX += 0.9;
         st.angVel += (st.cx < viewW * 0.5 ? 1 : -1) * 0.24;
+        st.stretchVel += 180; // tactile rubber-band bounce on tap!
         st.energy = 0.85;
       }
     };
@@ -2505,8 +2790,8 @@ export default function HeroCanvas({
       ) {
         clearFluid();
         introStart = performance.now();
-        navRevealed = false;
-        onNavReveal?.(false);
+        navRevealed = true;
+        onNavReveal?.(true);
       }
     };
 
@@ -2533,6 +2818,7 @@ export default function HeroCanvas({
     let rafId = 0;
     const startTime = performance.now();
     let lastTime = startTime;
+    let firstFrameSent = false;
 
     const frame = (now: number) => {
       rafId = 0;
@@ -2591,11 +2877,14 @@ export default function HeroCanvas({
         : CONFIG.cameraHeight;
       const scrollNorm = Math.min(1, window.scrollY / Math.max(viewH, 1));
 
-      // Keep WebGL scene anchored cohesively (no jarring 2D CSS perspective parallax!)
+      // Smooth inertial hover momentum (starts slowly -> builds gently -> coasts smoothly to rest!)
       const follow = 1 - Math.exp(-dt / 0.18);
       const fade = 1 - Math.exp(-dt / 0.34);
       ptr.x += (ptr.tx - ptr.x) * follow;
       ptr.y += (ptr.ty - ptr.y) * follow;
+      const iFollow = 1 - Math.exp(-dt / (Math.hypot(ptr.vx, ptr.vy) > Math.hypot(ptr.iVx, ptr.iVy) ? 0.22 : 0.42));
+      ptr.iVx += (ptr.vx - ptr.iVx) * iFollow;
+      ptr.iVy += (ptr.vy - ptr.iVy) * iFollow;
       ptr.strength = reducedMotion
         ? 0
         : ptr.strength + (ptr.targetStrength - ptr.strength) * fade;
@@ -2651,14 +2940,14 @@ export default function HeroCanvas({
           const py = pz - 1.0;
           const fPtrX = Math.max(0.02, Math.min(0.98, px * 0.46 + 0.5));
           const fPtrY = Math.max(0.02, Math.min(0.98, py * 0.46 + 0.5));
-          const pSpeed = Math.hypot(ptr.vx, ptr.vy);
-          if (pSpeed > 0.6) {
-            plasmaFluid.splat(
+          const iSpeed = Math.hypot(ptr.iVx, ptr.iVy);
+          if (iSpeed > 0.18) {
+            // VELOCITY-ONLY stir — acts like a real paintbrush visibly mixing the blue/pink/violet floor colors!
+            plasmaFluid.stir(
               fPtrX,
               fPtrY,
-              Math.max(-0.55, Math.min(0.55, ptr.vx * 0.018)),
-              Math.max(-0.55, Math.min(0.55, -ptr.vy * 0.018)),
-              Math.min(0.32, 0.10 + pSpeed * 0.008),
+              Math.max(-0.95, Math.min(0.95, ptr.iVx * 0.068)),
+              Math.max(-0.95, Math.min(0.95, -ptr.iVy * 0.068)),
               0.0085,
             );
           }
@@ -2677,7 +2966,7 @@ export default function HeroCanvas({
         plasmaFluid.step(dt);
 
         // 1B. Project pointer onto top cloud canopy fluid UV space (strictly localized!)
-        const cCloudTop = 0.30 + 0.0101 * compactProgress + (viewW < 768 ? 0.08 : 0);
+        const cCloudTop = 0.30 + 0.0101 * compactProgress + (viewW < 768 ? -0.025 : 0);
         const desktopStageScale = Math.min(viewW / 1600, viewH / 900);
         const desktopStageTop = (viewH - 900 * desktopStageScale) * 0.5;
         const desktopCloudCy = 1.0 - (desktopStageTop + 240.5 * desktopStageScale) / viewH;
@@ -2710,12 +2999,12 @@ export default function HeroCanvas({
           Math.max(0.01, Math.min(0.99, tQx)),
           Math.max(0.01, Math.min(0.99, tQy)),
           tPtrActive,
-          tPtrActive ? topClickBurst * 0.58 : 0,
+          tPtrActive ? topClickBurst * 0.24 : 0,
         );
         gl.uniform2f(
           tfLoc.uPtrVel,
-          Math.max(-0.85, Math.min(0.85, ptr.vx * 0.026)),
-          Math.max(-0.85, Math.min(0.85, ptr.vy * 0.026)),
+          Math.max(-0.38, Math.min(0.38, ptr.iVx * 0.016)),
+          Math.max(-0.38, Math.min(0.38, ptr.iVy * 0.016)),
         );
         gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -2749,15 +3038,18 @@ export default function HeroCanvas({
       cCloudRatio +=
         (859 / 1600 - cCloudRatio) * smoothstep(1.35, 1.45, aspect);
       const compactCloudTop =
-        (0.3 + 0.0101 * compactProgress + (viewW < 768 ? 0.08 : 0)) * viewH -
+        (0.3 + 0.0101 * compactProgress + (viewW < 768 ? -0.025 : 0)) * viewH -
         (cCloudRatio * (287 / 859) * viewW) / 2;
       const wideCloudTop = stageTop + 97 * stageScale;
       const gap = Math.max(
         0,
         (aspect <= 1.45 ? compactCloudTop : wideCloudTop) - navBottom,
       );
-      const compactMaxR = Math.max(10, Math.min(26, (gap - 12) / 2));
-      const compactCenterY = navBottom + Math.max(compactMaxR + 6, gap / 2);
+      const compactMaxR = Math.max(
+        18,
+        Math.min(viewW < 768 ? 34 : 30, (gap - 8) / 2),
+      );
+      const compactCenterY = navBottom + Math.max(compactMaxR + 6, gap * 0.52);
       const wideBlend = smoothstep(1.45, 16 / 9, aspect);
 
       for (let i = 0; i < CRYSTAL_SPECS.length; i++) {
@@ -2770,7 +3062,7 @@ export default function HeroCanvas({
         const compAnchorX = stageLeft + (spec.compactX / 100) * stageW;
         const compR = Math.min(
           compactMaxR,
-          Math.max(12, wideR * (viewW < 768 ? 1.1 : 0.85)),
+          Math.max(viewW < 768 ? 20 : 14, wideR * (viewW < 768 ? 1.95 : 0.95)),
         );
 
         const restAnchorX =
@@ -2822,11 +3114,15 @@ export default function HeroCanvas({
               st.spinY += ptr.vx * f * 0.0014;
             }
           }
-          // Physically damped pendulum (longer cords swing more slowly & heavily)
-          const gravK = 140 / Math.max(cordLen, 80) * 5.2;
-          const acc = -gravK * (st.angle - idleAngle) - 2.1 * st.angVel + wakeForce;
+          // Springy elastic rubber-thread pendulum + bungee vertical bounce!
+          const gravK = (140 / Math.max(cordLen, 80)) * 5.8;
+          const acc = -gravK * (st.angle - idleAngle) - 1.65 * st.angVel + wakeForce;
           st.angVel += acc * dt;
           st.angle += st.angVel * dt;
+
+          const stretchAcc = -38.0 * st.stretch - 3.6 * st.stretchVel;
+          st.stretchVel += stretchAcc * dt;
+          st.stretch += st.stretchVel * dt;
         }
 
         if (!reducedMotion) {
@@ -2839,8 +3135,9 @@ export default function HeroCanvas({
         st.energy *= Math.exp(-dt * 2.8);
         if (hoveredCrystal === i) st.energy = Math.max(st.energy, 0.35);
 
-        st.cx = anchorX + Math.sin(st.angle) * cordLen;
-        st.cy = anchorY + Math.cos(st.angle) * cordLen;
+        const liveLen = Math.max(24, cordLen + st.stretch);
+        st.cx = anchorX + Math.sin(st.angle) * liveLen;
+        st.cy = anchorY + Math.cos(st.angle) * liveLen;
 
         // Damped lagging smoke position so smoke trails slowly behind when dragging/swinging!
         if (!st.smokeInit) {
@@ -2895,41 +3192,51 @@ export default function HeroCanvas({
       const wmPy = -parallax.y * 6 - scrollNorm * 45;
       let stringCursor = 0;
 
+      // Organic, varied fall-in delays & durations so EXCEL drifts down like magical smoke-weighted threads
+      const LETTER_DROP_STARTS = [3.45, 3.78, 3.55, 3.92, 3.68];
+      const LETTER_DROP_DURS = [1.18, 0.96, 1.36, 1.08, 1.28];
+      const LETTER_DROP_SWAYS = [0.14, -0.11, 0.09, -0.13, 0.12];
+
       for (let i = 0; i < preLetters.length; i++) {
         const spec = preLetters[i];
         const ls = letterStates[i];
-        // Once the top canopy has risen (t ~ 3.45s), letters drop smoothly down on their threads!
-        const dropStart = 3.42 + i * 0.11;
+        const dropStart = LETTER_DROP_STARTS[i] ?? 3.55;
+        const dropDur = LETTER_DROP_DURS[i] ?? 1.15;
         const dropRaw = reducedMotion
           ? 1
-          : Math.max(0, Math.min(1, (introSec - dropStart) / 0.72));
-        // Gentle damped elastic settle like weight hanging on a thread
+          : Math.max(0, Math.min(1, (introSec - dropStart) / dropDur));
+        // Soft, calm cubic settle with a gentle elastic thread cushion
         const dropEase =
           dropRaw >= 1
             ? 1
             : 1 +
-              1.65 * Math.pow(dropRaw - 1, 3) +
-              0.65 * Math.pow(dropRaw - 1, 2);
-        const dropOffsetPx = (1 - dropEase) * -(wmBox.height * 1.15);
-        const reveal = smoothstep(0.0, 0.25, dropRaw);
-        const sweepCenter = (introSec - 4.15) * 6.5;
+              1.35 * Math.pow(dropRaw - 1, 3) +
+              0.35 * Math.pow(dropRaw - 1, 2);
+        const dropOffsetPx = (1 - dropEase) * -(wmBox.height * 1.25);
+        const dropSway = reducedMotion ? 0 : Math.sin(dropRaw * Math.PI) * (LETTER_DROP_SWAYS[i] ?? 0.1);
+        const reveal = smoothstep(0.0, 0.35, dropRaw);
+        const sweepCenter = (introSec - 4.45) * 5.8;
         const sweepGlint = reducedMotion
           ? 0
           : Math.exp(-Math.pow(i - sweepCenter, 2) * 1.7);
 
         const idleSwing = reducedMotion
           ? 0
-          : Math.sin(elapsed * (0.75 + i * 0.08) + i * 1.3) * 0.011;
+          : Math.sin(elapsed * (0.75 + i * 0.08) + i * 1.3) * 0.011 + dropSway;
         const idleBob = reducedMotion
           ? 0
           : Math.sin(elapsed * (0.95 + i * 0.1) + i * 1.7) * 0.0022;
 
-        ls.swingVel += (-18 * (ls.swing - idleSwing) - 3.8 * ls.swingVel) * dt;
-        ls.swing += ls.swingVel * dt;
-        ls.bobVel += (-26 * (ls.bobY - idleBob) - 5.0 * ls.bobVel) * dt;
-        ls.bobY += ls.bobVel * dt;
+        if (draggedLetter !== i) {
+          ls.swingVel += (-26 * (ls.swing - idleSwing) - 2.6 * ls.swingVel) * dt;
+          ls.swing += ls.swingVel * dt;
+          ls.bobVel += (-42 * (ls.bobY - idleBob) - 3.6 * ls.bobVel) * dt;
+          ls.bobY += ls.bobVel * dt;
+          ls.dragXVel += (-34 * ls.dragX - 3.2 * ls.dragXVel) * dt;
+          ls.dragX += ls.dragXVel * dt;
+        }
 
-        const cxPx = wmBox.left + wmPx + spec.relCx * wmBox.width;
+        const cxPx = wmBox.left + wmPx + spec.relCx * wmBox.width + ls.dragX;
         const cyPx =
           wmBox.top +
           wmPy +
@@ -2940,7 +3247,7 @@ export default function HeroCanvas({
         const halfHPx = spec.relHalfH * wmBox.height;
 
         // Tight hitbox for letter interaction
-        ls.cx = wmBox.left + wmPx + spec.targetRelCx * wmBox.width;
+        ls.cx = wmBox.left + wmPx + spec.targetRelCx * wmBox.width + ls.dragX;
         ls.cy =
           wmBox.top +
           wmPy +
@@ -2979,35 +3286,41 @@ export default function HeroCanvas({
         uLetterFxBuf[i * 4 + 2] = spec.id === "L" ? 1 : 0;
         uLetterFxBuf[i * 4 + 3] = 0;
 
-        // Sync strings attached to this letter (draw down directly with the falling letter!)
-        const pivotX = wmBox.left + wmPx + spec.targetRelCx * wmBox.width;
-        const pivotY =
-          wmBox.top +
-          wmPy +
-          ((spec.target.y - BOX_Y) / BOX_H) * wmBox.height +
-          dropOffsetPx;
+        // Rotate each string attachment point around the EXACT letter center (cxPx, cyPx)
+        // matching the exact inverse of GLSL mat2(cos(-swing), -sin(-swing), sin(-swing), cos(-swing))
+        const csS = Math.cos(ls.swing);
+        const snS = Math.sin(ls.swing);
+        const cCloudCenterYPx =
+          (0.3 + 0.0101 * compactProgress + (viewW < 768 ? -0.025 : 0)) * viewH;
+        const cCloudHPx = cCloudRatio * (287 / 859) * viewW;
         for (const st of spec.strings) {
-          if (stringCursor >= 8) break;
+          if (stringCursor >= 10) break;
           const sReveal = reducedMotion ? 1 : smoothstep(0.0, 0.20, dropRaw);
           const topX =
             wmBox.left + wmPx + ((st.x - BOX_X) / BOX_W) * wmBox.width;
-          const topY =
+          const wideTopY =
             wmBox.top + wmPy + ((STRING_TOP_Y - BOX_Y) / BOX_H) * wmBox.height;
-          const baseEndX = topX;
+          const topY = compact
+            ? cCloudCenterYPx - cCloudHPx * 0.16
+            : wideTopY;
+          const baseEndX = topX + ls.dragX;
           const baseEndY =
             wmBox.top +
             wmPy +
             ((st.attachY - BOX_Y) / BOX_H) * wmBox.height +
             ls.bobY * viewH +
             dropOffsetPx;
-          const rx = baseEndX - pivotX;
-          const ry = baseEndY - pivotY;
-          const rotDx = rx * Math.cos(ls.swing) - ry * Math.sin(ls.swing) - rx;
-          const endX = baseEndX + rotDx;
-          const endY = Math.max(topY, baseEndY);
+          // Exact inverse of GLSL mat2(cos(-swing), -sin(-swing), sin(-swing), cos(-swing)) in CSS Y-down!
+          const dxRest = baseEndX - cxPx;
+          const dyRest = baseEndY - cyPx;
+          const endX = cxPx + (dxRest * csS - dyRest * snS);
+          const endY = Math.max(topY, cyPx + (dxRest * snS + dyRest * csS) + 2);
 
-          const emergeY =
+          const wideEmergeY =
             wmBox.top + wmPy + ((st.cloudEdgeY - BOX_Y) / BOX_H) * wmBox.height;
+          const emergeY = compact
+            ? cCloudCenterYPx + cCloudHPx * 0.12
+            : wideEmergeY;
           uStringABuf[stringCursor * 4] = topX / viewW;
           uStringABuf[stringCursor * 4 + 1] = 1 - topY / viewH;
           uStringABuf[stringCursor * 4 + 2] = endX / viewW;
@@ -3041,8 +3354,13 @@ export default function HeroCanvas({
       gl.uniform1i(sLoc.uFluidTex, 0);
 
       gl.activeTexture(gl.TEXTURE5);
-      gl.bindTexture(gl.TEXTURE_2D, plasmaFluid.dyeTexture);
+      gl.bindTexture(gl.TEXTURE_2D, plasmaFluid.warpTexture);
       gl.uniform1i(sLoc.uDyeTex, 5);
+
+      gl.activeTexture(gl.TEXTURE6);
+      gl.bindTexture(gl.TEXTURE_2D, logoTex);
+      gl.uniform1i(sLoc.uLogoTex, 6);
+      gl.uniform1f(sLoc.uHasLogo, hasLogo);
 
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, textTex);
@@ -3112,6 +3430,12 @@ export default function HeroCanvas({
       gl.uniform4fv(sLoc.uLetterFx, uLetterFxBuf);
       gl.uniform4fv(sLoc.uStringA, uStringABuf);
       gl.uniform4fv(sLoc.uStringB, uStringBBuf);
+      const inBottomZone = ptr.active && ptr.y < horizon + 0.08 ? 1 : 0;
+      gl.uniform2f(
+        sLoc.uRimSway,
+        inBottomZone * Math.max(-0.18, Math.min(0.18, ptr.iVx * 0.008)),
+        inBottomZone * Math.max(-0.10, Math.min(0.10, -ptr.iVy * 0.004)),
+      );
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       /* ---------- PASS 3: DUAL-LEVEL KAWASE HDR BLOOM + COMPOSITE ---------- */
@@ -3162,6 +3486,15 @@ export default function HeroCanvas({
       gl.uniform1f(cLoc.uIntro, introSec);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+      if (!firstFrameSent) {
+        firstFrameSent = true;
+        // Start intro choreography from frame 1 so shader compilation never burns Act I!
+        introStart = reducedMotion
+          ? performance.now() - 10_000
+          : performance.now();
+        onReady?.();
+      }
+
       rafId = requestAnimationFrame(frame);
     };
 
@@ -3191,6 +3524,7 @@ export default function HeroCanvas({
       gl.deleteTexture(textTex);
       gl.deleteTexture(cloudsTex);
       gl.deleteTexture(lettersTex);
+      gl.deleteTexture(logoTex);
       gl.deleteBuffer(vbo);
       gl.deleteVertexArray(vao);
       gl.deleteProgram(fluidProg);
@@ -3200,7 +3534,7 @@ export default function HeroCanvas({
       gl.deleteProgram(kawaseProg);
       gl.deleteProgram(compositeProg);
     };
-  }, [onLayoutChange, onNavReveal]);
+  }, [onLayoutChange, onNavReveal, onReady]);
 
   return (
     <canvas

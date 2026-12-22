@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import HeroCanvas from "./hero-canvas";
 import Navbar from "../components/navbar";
 import type { SceneLayout } from "./scene-layout";
@@ -29,13 +29,21 @@ const PAGE_SECTIONS = [
 
 export default function Page() {
   const [layout, setLayout] = useState<SceneLayout>("desktop");
-  const [navRevealed, setNavRevealed] = useState(false);
+  const [navRevealed, setNavRevealed] = useState(true);
+  const [heroReady, setHeroReady] = useState(false);
 
   const handleLayout = useCallback((next: SceneLayout) => setLayout(next), []);
   const handleNavReveal = useCallback(
     (ready: boolean) => setNavRevealed(ready),
     [],
   );
+  const handleHeroReady = useCallback(() => setHeroReady(true), []);
+
+  // Safety fallback in case WebGL takes unusually long or is unavailable
+  useEffect(() => {
+    const id = window.setTimeout(() => setHeroReady(true), 6000);
+    return () => window.clearTimeout(id);
+  }, []);
 
   return (
     <>
@@ -43,7 +51,19 @@ export default function Page() {
         <HeroCanvas
           onLayoutChange={handleLayout}
           onNavReveal={handleNavReveal}
+          onReady={handleHeroReady}
         />
+        <div
+          className="hero-preloader"
+          data-ready={heroReady ? "true" : "false"}
+          aria-hidden="true"
+        >
+          <div className="hero-preloader-core">
+            <span className="hero-preloader-glow" />
+            <span className="hero-preloader-ring" />
+            <span className="hero-preloader-seed" />
+          </div>
+        </div>
       </main>
       <Navbar layout={layout} revealed={navRevealed} />
       <section

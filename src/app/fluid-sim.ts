@@ -182,6 +182,25 @@ void main() {
 }
 `;
 
+const ADVECTION_WARP_FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uVelocity;
+uniform sampler2D uWarp;
+uniform vec2 uTexel;
+uniform float uDt;
+out vec4 outColor;
+
+void main() {
+  vec2 vel = (texture(uVelocity, vUv).rg - 0.5) * 2.0;
+  vec2 coord = clamp(vUv - uDt * vel * uTexel * 48.0, uTexel, 1.0 - uTexel);
+  vec2 advUv = texture(uWarp, coord).rg;
+  // Very slow calm relaxation toward identity (~14s) so swirls linger like real fluid, NOT elastic jelly!
+  vec2 relaxed = mix(advUv, vUv, 1.0 - exp(-uDt * 0.08));
+  outColor = vec4(clamp(relaxed, 0.0, 1.0), 0.0, 1.0);
+}
+`;
+
 const ADVECTION_FRAG = `#version 300 es
 precision highp float;
 in vec2 vUv;
@@ -195,7 +214,7 @@ out vec4 outColor;
 
 void main() {
   vec2 vel = (texture(uVelocity, vUv).rg - 0.5) * 2.0;
-  vec2 coord = clamp(vUv - uDt * vel * uTexel * 28.0, uTexel, 1.0 - uTexel);
+  vec2 coord = clamp(vUv - uDt * vel * uTexel * 52.0, uTexel, 1.0 - uTexel);
   vec4 result = texture(uSource, coord);
   float decay = 1.0 + uDissipation * uDt;
   if (uEncodeBias > 0.5) {
@@ -316,9 +335,11 @@ export class SpacePlasmaFluid {
   private pressProg: WebGLProgram;
   private gradProg: WebGLProgram;
   private advProg: WebGLProgram;
+  private warpProg: WebGLProgram;
 
   private velocity: DoubleFbo;
   private dye: DoubleFbo;
+  private warp: DoubleFbo;
   private pressure: DoubleFbo;
   private curl: Fbo;
   private divergence: Fbo;
@@ -337,15 +358,18 @@ export class SpacePlasmaFluid {
     this.pressProg = link(gl, PRESSURE_FRAG)!;
     this.gradProg = link(gl, GRADIENT_SUBTRACT_FRAG)!;
     this.advProg = link(gl, ADVECTION_FRAG)!;
+    this.warpProg = link(gl, ADVECTION_WARP_FRAG)!;
 
     const simRes = 128;
     const dyeRes = 384;
     this.velocity = makeDoubleFbo(gl, simRes, simRes, canHalfFloat, true);
     this.dye = makeDoubleFbo(gl, dyeRes, dyeRes, canHalfFloat, false);
+    this.warp = makeDoubleFbo(gl, 256, 256, canHalfFloat, false);
     this.pressure = makeDoubleFbo(gl, simRes, simRes, canHalfFloat, true);
     this.curl = makeFbo(gl, simRes, simRes, canHalfFloat, true);
     this.divergence = makeFbo(gl, simRes, simRes, canHalfFloat, true);
 
+    this.resetWarp();
     this.seedSwirls();
   }
 
@@ -353,8 +377,31 @@ export class SpacePlasmaFluid {
     return this.dye.read.tex;
   }
 
+  public get warpTexture(): WebGLTexture {
+    return this.warp.read.tex;
+  }
+
   public get velocityTexture(): WebGLTexture {
     return this.velocity.read.tex;
+  }
+
+  private resetWarp() {
+    // Initialize warp FBO to exact identity UVs (x, y)
+    const gl = this.gl;
+    const w = this.warp.w;
+    const h = this.warp.h;
+    const tmpProg = link(gl, `#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 outColor;
+void main() { outColor = vec4(vUv, 0.0, 1.0); }
+`)!;
+    gl.useProgram(tmpProg);
+    this.drawTo(this.warp.read);
+    this.drawTo(this.warp.write);
+    gl.deleteProgram(tmpProg);
+    void w;
+    void h;
   }
 
   private drawTo(target: Fbo) {
@@ -398,16 +445,63 @@ export class SpacePlasmaFluid {
     this.dye.swap();
   }
 
+  /**
+   * Velocity-ONLY splat (like dragging a clean paintbrush through wet cosmic paint!):
+   * Moves and mixes the ACTUAL blue, pink, and violet pixels already on the floor.
+   */
+  public stir(x: number, y: number, dx: number, dy: number, radius = 0.0042) {
+    const gl = this.gl;
+    gl.useProgram(this.splatProg);
+    gl.uniform1f(gl.getUniformLocation(this.splatProg, "uAspect"), 1.0);
+    gl.uniform2f(gl.getUniformLocation(this.splatProg, "uPoint"), x, y);
+    gl.uniform1f(gl.getUniformLocation(this.splatProg, "uRadius"), radius);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.velocity.read.tex);
+    gl.uniform1i(gl.getUniformLocation(this.splatProg, "uTarget"), 0);
+    gl.uniform3f(gl.getUniformLocation(this.splatProg, "uColor"), dx, dy, 0);
+    gl.uniform1f(gl.getUniformLocation(this.splatProg, "uEncodeBias"), 1.0);
+    this.drawTo(this.velocity.write);
+    this.velocity.swap();
+  }
+
+  public splatColor(
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    r: number,
+    g: number,
+    b: number,
+    radius = 0.032,
+  ) {
+    const gl = this.gl;
+    gl.useProgram(this.splatProg);
+    gl.uniform1f(gl.getUniformLocation(this.splatProg, "uAspect"), 1.0);
+    gl.uniform2f(gl.getUniformLocation(this.splatProg, "uPoint"), x, y);
+    gl.uniform1f(gl.getUniformLocation(this.splatProg, "uRadius"), radius);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.velocity.read.tex);
+    gl.uniform1i(gl.getUniformLocation(this.splatProg, "uTarget"), 0);
+    gl.uniform3f(gl.getUniformLocation(this.splatProg, "uColor"), dx, dy, 0);
+    gl.uniform1f(gl.getUniformLocation(this.splatProg, "uEncodeBias"), 1.0);
+    this.drawTo(this.velocity.write);
+    this.velocity.swap();
+
+    gl.bindTexture(gl.TEXTURE_2D, this.dye.read.tex);
+    gl.uniform3f(gl.getUniformLocation(this.splatProg, "uColor"), r, g, b);
+    gl.uniform1f(gl.getUniformLocation(this.splatProg, "uRadius"), radius * 1.35);
+    gl.uniform1f(gl.getUniformLocation(this.splatProg, "uEncodeBias"), 0.0);
+    this.drawTo(this.dye.write);
+    this.dye.swap();
+  }
+
   public seedSwirls() {
-    // Soft ambient cosmic plumes — deep moody obsidian cosmos, never neon disco!
-    for (let i = 0; i < 4; i++) {
-      const ang = (i / 4) * Math.PI * 2 + 0.4;
-      const x = 0.5 + Math.cos(ang) * 0.24;
-      const y = 0.5 + Math.sin(ang) * 0.18;
-      const dx = -Math.sin(ang) * 0.45;
-      const dy = Math.cos(ang) * 0.45;
-      this.splat(x, y, dx, dy, 0.22, 0.011);
-    }
+    // Seed exact EXCEL floor paint map: cyan/blue left, magenta/pink center, violet/cyan right
+    this.splatColor(0.22, 0.48, 0.06, 0.04, 0.14, 0.62, 0.90, 0.036);
+    this.splatColor(0.36, 0.44, 0.04, -0.04, 0.48, 0.18, 0.85, 0.034);
+    this.splatColor(0.50, 0.50, -0.04, 0.04, 0.92, 0.28, 0.72, 0.038);
+    this.splatColor(0.64, 0.44, -0.04, -0.04, 0.78, 0.22, 0.68, 0.034);
+    this.splatColor(0.78, 0.48, -0.06, 0.04, 0.14, 0.60, 0.88, 0.036);
   }
 
   public clear() {
@@ -424,6 +518,7 @@ export class SpacePlasmaFluid {
       gl.clearColor(0.0, 0.0, 0.0, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
+    this.resetWarp();
     this.seedSwirls();
   }
 
@@ -432,19 +527,18 @@ export class SpacePlasmaFluid {
     const tx = 1 / this.velocity.w;
     const ty = 1 / this.velocity.h;
 
-    // Gentle living ambient vortex pulses so space plasma slowly breathes & mixes forever
+    // Gentle ambient velocity-only stir (never dumps random colors!)
     this.ambientTimer += dt;
-    if (this.ambientTimer > 1.8) {
+    if (this.ambientTimer > 2.6) {
       this.ambientTimer = 0;
       const ang = Math.random() * Math.PI * 2;
-      const rad = 0.14 + Math.random() * 0.24;
-      this.splat(
+      const rad = 0.18 + Math.random() * 0.22;
+      this.stir(
         0.5 + Math.cos(ang) * rad,
         0.5 + Math.sin(ang) * rad,
-        -Math.sin(ang) * 0.32,
-        Math.cos(ang) * 0.32,
-        0.12,
-        0.009,
+        -Math.sin(ang) * 0.12,
+        Math.cos(ang) * 0.12,
+        0.016,
       );
     }
 
@@ -518,7 +612,7 @@ export class SpacePlasmaFluid {
     gl.useProgram(this.advProg);
     gl.uniform2f(gl.getUniformLocation(this.advProg, "uTexel"), tx, ty);
     gl.uniform1f(gl.getUniformLocation(this.advProg, "uDt"), dt);
-    gl.uniform1f(gl.getUniformLocation(this.advProg, "uDissipation"), 0.58);
+    gl.uniform1f(gl.getUniformLocation(this.advProg, "uDissipation"), 0.92);
     gl.uniform1f(gl.getUniformLocation(this.advProg, "uEncodeBias"), 1.0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.velocity.read.tex);
@@ -531,7 +625,7 @@ export class SpacePlasmaFluid {
 
     // 8. Advect Dye (high-res rolling EXCEL cosmic colors!)
     gl.uniform2f(gl.getUniformLocation(this.advProg, "uTexel"), 1 / this.dye.w, 1 / this.dye.h);
-    gl.uniform1f(gl.getUniformLocation(this.advProg, "uDissipation"), 0.42);
+    gl.uniform1f(gl.getUniformLocation(this.advProg, "uDissipation"), 0.016);
     gl.uniform1f(gl.getUniformLocation(this.advProg, "uEncodeBias"), 0.0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.velocity.read.tex);
@@ -539,6 +633,19 @@ export class SpacePlasmaFluid {
     gl.bindTexture(gl.TEXTURE_2D, this.dye.read.tex);
     this.drawTo(this.dye.write);
     this.dye.swap();
+
+    // 9. Advect identity UV warp field (moves the ACTUAL procedural floor veins & clouds!)
+    gl.useProgram(this.warpProg);
+    gl.uniform2f(gl.getUniformLocation(this.warpProg, "uTexel"), 1 / this.warp.w, 1 / this.warp.h);
+    gl.uniform1f(gl.getUniformLocation(this.warpProg, "uDt"), dt);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.velocity.read.tex);
+    gl.uniform1i(gl.getUniformLocation(this.warpProg, "uVelocity"), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.warp.read.tex);
+    gl.uniform1i(gl.getUniformLocation(this.warpProg, "uWarp"), 1);
+    this.drawTo(this.warp.write);
+    this.warp.swap();
   }
 
   public destroy() {
@@ -548,6 +655,8 @@ export class SpacePlasmaFluid {
       this.velocity.write,
       this.dye.read,
       this.dye.write,
+      this.warp.read,
+      this.warp.write,
       this.pressure.read,
       this.pressure.write,
       this.curl,
@@ -565,6 +674,7 @@ export class SpacePlasmaFluid {
       this.pressProg,
       this.gradProg,
       this.advProg,
+      this.warpProg,
     ]) {
       gl.deleteProgram(p);
     }

@@ -190,7 +190,7 @@ export default function Navbar({
   return (
     <>
       <header
-        className="navbar-compact-header"
+        className="navbar-wide-header"
         data-layout={layout}
         data-revealed={revealed ? "true" : "false"}
       >
