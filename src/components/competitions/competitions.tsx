@@ -690,13 +690,25 @@ export default function Competitions() {
             <path d="m20 20-3.5-3.5" strokeLinecap="round" />
           </svg>
           <input
-            type="search"
+            type="text"
             value={searchQuery}
             onChange={(event) => handleSearchChange(event.target.value)}
             placeholder="Search..."
             aria-label="Search competitions"
             className="w-full bg-transparent text-xs text-white placeholder:truncate placeholder:text-white/45 focus:outline-none sm:text-sm"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => handleSearchChange("")}
+              aria-label="Clear search"
+              className="shrink-0 text-white/75 transition hover:text-white"
+            >
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          )}
         </label>
       </div>
 

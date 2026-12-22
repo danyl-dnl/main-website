@@ -160,7 +160,7 @@ export default function Schedule() {
       id="schedule"
       aria-label="Schedule"
       tabIndex={-1}
-      className="relative z-10 flex min-h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain px-4 pb-10 pt-24 sm:h-[100svh] sm:px-8 sm:pb-6 sm:pt-28"
+      className="relative z-10 flex min-h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain px-4 pb-10 pt-28 sm:h-[100svh] sm:px-8 sm:pb-6 sm:pt-36"
       style={{
         background: "#000000",
         fontFamily: "var(--font-josefin-sans), sans-serif",
@@ -171,8 +171,8 @@ export default function Schedule() {
         {/* Left: REALM & TIMELINES */}
         <div className="flex flex-wrap items-center gap-3 sm:gap-5">
           {/* REALM (replaces TUNING) */}
-          <div ref={realmRef} className="relative flex items-center gap-2.5">
-            <span className="text-[11px] uppercase tracking-[0.18em] text-white/55">
+          <div ref={realmRef} className="relative flex items-center gap-3">
+            <span className="text-xs uppercase tracking-[0.18em] text-white/60 sm:text-[13px]">
               REALM:
             </span>
             <button
@@ -180,7 +180,7 @@ export default function Schedule() {
               onClick={() => setRealmOpen((open) => !open)}
               aria-expanded={realmOpen}
               aria-haspopup="listbox"
-              className="inline-flex h-8 items-center gap-3 rounded-full border px-3.5 text-xs text-white/90 transition hover:border-[#dc8cb8]/55"
+              className="inline-flex h-10 items-center gap-3 rounded-full border px-4 text-sm text-white/90 transition hover:border-[#dc8cb8]/55 sm:px-5"
               style={{
                 background: "rgba(19, 10, 20, 0.9)",
                 borderColor: realmOpen
@@ -190,7 +190,7 @@ export default function Schedule() {
             >
               <span>{activeRealmLabel}</span>
               <svg
-                className={`h-3.5 w-3.5 text-[#d98ab4] transition-transform ${
+                className={`h-4 w-4 text-[#d98ab4] transition-transform ${
                   realmOpen ? "rotate-180" : ""
                 }`}
                 viewBox="0 0 24 24"
@@ -207,7 +207,7 @@ export default function Schedule() {
               <ul
                 role="listbox"
                 aria-label="Filter by realm"
-                className="absolute left-12 top-10 z-50 w-40 overflow-hidden rounded-2xl border p-1.5 backdrop-blur-xl"
+                className="absolute left-14 top-12 z-50 w-44 overflow-hidden rounded-2xl border p-1.5 backdrop-blur-xl"
                 style={{
                   background: "rgba(14, 7, 16, 0.97)",
                   borderColor: "rgba(220, 140, 184, 0.26)",
@@ -245,11 +245,11 @@ export default function Schedule() {
             )}
           </div>
 
-          <span className="hidden h-4 w-px bg-white/15 sm:inline-block" aria-hidden="true" />
+          <span className="hidden h-5 w-px bg-white/15 sm:inline-block" aria-hidden="true" />
 
           {/* TIMELINES (replaces CHANNELS) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-[11px] uppercase tracking-[0.18em] text-white/55">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="mr-1 text-xs uppercase tracking-[0.18em] text-white/60 sm:text-[13px]">
               TIMELINES:
             </span>
             {TIMELINES.map((day) => {
@@ -262,7 +262,7 @@ export default function Schedule() {
                     setSelectedTimeline(day);
                     setOrbitIndex(1);
                   }}
-                  className="h-8 rounded-full border px-3.5 text-xs tracking-wide transition"
+                  className="h-10 rounded-full border px-4 text-sm tracking-wide transition sm:px-5"
                   style={{
                     background: active
                       ? "radial-gradient(circle at 50% 100%, rgba(162, 68, 118, 0.34), rgba(19, 10, 20, 0.94))"
@@ -285,14 +285,14 @@ export default function Schedule() {
 
         {/* Right: Search */}
         <label
-          className="flex h-9 w-full items-center gap-2.5 rounded-full border px-3.5 transition focus-within:border-[#dc8cb8]/60 sm:w-64"
+          className="flex h-10 w-full items-center gap-2.5 rounded-full border px-4 transition focus-within:border-[#dc8cb8]/60 sm:h-11 sm:w-72"
           style={{
             background: "rgba(16, 8, 18, 0.86)",
             borderColor: "rgba(220, 140, 184, 0.2)",
           }}
         >
           <svg
-            className="h-3.5 w-3.5 shrink-0 text-white/55"
+            className="h-4 w-4 shrink-0 text-white/55"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -303,7 +303,7 @@ export default function Schedule() {
             <path d="m20 20-3.5-3.5" strokeLinecap="round" />
           </svg>
           <input
-            type="search"
+            type="text"
             value={searchQuery}
             onChange={(event) => {
               setSearchQuery(event.target.value);
@@ -311,8 +311,23 @@ export default function Schedule() {
             }}
             placeholder="Search schedule..."
             aria-label="Search schedule"
-            className="w-full bg-transparent text-xs text-white placeholder:text-white/45 focus:outline-none sm:text-sm"
+            className="w-full bg-transparent text-sm text-white placeholder:text-white/45 focus:outline-none"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setOrbitIndex(0);
+              }}
+              aria-label="Clear search"
+              className="shrink-0 text-white/75 transition hover:text-white"
+            >
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          )}
         </label>
       </div>
 
@@ -485,46 +500,6 @@ export default function Schedule() {
             );
           })}
 
-          {/* Subtle Desktop Orbit Up / Down Controls */}
-          {filteredItems.length > 1 && (
-            <div className="pointer-events-auto absolute bottom-6 right-10 flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setOrbitIndex((prev) => Math.max(0, prev - 1))}
-                disabled={safeOrbitIndex <= 0}
-                aria-label="Rotate orbit up"
-                className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 transition hover:border-[#d98ab4]/65 disabled:opacity-30"
-                style={{
-                  background: "rgba(19, 10, 20, 0.88)",
-                  borderColor: "rgba(220, 140, 184, 0.28)",
-                }}
-              >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="m18 15-6-6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-              <span className="text-[11px] tracking-widest text-white/55">
-                {safeOrbitIndex + 1} / {filteredItems.length}
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  setOrbitIndex((prev) => Math.min(filteredItems.length - 1, prev + 1))
-                }
-                disabled={safeOrbitIndex >= filteredItems.length - 1}
-                aria-label="Rotate orbit down"
-                className="flex h-8 w-8 items-center justify-center rounded-full border text-white/80 transition hover:border-[#d98ab4]/65 disabled:opacity-30"
-                style={{
-                  background: "rgba(19, 10, 20, 0.88)",
-                  borderColor: "rgba(220, 140, 184, 0.28)",
-                }}
-              >
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-            </div>
-          )}
         </div>
       ) : (
         <div className="relative z-20 hidden flex-1 items-center justify-center lg:flex lg:pl-[360px]">
