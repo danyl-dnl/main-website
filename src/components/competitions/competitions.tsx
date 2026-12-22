@@ -514,7 +514,7 @@ export default function Competitions() {
 
       {/* Filter & Search Bar */}
       <div
-        className="relative z-40 mt-1.5 flex w-full max-w-sm shrink-0 flex-col items-stretch justify-center gap-2 rounded-2xl border px-2.5 py-2 backdrop-blur-md sm:mt-2 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:gap-4 sm:rounded-full sm:px-4 sm:py-1.5"
+        className="relative z-40 mt-1.5 flex w-full max-w-md shrink-0 flex-row items-center justify-between gap-2 rounded-full border px-2.5 py-1 backdrop-blur-md sm:mt-2 sm:w-auto sm:max-w-none sm:gap-4 sm:px-4 sm:py-1.5"
         style={{
           fontFamily: "var(--font-josefin-sans), sans-serif",
           background: "rgba(12, 6, 20, 0.42)",
@@ -522,19 +522,19 @@ export default function Competitions() {
           boxShadow: "0 10px 30px rgba(0, 0, 0, 0.32)",
         }}
       >
-        <div ref={filterRef} className="relative">
+        <div ref={filterRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => setFilterOpen((open) => !open)}
             aria-expanded={filterOpen}
             aria-haspopup="listbox"
-            className="group relative inline-flex h-12 items-center gap-3 pr-4 text-sm text-white/90 transition hover:text-white focus:outline-none"
+            className="group relative inline-flex h-10 items-center gap-2 pr-1 text-xs text-white/90 transition hover:text-white focus:outline-none sm:h-12 sm:gap-3 sm:pr-4 sm:text-sm"
           >
             {/* Glowing Planet Sphere with Orbital Ring & Star (Schedule/Account style) */}
-            <span className="relative flex h-12 w-12 shrink-0 items-center justify-center">
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center sm:h-12 sm:w-12">
               {/* Outer thin orbital arc + orbiting star/dot */}
               <svg
-                className={`pointer-events-none absolute inset-0 h-12 w-12 transition-transform duration-700 ${filterOpen ? "rotate-90" : "group-hover:rotate-45"
+                className={`pointer-events-none absolute inset-0 h-9 w-9 transition-transform duration-700 sm:h-12 sm:w-12 ${filterOpen ? "rotate-90" : "group-hover:rotate-45"
                   }`}
                 viewBox="0 0 48 48"
                 fill="none"
@@ -672,7 +672,7 @@ export default function Competitions() {
         </div>
 
         <label
-          className="flex h-10 w-full items-center gap-2.5 rounded-full border px-4 backdrop-blur-md transition focus-within:border-[#f24dcc]/55 sm:w-80"
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border px-3 backdrop-blur-md transition focus-within:border-[#f24dcc]/55 sm:h-10 sm:w-80 sm:flex-initial sm:gap-2.5 sm:px-4"
           style={{
             background: "rgba(14, 7, 20, 0.78)",
             borderColor: "rgba(255, 222, 238, 0.18)",
