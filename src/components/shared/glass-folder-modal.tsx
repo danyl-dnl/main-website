@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 export type FolderTabId = "ABOUT" | "FORMAT" | "RULES" | "CONTACT";
 
@@ -161,7 +162,9 @@ export default function GlassFolderModal({
 
   const activeFile = openTab ? files.find((f) => f.id === openTab) ?? null : null;
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#040108]/84 p-3 backdrop-blur-lg sm:p-6"
       role="dialog"
@@ -359,32 +362,15 @@ export default function GlassFolderModal({
             </span>
 
             <div className="relative z-10 flex-1 overflow-y-auto px-5 py-6 sm:px-8 sm:py-7">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span
-                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] uppercase tracking-[0.2em]"
-                  style={{
-                    color: theme.accent,
-                    borderColor: theme.accentBorder,
-                    background: theme.accentSoft,
-                  }}
-                >
-                  <FileIcon id={activeFile.id} color={theme.accent} />
-                  <span>{activeFile.label}</span>
-                </span>
-                <span className="text-[11px] uppercase tracking-[0.16em] text-white/55">
-                  {category}
-                </span>
-              </div>
-
               <h2
                 id={titleId}
-                className="mt-3 text-3xl font-semibold uppercase tracking-[0.06em] text-white sm:text-4xl"
+                className="pr-10 text-3xl font-semibold uppercase tracking-[0.06em] text-white sm:text-4xl"
                 style={{
                   fontFamily: "var(--font-urbanist), sans-serif",
                   textShadow: theme.textShadow,
                 }}
               >
-                {title}
+                {activeFile.label}
               </h2>
 
               <div
@@ -399,6 +385,7 @@ export default function GlassFolderModal({
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
