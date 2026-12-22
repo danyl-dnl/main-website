@@ -30,13 +30,13 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-urbanist), Arial, Helvetica, sans-serif;
-  overflow-x: hidden;
+  height: 100%;
+  overflow: hidden;
 }
 
 html {
-  scroll-behavior: auto;
-  scroll-snap-type: y mandatory;
-  overflow-x: clip;
+  height: 100%;
+  overflow: hidden;
 }
 
 input[type="search"]::-webkit-search-cancel-button {
