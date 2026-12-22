@@ -26,9 +26,12 @@ function getOrbitGeometry(width: number, height: number) {
     const planetSize = 256;
     const planetRadius = planetSize / 2; // 128
     const planetCx = -32; // peeks 96px cleanly from left edge
-    const stepRad = 0.62;
-    const maxR = Math.max(132, (height - 102) / (2 * Math.sin(stepRad)));
-    const orbitRadius = Math.min(168, maxR);
+    const stepRad = 0.54;
+    const maxR = Math.max(
+      136,
+      (height - 72) / (2 * Math.sin(1.5 * stepRad)),
+    );
+    const orbitRadius = Math.min(184, maxR);
     return {
       tier: "mobile" as const,
       planetSize,
@@ -46,9 +49,12 @@ function getOrbitGeometry(width: number, height: number) {
     const planetSize = 350;
     const planetRadius = planetSize / 2; // 175
     const planetCx = -12; // peeks 163px cleanly from left edge
-    const stepRad = 0.56;
-    const maxR = Math.max(195, (height - 135) / (2 * Math.sin(stepRad)));
-    const orbitRadius = Math.min(238, maxR);
+    const stepRad = 0.5;
+    const maxR = Math.max(
+      195,
+      (height - 105) / (2 * Math.sin(1.5 * stepRad)),
+    );
+    const orbitRadius = Math.min(242, maxR);
     return {
       tier: "tablet" as const,
       planetSize,
@@ -63,28 +69,40 @@ function getOrbitGeometry(width: number, height: number) {
   }
 
   if (width < 1280) {
+    const stepRad = 0.48;
+    const maxR = Math.max(
+      255,
+      (height - 130) / (2 * Math.sin(1.5 * stepRad)),
+    );
+    const orbitRadius = Math.min(312, maxR);
     return {
       tier: "laptop" as const,
-      planetSize: 420,
-      planetRadius: 210,
-      planetCx: 30,
-      orbitRadius: 266,
-      stepRad: 0.56,
+      planetSize: 510,
+      planetRadius: 255,
+      planetCx: 35,
+      orbitRadius,
+      stepRad,
       lineLen: 32,
       lineGap: 14,
       skewDeg: 14,
     };
   }
 
+  const stepRad = 0.48;
+  const maxR = Math.max(
+    295,
+    (height - 135) / (2 * Math.sin(1.5 * stepRad)),
+  );
+  const orbitRadius = Math.min(370, maxR);
   return {
     tier: "desktop" as const,
-    planetSize: 500,
-    planetRadius: 250,
-    planetCx: 45,
-    orbitRadius: 315,
-    stepRad: 0.56,
-    lineLen: 36,
-    lineGap: 16,
+    planetSize: 600,
+    planetRadius: 300,
+    planetCx: 55,
+    orbitRadius,
+    stepRad,
+    lineLen: 38,
+    lineGap: 18,
     skewDeg: 14,
   };
 }
@@ -219,6 +237,60 @@ export default function Schedule() {
     return () => sectionEl.removeEventListener("wheel", onWheel);
   }, []);
 
+  useEffect(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl) return;
+
+    const onTouchStart = (event: TouchEvent) => {
+      touchStartYRef.current = event.touches[0]?.clientY ?? null;
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      const startY = touchStartYRef.current;
+      const currentY = event.touches[0]?.clientY;
+      if (startY === null || typeof currentY !== "number") return;
+
+      const { index, count } = orbitStateRef.current;
+      if (count <= 1) return;
+
+      const deltaY = startY - currentY;
+      if (Math.abs(deltaY) < 6) return;
+
+      const goingDown = deltaY > 0;
+      const canStepDown = goingDown && index < count - 1;
+      const canStepUp = !goingDown && index > 0;
+
+      if (!canStepDown && !canStepUp) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (Math.abs(deltaY) >= 28) {
+        const nextIndex = goingDown
+          ? Math.min(count - 1, index + 1)
+          : Math.max(0, index - 1);
+        orbitStateRef.current.index = nextIndex;
+        touchStartYRef.current = currentY;
+        setOrbitIndex(nextIndex);
+      }
+    };
+
+    const onTouchEnd = () => {
+      touchStartYRef.current = null;
+    };
+
+    stageEl.addEventListener("touchstart", onTouchStart, { passive: true });
+    stageEl.addEventListener("touchmove", onTouchMove, { passive: false });
+    stageEl.addEventListener("touchend", onTouchEnd, { passive: true });
+    stageEl.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      stageEl.removeEventListener("touchstart", onTouchStart);
+      stageEl.removeEventListener("touchmove", onTouchMove);
+      stageEl.removeEventListener("touchend", onTouchEnd);
+      stageEl.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, []);
+
   const geometry = getOrbitGeometry(stageSize.width, stageSize.height);
   const orbitCenterY =
     geometry.tier === "desktop" || geometry.tier === "laptop"
@@ -227,28 +299,35 @@ export default function Schedule() {
         ? stageSize.height * 0.48
         : stageSize.height * 0.45;
 
-  // Compute up to 3 orbital nodes & star angle along the outer circle
+  const visibleCount = Math.min(4, filteredItems.length);
+  const windowStart =
+    filteredItems.length <= 4
+      ? 0
+      : Math.max(0, Math.min(safeOrbitIndex - 1, filteredItems.length - 4));
+  const midSlot = (visibleCount - 1) / 2;
+
+  // Compute up to 4 orbital nodes & star angle along the outer circle
   const orbitalNodes = filteredItems
-    .map((item, idx) => {
-      const delta = idx - safeOrbitIndex;
-      if (Math.abs(delta) > 1) return null;
-      const angle = delta * geometry.stepRad;
+    .slice(windowStart, windowStart + visibleCount)
+    .map((item, slot) => {
+      const idx = windowStart + slot;
+      const isFocused = idx === safeOrbitIndex;
+      const angle = (slot - midSlot) * geometry.stepRad;
       const dotX = geometry.planetCx + geometry.orbitRadius * Math.cos(angle);
       const dotY = orbitCenterY + geometry.orbitRadius * Math.sin(angle);
-      const opacity = delta === 0 ? 1 : 0.88;
-      const theme = getScheduleTheme(idx % 2 === 1, delta === 0);
+      const opacity = isFocused ? 1 : 0.88;
+      const theme = getScheduleTheme(idx % 2 === 1, isFocused);
       return {
         item,
         idx,
-        delta,
+        isFocused,
         dotX,
         dotY,
         lineLen: geometry.lineLen,
         opacity,
         theme,
       };
-    })
-    .filter((node): node is NonNullable<typeof node> => node !== null);
+    });
 
   const starAngle = -1.08 + safeOrbitIndex * 0.14;
   const starX = geometry.planetCx + geometry.orbitRadius * Math.cos(starAngle);
@@ -260,68 +339,72 @@ export default function Schedule() {
       id="schedule"
       aria-label="Schedule"
       tabIndex={-1}
-      className="relative z-10 flex h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain pt-28 sm:pt-32 lg:pt-0"
+      className="relative z-10 flex h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain pt-14 sm:pt-18 lg:pt-0"
       style={{
         background: "#000000",
         fontFamily: "var(--font-josefin-sans), sans-serif",
       }}
     >
-      {/* Mobile / Tablet Frameless Editorial Filter Header (matches desktop aesthetic) */}
-      <div className="relative z-40 mx-auto flex w-full max-w-6xl shrink-0 flex-col gap-5 px-5 pb-2 sm:gap-6 sm:px-8 lg:hidden">
-        {/* Underline search with pink-to-blue dual accent */}
-        <label className="group relative flex items-center gap-2.5 pb-2.5">
-          <svg
-            className="h-4 w-4 shrink-0 text-[#c99cd8]/75 transition-colors group-focus-within:text-[#a5b4fc]"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-          </svg>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(event) => {
-              setSearchQuery(event.target.value);
-              setOrbitIndex(0);
+      {/* Mobile / Tablet Frameless Editorial Filter Header (Search on top + 2-column Timelines & Realm below) */}
+      <div className="relative z-40 mx-auto flex w-full max-w-6xl shrink-0 flex-col gap-6 px-5 pb-2 sm:gap-7 sm:px-8 lg:hidden">
+        {/* Gradient-bordered search pill button (pink-to-blue accent) */}
+        <div className="rounded-full bg-gradient-to-r from-[#d98ab4]/65 via-[#a5b4fc]/55 to-[#818cf8]/65 p-[1.25px] shadow-[0_0_20px_rgba(165,180,252,0.14)] transition-all duration-300 focus-within:from-[#d98ab4] focus-within:via-[#a5b4fc] focus-within:to-[#818cf8] focus-within:shadow-[0_0_24px_rgba(165,180,252,0.32)]">
+          <label
+            className="flex h-11 w-full cursor-text items-center gap-2.5 rounded-full px-4 sm:px-5"
+            style={{
+              background:
+                "linear-gradient(135deg, rgba(36, 12, 30, 0.94), rgba(18, 13, 38, 0.94))",
             }}
-            placeholder="Search schedule..."
-            aria-label="Search schedule"
-            className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none sm:text-base"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
+          >
+            <svg
+              className="h-4 w-4 shrink-0 text-[#c99cd8]/85"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+            </svg>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
                 setOrbitIndex(0);
               }}
-              aria-label="Clear search"
-              className="shrink-0 text-white/75 transition hover:text-white"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
-          )}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-[#d98ab4]/50 via-[#a5b4fc]/40 to-[#818cf8]/50 transition-all duration-300 group-focus-within:from-[#d98ab4] group-focus-within:via-[#a5b4fc] group-focus-within:to-[#818cf8]"
-          />
-        </label>
+              placeholder="Search schedule..."
+              aria-label="Search schedule"
+              className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-white/50 focus:outline-none sm:text-base"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setOrbitIndex(0);
+                }}
+                aria-label="Clear search"
+                className="shrink-0 text-white/75 transition hover:text-white"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            )}
+          </label>
+        </div>
 
-        {/* Frameless Timelines (Pink) & Realm (Events Blue-Purple) Stacked Strips */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
-          {/* Timelines */}
-          <div className="flex flex-col gap-2 border-b border-[#d98ab4]/20 pb-2.5">
-            <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#d98ab4]/85 sm:text-[11px]">
+        {/* Two-column Filters: Left = Timelines (Pink), Right = Realm (Events Blue-Purple) */}
+        <div className="grid grid-cols-2 gap-6 sm:gap-10">
+          {/* Left Column: Timelines */}
+          <div>
+            <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#d98ab4]/85 sm:text-[11px]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#d98ab4] shadow-[0_0_8px_#d98ab4]" />
               <span>Timelines</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            </p>
+            <div className="flex flex-col border-l border-[#d98ab4]/20">
               {TIMELINES.map((day) => {
                 const active = selectedTimeline === day;
                 return (
@@ -332,26 +415,26 @@ export default function Schedule() {
                       setSelectedTimeline(day);
                       setOrbitIndex(1);
                     }}
-                    className={`border-b-2 pb-0.5 text-xs tracking-wide transition-colors sm:text-sm ${
+                    className={`group relative -ml-[1px] flex items-center border-l-2 py-1 pl-3.5 text-left text-xs tracking-wide transition-all duration-300 sm:py-1.5 sm:text-sm ${
                       active
                         ? "border-[#d98ab4] font-medium text-white"
-                        : "border-transparent text-white/45 hover:text-white/85"
+                        : "border-transparent text-white/45 hover:border-[#d98ab4]/40 hover:text-white/85"
                     }`}
                   >
-                    {day}
+                    <span>{day}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Realm */}
-          <div className="flex flex-col gap-2 border-b border-[#818cf8]/25 pb-2.5">
-            <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#a5b4fc]/90 sm:text-[11px]">
+          {/* Right Column: Realm */}
+          <div>
+            <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#a5b4fc]/90 sm:text-[11px]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#818cf8] shadow-[0_0_8px_#818cf8]" />
               <span>Realm</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            </p>
+            <div className="flex flex-col border-l border-[#818cf8]/25">
               {REALMS.map(({ label, value }) => {
                 const active = selectedRealm === value;
                 return (
@@ -362,13 +445,20 @@ export default function Schedule() {
                       setSelectedRealm(value);
                       setOrbitIndex(1);
                     }}
-                    className={`border-b-2 pb-0.5 text-xs tracking-wide transition-colors sm:text-sm ${
+                    className={`group relative -ml-[1px] flex items-center gap-2 border-l-2 py-1 pl-3.5 text-left text-xs tracking-wide transition-all duration-300 sm:py-1.5 sm:text-sm ${
                       active
                         ? "border-[#818cf8] font-medium text-white"
-                        : "border-transparent text-white/45 hover:text-white/85"
+                        : "border-transparent text-white/45 hover:border-[#818cf8]/40 hover:text-white/85"
                     }`}
                   >
-                    {label}
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full transition-all ${
+                        active
+                          ? "scale-110 bg-[#a5b4fc] shadow-[0_0_8px_#818cf8]"
+                          : "bg-transparent group-hover:bg-[#a5b4fc]/45"
+                      }`}
+                    />
+                    <span>{label}</span>
                   </button>
                 );
               })}
@@ -380,23 +470,6 @@ export default function Schedule() {
       {/* Unified Orbital Stage (Responsive across Mobile, Tablet, Laptop, Desktop) */}
       <div
         ref={stageRef}
-        onTouchStart={(event) => {
-          touchStartYRef.current = event.touches[0]?.clientY ?? null;
-        }}
-        onTouchEnd={(event) => {
-          const startY = touchStartYRef.current;
-          touchStartYRef.current = null;
-          if (startY === null || filteredItems.length <= 1) return;
-          const endY = event.changedTouches[0]?.clientY;
-          if (typeof endY !== "number") return;
-          const deltaY = startY - endY;
-          if (Math.abs(deltaY) < 34) return;
-          setOrbitIndex((prev) =>
-            deltaY > 0
-              ? Math.min(filteredItems.length - 1, prev + 1)
-              : Math.max(0, prev - 1),
-          );
-        }}
         className="relative min-h-0 w-full flex-1 overflow-hidden"
       >
         {/* Outer Orbital Circle + Dynamic Node Dots & Connector Lines */}
@@ -467,8 +540,8 @@ export default function Schedule() {
               : geometry.tier === "tablet"
                 ? "pl-[176px] pr-4"
                 : geometry.tier === "laptop"
-                  ? "pl-[188px] pr-6"
-                  : "pl-[220px] pr-8"
+                  ? "pl-[225px] pr-6"
+                  : "pl-[260px] pr-8"
           }`}
           style={{
             left: `${geometry.planetCx - geometry.planetRadius}px`,
@@ -490,7 +563,7 @@ export default function Schedule() {
               {selectedTimeline === "All" ? "All Days" : selectedTimeline}
             </p>
             <h2
-              className="mt-0.5 text-[22px] font-medium leading-tight tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.8)] sm:text-4xl lg:text-[44px] xl:text-[52px]"
+              className="mt-0.5 text-[22px] font-medium leading-tight tracking-tight text-white drop-shadow-[0_2px_18px_rgba(0,0,0,0.8)] sm:text-4xl lg:text-[48px] xl:text-[58px]"
               style={{ fontFamily: "var(--font-bodoni-moda), serif" }}
             >
               Schedule
@@ -498,18 +571,18 @@ export default function Schedule() {
           </div>
         </div>
 
-        {/* Orbital Event Cards along the outer circle arc (3 visible at a time on all screens) */}
+        {/* Orbital Event Cards along the outer circle arc (4 visible at a time on all screens) */}
         {filteredItems.length > 0 ? (
           <div className="pointer-events-none absolute inset-0 z-20">
             {orbitalNodes.map(
-              ({ item, idx, delta, dotX, dotY, lineLen, opacity, theme }) => {
+              ({ item, idx, isFocused, dotX, dotY, lineLen, opacity, theme }) => {
                 const rowLeft = dotX + lineLen + geometry.lineGap;
-                const scale = delta === 0 ? 1 : 0.94;
+                const scale = isFocused ? 1 : 0.95;
                 return (
                   <div
                     key={item.id}
                     onClick={() => setOrbitIndex(idx)}
-                    className="pointer-events-auto group absolute right-2.5 flex cursor-pointer flex-col gap-1 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:right-6 sm:flex-row sm:items-center sm:gap-4 lg:right-[300px] lg:gap-6 xl:right-[395px]"
+                    className="pointer-events-auto group absolute right-2.5 flex cursor-pointer flex-col gap-0.5 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:right-6 sm:flex-row sm:items-center sm:gap-4 lg:right-[285px] lg:gap-5 xl:right-[355px]"
                     style={{
                       left: `${rowLeft}px`,
                       top: `${dotY}px`,
@@ -519,22 +592,22 @@ export default function Schedule() {
                     }}
                   >
                     {/* Time Column (compact row above card on mobile, left column on sm+) */}
-                    <div className="flex shrink-0 items-baseline gap-2 pl-2 sm:w-20 sm:flex-col sm:items-end sm:gap-1 sm:pl-0 lg:w-24 xl:w-28">
+                    <div className="flex shrink-0 items-baseline gap-2 pl-2 sm:w-20 sm:flex-col sm:items-end sm:gap-0.5 sm:pl-0 lg:w-24 xl:w-28">
                       <span
-                        className="text-sm font-medium italic tracking-wide sm:text-lg lg:text-2xl xl:text-[26px]"
+                        className="text-xs font-medium italic tracking-wide sm:text-base lg:text-[22px] xl:text-[25px]"
                         style={{ color: theme.timeColor }}
                       >
                         {item.startTime}
                       </span>
-                      <span className="text-[10px] text-white/55 sm:text-[11px] xl:text-xs">
+                      <span className="text-[9px] text-white/55 sm:text-[11px] xl:text-xs">
                         {item.endTime}
                       </span>
                     </div>
 
-                    {/* Enlarged Skewed Parallelogram Card (Pink for 1st/3rd, Events Blue-Purple for 2nd) */}
-                    <div className="relative min-w-0 max-w-[700px] flex-1 px-1 sm:px-2">
+                    {/* Skewed Parallelogram Card (Pink for 1st/3rd, Events Blue-Purple for 2nd/4th) */}
+                    <div className="relative min-w-0 max-w-[740px] flex-1 px-1 sm:px-2">
                       <div
-                        className="relative flex min-h-[62px] items-center justify-between rounded-xl border px-3.5 py-2.5 transition-all duration-300 group-hover:brightness-110 sm:min-h-[92px] sm:rounded-2xl sm:px-6 sm:py-5 lg:min-h-[112px] lg:px-8 lg:py-6 xl:min-h-[130px] xl:px-11 xl:py-8"
+                        className="relative flex min-h-[48px] items-center justify-between rounded-xl border px-3 py-1.5 transition-all duration-300 group-hover:brightness-110 sm:min-h-[72px] sm:rounded-2xl sm:px-5 sm:py-3.5 lg:min-h-[94px] lg:px-8 lg:py-4 xl:min-h-[108px] xl:px-10 xl:py-5"
                         style={{
                           transform: `skewX(-${geometry.skewDeg}deg)`,
                           background: theme.background,
@@ -548,19 +621,19 @@ export default function Schedule() {
                         >
                           <div className="min-w-0 flex-1">
                             <p
-                              className="truncate text-[9px] uppercase tracking-[0.16em] sm:text-[11px] sm:tracking-[0.2em] xl:text-xs"
+                              className="truncate text-[8px] uppercase tracking-[0.16em] sm:text-[10px] sm:tracking-[0.2em] lg:text-[11px] xl:text-xs"
                               style={{ color: theme.realmColor }}
                             >
                               {item.realm}{" "}
                               <span className="mx-1 text-white/30">|</span>{" "}
                               {item.type}
                             </p>
-                            <h3 className="mt-0.5 truncate text-[13px] font-medium uppercase tracking-[0.08em] text-white sm:mt-1 sm:text-lg sm:tracking-[0.12em] xl:text-2xl">
+                            <h3 className="mt-0.5 truncate text-xs font-medium uppercase tracking-[0.08em] text-white sm:mt-1 sm:text-base sm:tracking-[0.12em] lg:text-xl xl:text-2xl">
                               {item.title}
                             </h3>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-1 text-[10px] tracking-wide text-white/85 sm:gap-2 sm:text-xs lg:text-sm xl:text-base">
+                          <div className="flex shrink-0 items-center gap-1 text-[9px] tracking-wide text-white/85 sm:gap-2 sm:text-xs lg:text-sm xl:text-[15px]">
                             <svg
                               className="h-3 w-3 shrink-0 sm:h-4 sm:w-4 xl:h-[18px] xl:w-[18px]"
                               style={{ color: theme.pinColor }}
@@ -618,50 +691,54 @@ export default function Schedule() {
         className="absolute right-10 z-30 hidden w-[232px] -translate-y-1/2 flex-col gap-9 lg:flex lg:right-14 lg:w-[248px] xl:right-24 xl:w-[276px]"
         style={{ top: `${orbitCenterY}px` }}
       >
-        {/* Underline search with pink-to-blue dual accent */}
-        <label className="group relative flex items-center gap-3 pb-3">
-          <svg
-            className="h-[18px] w-[18px] shrink-0 text-[#c99cd8]/70 transition-colors group-focus-within:text-[#a5b4fc]"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-          </svg>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(event) => {
-              setSearchQuery(event.target.value);
-              setOrbitIndex(0);
+        {/* Gradient-bordered search pill button (pink-to-blue accent) */}
+        <div className="rounded-full bg-gradient-to-r from-[#d98ab4]/65 via-[#a5b4fc]/55 to-[#818cf8]/65 p-[1.25px] shadow-[0_0_20px_rgba(165,180,252,0.14)] transition-all duration-300 focus-within:from-[#d98ab4] focus-within:via-[#a5b4fc] focus-within:to-[#818cf8] focus-within:shadow-[0_0_24px_rgba(165,180,252,0.32)]">
+          <label
+            className="flex h-11 w-full cursor-text items-center gap-3 rounded-full px-4"
+            style={{
+              background:
+                "linear-gradient(135deg, rgba(36, 12, 30, 0.94), rgba(18, 13, 38, 0.94))",
             }}
-            placeholder="Search schedule..."
-            aria-label="Search schedule"
-            className="w-full bg-transparent text-base text-white placeholder:text-white/40 focus:outline-none"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchQuery("");
+          >
+            <svg
+              className="h-[18px] w-[18px] shrink-0 text-[#c99cd8]/85"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+            </svg>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(event) => {
+                setSearchQuery(event.target.value);
                 setOrbitIndex(0);
               }}
-              aria-label="Clear search"
-              className="shrink-0 text-white/75 transition hover:text-white"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </button>
-          )}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-[#d98ab4]/45 via-[#a5b4fc]/35 to-[#818cf8]/45 transition-all duration-300 group-focus-within:from-[#d98ab4] group-focus-within:via-[#a5b4fc] group-focus-within:to-[#818cf8] group-focus-within:shadow-[0_0_12px_rgba(165,180,252,0.45)]"
-          />
-        </label>
+              placeholder="Search schedule..."
+              aria-label="Search schedule"
+              className="min-w-0 flex-1 bg-transparent text-base text-white placeholder:text-white/50 focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setOrbitIndex(0);
+                }}
+                aria-label="Clear search"
+                className="shrink-0 text-white/75 transition hover:text-white"
+              >
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            )}
+          </label>
+        </div>
 
         {/* Vertical Timeline Index (Competitions Pink accent) */}
         <div>
