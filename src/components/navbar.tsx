@@ -112,7 +112,7 @@ export default function Navbar({
       <aside
         data-layout={layout}
         aria-label="Primary navigation"
-        className="pointer-events-none fixed right-3 top-4 z-[80] sm:right-5 sm:top-6"
+        className="pointer-events-none fixed right-5 top-8 z-[80] sm:right-9 sm:top-12"
       >
         <nav
           data-site-navbar

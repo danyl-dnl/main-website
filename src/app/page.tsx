@@ -175,18 +175,14 @@ void main() {
   vec2 pW = (uv - wc) * vec2(aspect, 1.0) * flyScale;
   float rWorld = length(pW);
 
-  // Pure plain black (#000000) across the right side where the kid stands;
-  // rich gradient multiverse colors kept strictly on the left side behind EXCEL
+  // Panoramic universe across the left, upper, and top-right sky toward the navbar —
+  // carving out ONLY the bottom-right dark corner right behind the kid & rock
   vec2 kidCorner = vec2(clamp(uVisorUv.x + 0.04, 0.68, 0.96), clamp(uVisorUv.y - 0.14, 0.0, 0.44));
   vec2 dKid = (uv - kidCorner) * vec2(aspect, 1.0);
-  float kidRadX = aspect > 1.05 ? 0.68 : 0.72;
-  float kidRadY = aspect > 1.05 ? 0.60 : 0.42;
+  float kidRadX = aspect > 1.05 ? 0.66 : 0.72;
+  float kidRadY = aspect > 1.05 ? 0.54 : 0.42;
   float kidDist = length(vec2(dKid.x / kidRadX, dKid.y / kidRadY));
-  float kidMask = smoothstep(0.66, 1.28, kidDist);
-  float rightSideBlack = aspect > 1.05
-    ? (1.0 - smoothstep(0.49, 0.73, uv.x - (uv.y - 0.42) * 0.10))
-    : smoothstep(0.32, 0.56, uv.y);
-  float outerMask = kidMask * rightSideBlack;
+  float outerMask = smoothstep(0.62, 1.24, kidDist);
   float universeMask = mix(outerMask, 1.0, smoothstep(0.12, 0.88, clamp(uWarp, 0.0, 1.0)));
 
   /* ================= 1. PROJECTION RAYS FROM KID'S SPECS -> EXCEL WORDMARK ================= */
@@ -209,12 +205,12 @@ void main() {
       float originMask = smoothstep(-0.008, 0.032, along);
       float farFade = 1.0 - smoothstep(0.86, 1.34, tBeam);
 
-      // True angular light rays radiating straight outward from specs lens -> EXCEL
+      // Smooth atmospheric optical light rays fanning softly from specs -> EXCEL
       float fanCoord = perp / max(along + 0.04, 0.04);
-      float raysFine = pow(0.5 + 0.5 * sin(fanCoord * 46.0 + noise(vec2(fanCoord * 12.0, along * 1.4 - ct * 0.4)) * 2.2), 2.2);
-      float raysCoarse = 0.62 + 0.38 * fbm3(vec2(fanCoord * 18.0, along * 2.8 - ct * 0.9));
+      float raysFine = 0.82 + 0.18 * sin(fanCoord * 28.0 + noise(vec2(fanCoord * 10.0, along * 1.4 - ct * 0.4)) * 2.0);
+      float raysCoarse = 0.62 + 0.38 * fbm3(vec2(fanCoord * 14.0, along * 2.6 - ct * 0.9));
       float specPulse = 0.72 + 0.28 * pow(0.5 + 0.5 * sin(along * 12.0 - ct * 2.8), 2.0);
-      float nearSpecsBoost = 0.52 + 0.85 * exp(-along * 4.5);
+      float nearSpecsBoost = 0.52 + 0.78 * exp(-along * 4.5);
 
       float clickSurge = 1.0;
       if (uPulse.z >= 0.0 && uPulse.z < 1.2) {
@@ -223,8 +219,8 @@ void main() {
       }
 
       vec3 beamTint = mix(compSoft, mix(compPink, eventPeriw, 0.55), smoothstep(0.12, 0.95, tBeam));
-      float beamLum = coneEdge * originMask * farFade * (0.28 + 0.48 * raysFine) * raysCoarse * specPulse * nearSpecsBoost * clickSurge;
-      col += beamTint * beamLum * 0.62 * (1.0 - smoothstep(0.0, 0.65, clamp(uWarp, 0.0, 1.0)));
+      float beamLum = coneEdge * originMask * farFade * raysFine * raysCoarse * specPulse * nearSpecsBoost * clickSurge;
+      col += beamTint * beamLum * 0.50 * (1.0 - smoothstep(0.0, 0.65, clamp(uWarp, 0.0, 1.0)));
     }
   }
 
@@ -296,7 +292,7 @@ void main() {
     float portalGlow = exp(-rimD * rimD) * (0.35 + 0.65 * wisp);
     uniCol += mix(compSoft, eventPeriw, 0.5 + 0.5 * sin(galAng + ct * 0.35)) * portalGlow * 0.18;
 
-    // Three ray-shaded 3D planets spanning top-left, bottom-left, and upper-center cosmos
+    // Two ray-shaded 3D planets (bottom-left ringed Saturn + upper-center striped sphere)
     vec4 p1 = render3DPlanet(
       uP,
       vec2(aspect > 1.05 ? -0.40 : -0.34, aspect > 1.05 ? -0.20 : 0.28) + uPointer * vec2(0.022, 0.014),
@@ -319,20 +315,48 @@ void main() {
       -ct * 0.22 * uCloudAnimate,
       false
     );
-    vec4 p3 = render3DPlanet(
-      uP,
-      vec2(aspect > 1.05 ? -0.20 : -0.18, aspect > 1.05 ? 0.32 : -0.08) + uPointer * vec2(0.012, 0.008),
-      0.048,
-      vec3(0.68, -0.32, 0.65),
-      compWhite,
-      eventPeriw,
-      compPink,
-      ct * 0.14 * uCloudAnimate,
-      false
-    );
 
-    float totalOcc = clamp(p1.a + p2.a + p3.a, 0.0, 1.0);
-    uniCol = uniCol * (1.0 - totalOcc * 0.88) + (p1.rgb + p2.rgb + p3.rgb) * 0.94;
+    // Multiverse element replacing the upper-left small planet: glowing Quantum Rift Ring + Pulsar Star
+    vec2 riftOrigin = vec2(aspect > 1.05 ? -0.19 : -0.18, aspect > 1.05 ? 0.31 : -0.08) + uPointer * vec2(0.012, 0.008);
+    vec2 riftDiff = uP - riftOrigin;
+    float riftRot = -0.38 + sin(ct * 0.22) * 0.06 * uCloudAnimate;
+    vec2 riftPlane = vec2(
+      riftDiff.x * cos(riftRot) - riftDiff.y * sin(riftRot),
+      (riftDiff.x * sin(riftRot) + riftDiff.y * cos(riftRot)) * 2.2
+    );
+    float riftR = length(riftPlane);
+    float riftAng = atan(riftPlane.y, riftPlane.x);
+    float riftRing = exp(-pow((riftR - 0.056) / 0.0055, 2.0)) * (0.55 + 0.45 * sin(riftAng * 2.0 - ct * 1.8 * uCloudAnimate));
+    float riftInner = exp(-pow((riftR - 0.032) / 0.004, 2.0)) * 0.65;
+    float pulsarCore = exp(-dot(riftDiff, riftDiff) / 0.00018);
+    float pulsarRays = exp(-abs(riftDiff.x) * 42.0) * exp(-abs(riftDiff.y) * 9.0)
+                     + exp(-abs(riftDiff.y) * 42.0) * exp(-abs(riftDiff.x) * 9.0);
+    uniCol += mix(compSoft, eventPeriw, 0.5 + 0.5 * sin(riftAng + ct * 0.8)) * (riftRing * 0.92 + riftInner * 0.55);
+    uniCol += compWhite * (pulsarCore * 0.95 + pulsarRays * 0.28);
+
+    // Blazing diagonal meteor streaking across the upper-left cosmos next to the spiral galaxy
+    float mCycle = fract(ct * 0.24 * uCloudAnimate + 0.18);
+    vec2 mStart = vec2(aspect > 1.05 ? -0.10 : 0.02, 0.44);
+    vec2 mEnd   = vec2(aspect > 1.05 ? -0.36 : -0.26, 0.14);
+    vec2 mHead  = mix(mStart, mEnd, mCycle);
+    vec2 mDir   = normalize(mEnd - mStart);
+    vec2 mOrtho = vec2(-mDir.y, mDir.x);
+    vec2 mRel   = uP - mHead;
+    float mAlong = dot(mRel, -mDir);
+    float mPerp  = dot(mRel, mOrtho);
+    float mFade  = sin(mCycle * 3.14159265);
+    float mTailLen = 0.16;
+    if (mAlong > -0.015 && mAlong < mTailLen) {
+      float tailT = clamp(mAlong / mTailLen, 0.0, 1.0);
+      float tailW = mix(0.0038, 0.0005, tailT);
+      float tailMask = exp(-pow(mPerp / tailW, 2.0)) * (1.0 - tailT) * smoothstep(-0.008, 0.004, mAlong);
+      float headGlow = exp(-dot(mRel, mRel) / 0.000045);
+      vec3 meteorCol = mix(compWhite, mix(compSoft, eventPeriw, tailT), smoothstep(0.0, 0.45, tailT));
+      uniCol += meteorCol * (tailMask * 1.15 + headGlow * 1.35) * mFade;
+    }
+
+    float totalOcc = clamp(p1.a + p2.a, 0.0, 1.0);
+    uniCol = uniCol * (1.0 - totalOcc * 0.88) + (p1.rgb + p2.rgb) * 0.94;
     float insideDim = mix(1.0, 0.52, smoothstep(0.35, 1.0, clamp(uWarp, 0.0, 1.0)));
     col += uniCol * universeMask * insideDim;
   }

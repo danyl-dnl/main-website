@@ -102,25 +102,10 @@ export default function AmbientParticles({ active }: { active: boolean }) {
       const dx = (x - zone.kx) / zone.rx;
       const dy = (y - zone.ky) / zone.ry;
       const dist = Math.hypot(dx, dy);
-      const kidClear =
-        dist <= 0.64
-          ? 0
-          : dist >= 1.24
-            ? 1
-            : (() => {
-                const t = (dist - 0.64) / 0.60;
-                return t * t * (3 - 2 * t);
-              })();
-      if (width >= 1024) {
-        const rightLimit = width * 0.78;
-        const rightStart = width * 0.60;
-        if (x >= rightLimit) return 0;
-        if (x > rightStart) {
-          const rt = 1 - (x - rightStart) / (rightLimit - rightStart);
-          return kidClear * (rt * rt * (3 - 2 * rt));
-        }
-      }
-      return kidClear;
+      if (dist <= 0.64) return 0;
+      if (dist >= 1.24) return 1;
+      const t = (dist - 0.64) / 0.60;
+      return t * t * (3 - 2 * t);
     };
 
     const spawnMeteor = (fromClick?: { x: number; y: number }) => {
