@@ -204,12 +204,12 @@ export default function Schedule() {
       }}
     >
       {/* Mobile / Tablet Top Filter Bar (Desktop uses right-side panel) */}
-      <div className="relative z-40 mx-auto flex w-full max-w-6xl shrink-0 flex-wrap items-center justify-between gap-3 sm:gap-4 lg:hidden">
-        {/* Left: REALM & TIMELINES */}
-        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-          {/* REALM (replaces TUNING) */}
+      <div className="relative z-40 mx-auto flex w-full max-w-6xl shrink-0 flex-wrap items-center justify-between gap-3.5 sm:gap-4 lg:hidden">
+        {/* Left: REALM (Events Blue-Purple) & TIMELINES (Competitions Pink) */}
+        <div className="flex flex-wrap items-center gap-3.5 sm:gap-5">
+          {/* REALM */}
           <div ref={realmRef} className="relative flex items-center gap-3">
-            <span className="text-xs uppercase tracking-[0.18em] text-white/60 sm:text-[13px]">
+            <span className="text-xs uppercase tracking-[0.18em] text-[#a5b4fc]/80 sm:text-[13px]">
               REALM:
             </span>
             <button
@@ -217,17 +217,21 @@ export default function Schedule() {
               onClick={() => setRealmOpen((open) => !open)}
               aria-expanded={realmOpen}
               aria-haspopup="listbox"
-              className="inline-flex h-10 items-center gap-3 rounded-full border px-4 text-sm text-white/90 transition hover:border-[#dc8cb8]/55 sm:px-5"
+              className="inline-flex h-11 items-center gap-3 rounded-full border px-5 text-[15px] text-white/90 transition hover:border-[#818cf8]/60 sm:px-5"
               style={{
-                background: "rgba(19, 10, 20, 0.9)",
+                background:
+                  "linear-gradient(135deg, rgba(20, 12, 34, 0.92), rgba(14, 10, 26, 0.94))",
                 borderColor: realmOpen
-                  ? "rgba(220, 140, 184, 0.6)"
-                  : "rgba(220, 140, 184, 0.24)",
+                  ? "rgba(129, 140, 248, 0.65)"
+                  : "rgba(129, 140, 248, 0.34)",
+                boxShadow: realmOpen
+                  ? "0 0 18px rgba(129, 140, 248, 0.24)"
+                  : undefined,
               }}
             >
               <span>{activeRealmLabel}</span>
               <svg
-                className={`h-4 w-4 text-[#d98ab4] transition-transform ${
+                className={`h-4 w-4 text-[#a5b4fc] transition-transform ${
                   realmOpen ? "rotate-180" : ""
                 }`}
                 viewBox="0 0 24 24"
@@ -244,11 +248,12 @@ export default function Schedule() {
               <ul
                 role="listbox"
                 aria-label="Filter by realm"
-                className="absolute left-14 top-12 z-50 w-44 overflow-hidden rounded-2xl border p-1.5 backdrop-blur-xl"
+                className="absolute left-14 top-13 z-50 w-48 overflow-hidden rounded-2xl border p-1.5 backdrop-blur-xl"
                 style={{
-                  background: "rgba(14, 7, 16, 0.97)",
-                  borderColor: "rgba(220, 140, 184, 0.26)",
-                  boxShadow: "0 18px 42px rgba(0, 0, 0, 0.72)",
+                  background: "rgba(12, 9, 22, 0.97)",
+                  borderColor: "rgba(129, 140, 248, 0.32)",
+                  boxShadow:
+                    "0 18px 42px rgba(0, 0, 0, 0.72), 0 0 24px rgba(129, 140, 248, 0.14)",
                 }}
               >
                 {REALMS.map(({ label, value }) => {
@@ -264,15 +269,15 @@ export default function Schedule() {
                           setOrbitIndex(1);
                           setRealmOpen(false);
                         }}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs tracking-wider transition ${
+                        className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-sm tracking-wider transition ${
                           active
-                            ? "bg-[#a24476]/25 text-white"
+                            ? "bg-[#6366f1]/25 text-white"
                             : "text-white/75 hover:bg-white/5 hover:text-white"
                         }`}
                       >
                         <span>{label}</span>
                         {active && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#d98ab4]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#a5b4fc] shadow-[0_0_8px_#818cf8]" />
                         )}
                       </button>
                     </li>
@@ -282,11 +287,14 @@ export default function Schedule() {
             )}
           </div>
 
-          <span className="hidden h-5 w-px bg-white/15 sm:inline-block" aria-hidden="true" />
+          <span
+            className="hidden h-5 w-px bg-gradient-to-b from-[#d98ab4]/45 to-[#818cf8]/45 sm:inline-block"
+            aria-hidden="true"
+          />
 
-          {/* TIMELINES (replaces CHANNELS) */}
+          {/* TIMELINES */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="mr-1 text-xs uppercase tracking-[0.18em] text-white/60 sm:text-[13px]">
+            <span className="mr-1 text-xs uppercase tracking-[0.18em] text-[#d98ab4]/80 sm:text-[13px]">
               TIMELINES:
             </span>
             {TIMELINES.map((day) => {
@@ -299,14 +307,14 @@ export default function Schedule() {
                     setSelectedTimeline(day);
                     setOrbitIndex(1);
                   }}
-                  className="h-10 rounded-full border px-4 text-sm tracking-wide transition sm:px-5"
+                  className="h-11 rounded-full border px-5 text-[15px] tracking-wide transition"
                   style={{
                     background: active
-                      ? "radial-gradient(circle at 50% 100%, rgba(162, 68, 118, 0.34), rgba(19, 10, 20, 0.94))"
+                      ? "radial-gradient(circle at 50% 100%, rgba(162, 68, 118, 0.36), rgba(19, 10, 20, 0.94))"
                       : "rgba(16, 8, 18, 0.8)",
                     borderColor: active
                       ? "rgba(220, 140, 184, 0.62)"
-                      : "rgba(220, 140, 184, 0.16)",
+                      : "rgba(220, 140, 184, 0.18)",
                     color: active ? "#ffffff" : "rgba(255, 255, 255, 0.72)",
                     boxShadow: active
                       ? "0 0 18px rgba(198, 108, 158, 0.24)"
@@ -320,16 +328,18 @@ export default function Schedule() {
           </div>
         </div>
 
-        {/* Right: Search */}
+        {/* Right: Search with pink-blue glow */}
         <label
-          className="flex h-10 w-full items-center gap-2.5 rounded-full border px-4 transition focus-within:border-[#dc8cb8]/60 sm:h-11 sm:w-72"
+          className="flex h-11 w-full items-center gap-3 rounded-full border px-5 transition focus-within:border-[#a5b4fc]/60 sm:h-12 sm:w-80"
           style={{
-            background: "rgba(16, 8, 18, 0.86)",
-            borderColor: "rgba(220, 140, 184, 0.2)",
+            background:
+              "linear-gradient(135deg, rgba(24, 10, 22, 0.9), rgba(14, 10, 24, 0.9))",
+            borderColor: "rgba(182, 134, 218, 0.3)",
+            boxShadow: "0 0 20px rgba(129, 140, 248, 0.08)",
           }}
         >
           <svg
-            className="h-4 w-4 shrink-0 text-white/55"
+            className="h-[18px] w-[18px] shrink-0 text-[#c99cd8]/75"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -348,7 +358,7 @@ export default function Schedule() {
             }}
             placeholder="Search schedule..."
             aria-label="Search schedule"
-            className="w-full bg-transparent text-sm text-white placeholder:text-white/45 focus:outline-none"
+            className="w-full bg-transparent text-base text-white placeholder:text-white/45 focus:outline-none"
           />
           {searchQuery && (
             <button
@@ -360,7 +370,7 @@ export default function Schedule() {
               aria-label="Clear search"
               className="shrink-0 text-white/75 transition hover:text-white"
             >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12" />
               </svg>
             </button>
@@ -470,7 +480,7 @@ export default function Schedule() {
                 <div
                   key={item.id}
                   onClick={() => setOrbitIndex(idx)}
-                  className="pointer-events-auto group absolute right-[285px] flex cursor-pointer items-center gap-6 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] xl:right-[360px]"
+                  className="pointer-events-auto group absolute right-[320px] flex cursor-pointer items-center gap-6 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] xl:right-[395px]"
                   style={{
                     left: `${rowLeft}px`,
                     top: `${dotY}px`,
@@ -571,13 +581,13 @@ export default function Schedule() {
       {/* Desktop Frameless Editorial Right-Side Controls */}
       <aside
         aria-label="Schedule filters"
-        className="absolute right-16 z-30 hidden w-[210px] -translate-y-1/2 flex-col gap-8 lg:flex xl:right-28 xl:w-[236px]"
+        className="absolute right-14 z-30 hidden w-[248px] -translate-y-1/2 flex-col gap-9 lg:flex xl:right-24 xl:w-[276px]"
         style={{ top: `${orbitCenterY}px` }}
       >
-        {/* Minimal underline search */}
-        <label className="group flex items-center gap-2.5 border-b border-white/15 pb-2.5 transition-colors focus-within:border-[#d98ab4]">
+        {/* Underline search with pink-to-blue dual accent */}
+        <label className="group relative flex items-center gap-3 pb-3">
           <svg
-            className="h-4 w-4 shrink-0 text-white/40 transition-colors group-focus-within:text-[#d98ab4]"
+            className="h-[18px] w-[18px] shrink-0 text-[#c99cd8]/70 transition-colors group-focus-within:text-[#a5b4fc]"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -596,7 +606,7 @@ export default function Schedule() {
             }}
             placeholder="Search schedule..."
             aria-label="Search schedule"
-            className="w-full bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
+            className="w-full bg-transparent text-base text-white placeholder:text-white/40 focus:outline-none"
           />
           {searchQuery && (
             <button
@@ -608,19 +618,24 @@ export default function Schedule() {
               aria-label="Clear search"
               className="shrink-0 text-white/75 transition hover:text-white"
             >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M18 6 6 18M6 6l12 12" />
               </svg>
             </button>
           )}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-[#d98ab4]/45 via-[#a5b4fc]/35 to-[#818cf8]/45 transition-all duration-300 group-focus-within:from-[#d98ab4] group-focus-within:via-[#a5b4fc] group-focus-within:to-[#818cf8] group-focus-within:shadow-[0_0_12px_rgba(165,180,252,0.45)]"
+          />
         </label>
 
-        {/* Vertical Timeline Index with hairline rail */}
+        {/* Vertical Timeline Index (Competitions Pink accent) */}
         <div>
-          <p className="mb-3 text-[10px] uppercase tracking-[0.26em] text-white/35">
-            Timelines
+          <p className="mb-3.5 flex items-center gap-2 text-xs uppercase tracking-[0.26em] text-[#d98ab4]/85">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#d98ab4] shadow-[0_0_8px_#d98ab4]" />
+            <span>Timelines</span>
           </p>
-          <div className="flex flex-col border-l border-white/12">
+          <div className="flex flex-col border-l border-[#d98ab4]/20">
             {TIMELINES.map((day, i) => {
               const active = selectedTimeline === day;
               return (
@@ -631,21 +646,21 @@ export default function Schedule() {
                     setSelectedTimeline(day);
                     setOrbitIndex(1);
                   }}
-                  className={`group relative -ml-[1px] flex items-center justify-between border-l-2 py-2 pl-4 text-left transition-all duration-300 ${
+                  className={`group relative -ml-[1px] flex items-center justify-between border-l-2 py-2.5 pl-5 text-left transition-all duration-300 ${
                     active
                       ? "border-[#d98ab4] text-white"
-                      : "border-transparent text-white/40 hover:border-white/25 hover:text-white/80"
+                      : "border-transparent text-white/45 hover:border-[#d98ab4]/40 hover:text-white/85"
                   }`}
                 >
                   <span
-                    className={`text-sm tracking-wide transition-transform duration-300 ${
+                    className={`text-base tracking-wide transition-transform duration-300 ${
                       active ? "translate-x-1 font-medium" : "group-hover:translate-x-0.5"
                     }`}
                   >
                     {day}
                   </span>
                   <span
-                    className={`text-[10px] tabular-nums transition-colors ${
+                    className={`text-xs tabular-nums transition-colors ${
                       active ? "text-[#d98ab4]" : "text-white/25"
                     }`}
                   >
@@ -657,12 +672,13 @@ export default function Schedule() {
           </div>
         </div>
 
-        {/* Minimal Realms selector */}
+        {/* Realms Selector (Events Blue-Purple accent) */}
         <div>
-          <p className="mb-3 text-[10px] uppercase tracking-[0.26em] text-white/35">
-            Realm
+          <p className="mb-3.5 flex items-center gap-2 text-xs uppercase tracking-[0.26em] text-[#a5b4fc]/90">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#818cf8] shadow-[0_0_8px_#818cf8]" />
+            <span>Realm</span>
           </p>
-          <div className="flex flex-col border-l border-white/12">
+          <div className="flex flex-col border-l border-[#818cf8]/25">
             {REALMS.map(({ label, value }) => {
               const active = selectedRealm === value;
               return (
@@ -673,17 +689,17 @@ export default function Schedule() {
                     setSelectedRealm(value);
                     setOrbitIndex(1);
                   }}
-                  className={`group relative -ml-[1px] flex items-center gap-2.5 border-l-2 py-1.5 pl-4 text-left text-xs tracking-wider transition-all duration-300 ${
+                  className={`group relative -ml-[1px] flex items-center gap-3 border-l-2 py-2 pl-5 text-left text-[15px] tracking-wider transition-all duration-300 ${
                     active
-                      ? "border-[#d98ab4] text-white"
-                      : "border-transparent text-white/40 hover:border-white/25 hover:text-white/80"
+                      ? "border-[#818cf8] text-white"
+                      : "border-transparent text-white/45 hover:border-[#818cf8]/40 hover:text-white/85"
                   }`}
                 >
                   <span
-                    className={`h-1 w-1 rounded-full transition-all ${
+                    className={`h-1.5 w-1.5 rounded-full transition-all ${
                       active
-                        ? "scale-125 bg-[#d98ab4] shadow-[0_0_8px_#d98ab4]"
-                        : "bg-transparent group-hover:bg-white/35"
+                        ? "scale-125 bg-[#a5b4fc] shadow-[0_0_10px_#818cf8]"
+                        : "bg-transparent group-hover:bg-[#a5b4fc]/45"
                     }`}
                   />
                   <span>{label}</span>
@@ -692,7 +708,6 @@ export default function Schedule() {
             })}
           </div>
         </div>
-
       </aside>
 
       {/* Mobile Content: Planet Header + Scrollable Cards (hidden on lg+) */}
