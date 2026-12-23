@@ -184,7 +184,7 @@ export default function ExcelWorldView({
       className="world-inside-enter fixed inset-0 z-20 h-[100svh] overflow-y-auto overflow-x-hidden scroll-smooth"
       style={{
         background:
-          "radial-gradient(ellipse 80% 45% at 50% 0%, rgba(242, 77, 204, 0.08), rgba(99, 102, 241, 0.05) 45%, rgba(0, 0, 0, 0.72) 100%)",
+          "radial-gradient(ellipse 80% 45% at 50% 0%, rgba(242, 77, 204, 0.08), rgba(99, 102, 241, 0.06) 45%, rgba(0, 0, 0, 0.34) 100%)",
       }}
     >
       {/* Subtle VR Visor Top-Left Return Pill & Sector HUD */}

@@ -19,8 +19,10 @@ export default function TelescopeExplorer({
 
   return (
     <div
-      className={`pointer-events-none fixed -bottom-3 -right-3 z-[7] overflow-visible transition-all duration-1000 ease-out ${
-        entering ? "scale-105 opacity-0" : "opacity-100"
+      className={`pointer-events-none fixed -bottom-3 -right-3 z-[7] overflow-visible transition-all duration-1000 ease-in ${
+        entering
+          ? "translate-x-[22%] translate-y-[10%] scale-125 opacity-0"
+          : "opacity-100"
       }`}
       style={{
         translate: "calc(var(--px, 0) * -12px) calc(var(--py, 0) * -7px)",

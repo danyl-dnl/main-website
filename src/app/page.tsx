@@ -37,8 +37,8 @@ uniform vec2  uPointer;
 uniform vec2  uWorldCenter;
 uniform vec2  uVisorUv;
 uniform float uFly;
-uniform float uCenterT;
 uniform float uZoom;
+uniform float uInsideMix;
 uniform float uErupt;
 
 out vec4 outColor;
@@ -174,11 +174,11 @@ void main() {
   // Start with pure plain black (#000000) everywhere
   vec3 col = vec3(0.0);
 
-  float centerT = clamp(uCenterT, 0.0, 1.0);
   float zoomT = clamp(uZoom, 0.0, 1.0);
-  vec2 wc = uWorldCenter + uPointer * vec2(0.015, 0.010) * (1.0 - centerT);
+  float insideMix = clamp(uInsideMix, 0.0, 1.0);
+  vec2 wc = uWorldCenter + uPointer * vec2(0.015, 0.010) * (1.0 - zoomT);
   float flyScale = mix(1.22, 1.0, clamp(uFly, 0.0, 1.0));
-  float zoomMag = mix(1.0, 7.2, pow(zoomT, 1.65));
+  float zoomMag = mix(1.0, 6.8, pow(zoomT, 1.55));
   vec2 zoomedUv = wc + (uv - wc) / zoomMag;
   vec2 pW = ((uv - wc) * vec2(aspect, 1.0) * flyScale) / zoomMag;
   float rWorld = length(pW);
@@ -191,7 +191,7 @@ void main() {
   float kidRadY = aspect > 1.05 ? 0.54 : 0.42;
   float kidDist = length(vec2(dKid.x / kidRadX, dKid.y / kidRadY));
   float outerMask = smoothstep(0.62, 1.24, kidDist);
-  float universeMask = mix(outerMask, 1.0, smoothstep(0.08, 0.85, max(centerT, zoomT)));
+  float universeMask = mix(outerMask, 1.0, smoothstep(0.08, 0.75, zoomT));
 
   /* ================= 1. PROJECTION RAYS FROM KID'S SPECS -> VORTEX ================= */
   {
@@ -221,16 +221,16 @@ void main() {
 
       vec3 beamTint = mix(compSoft, mix(compPink, eventPeriw, 0.55), smoothstep(0.12, 0.95, tBeam));
       float beamLum = coneEdge * originMask * farFade * raysFine * raysCoarse * specPulse * nearSpecsBoost;
-      col += beamTint * beamLum * 0.50 * (1.0 - smoothstep(0.0, 0.70, max(centerT, zoomT)));
+      col += beamTint * beamLum * 0.50 * (1.0 - smoothstep(0.0, 0.48, zoomT));
     }
   }
 
   /* ================= 2. VAST 3D MULTIVERSE UNIVERSE OF EXCEL ================= */
   if (universeMask > 0.001) {
-    // Sweeping cosmic Milky Way rift stretching across the scene and zooming smoothly around wc
+    // Sweeping cosmic Milky Way rift zooming directly into fixed vortex spot wc
     vec2 drift1 = vec2(ct * 0.052, -ct * 0.022) * uCloudAnimate;
     vec2 drift2 = vec2(-ct * 0.034, ct * 0.026) * uCloudAnimate;
-    vec2 uP = (zoomedUv - vec2(aspect > 1.05 ? 0.30 : 0.50, 0.50)) * vec2(aspect, 1.0) * flyScale + uPointer * vec2(0.022, 0.014) * (1.0 - centerT);
+    vec2 uP = (zoomedUv - vec2(aspect > 1.05 ? 0.30 : 0.50, 0.50)) * vec2(aspect, 1.0) * flyScale + uPointer * vec2(0.022, 0.014) * (1.0 - zoomT);
 
     vec2 w1 = vec2(
       fbm3(uP * 2.2 + drift1 + vec2(1.4, 6.2)),
@@ -390,9 +390,25 @@ void main() {
 
     float totalOcc = clamp(p1.a + p2.a, 0.0, 1.0);
     uniCol = uniCol * (1.0 - totalOcc * 0.88) + (p1.rgb + p2.rgb) * 0.94;
-    float tunnelLum = 1.0 + sin(smoothstep(0.15, 0.85, zoomT) * 3.14159265) * 0.28;
-    float insideDim = mix(1.0, 0.44, smoothstep(0.58, 1.0, zoomT));
-    col += uniCol * universeMask * tunnelLum * insideDim;
+    float tunnelLum = 1.0 + sin(smoothstep(0.12, 0.88, zoomT) * 3.14159265) * 0.22;
+    col += uniCol * universeMask * tunnelLum;
+  }
+
+  /* ================= 3. LIVING SWIRLS BACKGROUND INSIDE EXCEL WORLD ================= */
+  if (insideMix > 0.001) {
+    vec2 bgP = (uv - vec2(0.5, 0.52)) * vec2(aspect, 1.0) + uPointer * vec2(0.018, 0.012);
+    float bgR = length(bgP);
+    float bgAng = atan(bgP.y, bgP.x);
+    float bgSwirlAng = bgAng + 3.1 * log(max(bgR, 0.05)) - ct * 0.48 * uCloudAnimate;
+    float bgArms = 0.5 + 0.5 * cos(bgSwirlAng * 2.0);
+    float bgFine = ridged(vec2(bgR * 4.2 - ct * 0.42 * uCloudAnimate, sin(bgSwirlAng) * 1.8));
+    float bgNeb = fbm(bgP * 1.9 + vec2(ct * 0.04, -ct * 0.03) * uCloudAnimate);
+    float bgRipples = pow(0.5 + 0.5 * cos(bgR * 18.0 - ct * 1.4 * uCloudAnimate), 2.0) * exp(-bgR * 1.45);
+    vec3 swirlHue = mix(compPink, eventBlue, clamp(0.5 + 0.45 * sin(bgAng * 0.5 + bgR * 1.5 - ct * 0.22), 0.0, 1.0));
+    vec3 insideSwirls = swirlHue * (0.16 + 0.52 * bgArms * exp(-bgR * 0.88) + 0.22 * bgFine * exp(-bgR * 0.72) + bgRipples * 0.24);
+    insideSwirls += mix(compSoft, eventPeriw, bgNeb) * smoothstep(0.28, 0.82, bgNeb) * 0.22;
+    insideSwirls *= 0.50;
+    col = mix(col, insideSwirls, insideMix);
   }
 
   col = vec3(1.0) - exp(-col * uExposure);
@@ -448,11 +464,11 @@ export default function Page() {
   const [layout, setLayout] = useState<SceneLayout>("desktop");
   const [activeSection, setActiveSection] = useState<SectionId>("home");
   const [worldState, setWorldState] = useState<
-    "erupting" | "centering" | "zooming" | "inside"
+    "erupting" | "zooming" | "inside"
   >("erupting");
 
   const sequenceRef = useRef<{
-    phase: "erupting" | "centering" | "zooming" | "inside";
+    phase: "erupting" | "zooming" | "inside";
     startAt: number;
   }>({
     phase: "erupting",
@@ -481,7 +497,7 @@ export default function Page() {
     setWorldState("erupting");
   };
 
-  // Continuous volcanic rumble & zoom audio across the 4s eruption + centering/zoom entry
+  // Continuous volcanic rumble & zoom audio across 4s rock eruption + direct fly-in zoom
   useEffect(() => {
     if (activeSection !== "home") {
       audioStopRef.current?.();
@@ -495,7 +511,7 @@ export default function Page() {
     const seqStart = performance.now();
     audioStopRef.current = startVolcanicSequenceAudio(
       () => performance.now() - seqStart,
-      7250,
+      6200,
     );
   }, [activeSection, worldState]);
 
@@ -506,7 +522,7 @@ export default function Page() {
     };
   }, []);
 
-  // Strictly automated 4s stone eruption -> smooth center glide -> portal zoom -> sections
+  // Strictly automated 4s stone eruption -> fly camera directly into vortex -> background swirls + sections
   useEffect(() => {
     if (activeSection !== "home") return;
 
@@ -522,15 +538,11 @@ export default function Page() {
     sequenceRef.current = { phase: worldState, startAt: performance.now() };
 
     if (worldState === "erupting") {
-      const id = window.setTimeout(() => setWorldState("centering"), 4000);
-      return () => window.clearTimeout(id);
-    }
-    if (worldState === "centering") {
-      const id = window.setTimeout(() => setWorldState("zooming"), 1500);
+      const id = window.setTimeout(() => setWorldState("zooming"), 4000);
       return () => window.clearTimeout(id);
     }
     if (worldState === "zooming") {
-      const id = window.setTimeout(() => setWorldState("inside"), 1750);
+      const id = window.setTimeout(() => setWorldState("inside"), 2200);
       return () => window.clearTimeout(id);
     }
   }, [activeSection, worldState]);
@@ -594,8 +606,8 @@ export default function Page() {
     const uWorldCenter = gl.getUniformLocation(prog, "uWorldCenter");
     const uVisorUv = gl.getUniformLocation(prog, "uVisorUv");
     const uFly = gl.getUniformLocation(prog, "uFly");
-    const uCenterT = gl.getUniformLocation(prog, "uCenterT");
     const uZoom = gl.getUniformLocation(prog, "uZoom");
+    const uInsideMix = gl.getUniformLocation(prog, "uInsideMix");
     const uErupt = gl.getUniformLocation(prog, "uErupt");
     const uExposure = gl.getUniformLocation(prog, "uExposure");
     gl.uniform1f(uExposure, CONFIG.exposure);
@@ -603,8 +615,8 @@ export default function Page() {
     gl.uniform2f(uWorldCenter, 0.32, 0.56);
     gl.uniform2f(uVisorUv, 0.80, 0.42);
     gl.uniform1f(uFly, 1);
-    gl.uniform1f(uCenterT, 0);
     gl.uniform1f(uZoom, 0);
+    gl.uniform1f(uInsideMix, 0);
     gl.uniform1f(uErupt, 0);
 
     let alive = true;
@@ -670,8 +682,8 @@ export default function Page() {
         cachedRestRef.current = { x: restCx, y: restCy };
       }
 
-      let centerT = 0;
       let zoomT = 0;
+      let insideMix = 0;
       let eruptVal = 0.42;
       let rocksSpawning = true;
       let rocksOpacity = 1;
@@ -679,34 +691,25 @@ export default function Page() {
       if (seq.phase === "erupting") {
         const eT = Math.min(1, Math.max(0, (now - seq.startAt) / 4000));
         eruptVal = 0.45 + 0.22 * Math.sin(elapsed * 2.8) + 0.28 * eT;
-      } else if (seq.phase === "centering") {
-        const t = Math.min(1, Math.max(0, (now - seq.startAt) / 1500));
-        centerT = quintic(t);
-        zoomT = t > 0.72 ? Math.pow((t - 0.72) / 0.28, 2) * 0.06 : 0;
-        eruptVal = 0.68 * (1 - 0.3 * t);
-        rocksSpawning = false;
-        rocksOpacity = 1 - quintic(t);
       } else if (seq.phase === "zooming") {
-        const t = Math.min(1, Math.max(0, (now - seq.startAt) / 1750));
-        centerT = 1;
-        const smoothZip =
-          t * t * (3 - 2 * t) * 0.35 + Math.pow(t, 2.25) * 0.65;
-        zoomT = 0.06 + 0.94 * smoothZip;
-        eruptVal = 0.52 * (1 - t * 0.75);
+        const t = Math.min(1, Math.max(0, (now - seq.startAt) / 2200));
+        zoomT = quintic(t);
+        insideMix = t > 0.56 ? quintic((t - 0.56) / 0.44) : 0;
+        eruptVal = 0.68 * (1 - 0.65 * t);
         rocksSpawning = false;
-        rocksOpacity = 0;
+        rocksOpacity = Math.max(0, 1 - quintic(Math.min(1, t / 0.45)));
       } else {
-        centerT = 1;
         zoomT = 1;
+        insideMix = 1;
         eruptVal = 0;
         rocksSpawning = false;
         rocksOpacity = 0;
       }
 
-      const restPt = cachedRestRef.current;
-      const worldCx = restPt.x + (0.5 - restPt.x) * centerT;
-      const worldCy = restPt.y + (0.5 - restPt.y) * centerT;
-      const ptrMul = 1 - centerT;
+      // World vortex remains anchored in its own position (camera flies straight toward it)
+      const worldCx = cachedRestRef.current.x;
+      const worldCy = cachedRestRef.current.y;
+      const ptrMul = 1 - zoomT;
 
       vortexOriginRef.current.nx =
         worldCx + smoothPointer.x * 0.015 * ptrMul;
@@ -742,8 +745,8 @@ export default function Page() {
       gl.uniform2f(uWorldCenter, worldCx, worldCy);
       gl.uniform2f(uVisorUv, visorX, visorY);
       gl.uniform1f(uFly, flyVal);
-      gl.uniform1f(uCenterT, centerT);
       gl.uniform1f(uZoom, zoomT);
+      gl.uniform1f(uInsideMix, insideMix);
       gl.uniform1f(uErupt, eruptVal);
       gl.uniform1f(uExposure, exposureVal);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -878,11 +881,7 @@ export default function Page() {
             }}
           />
           <VortexRocks
-            active={
-              activeSection === "home" &&
-              worldState !== "zooming" &&
-              worldState !== "inside"
-            }
+            active={activeSection === "home" && worldState !== "inside"}
             originRef={vortexOriginRef}
           />
         </div>
@@ -890,16 +889,14 @@ export default function Page() {
         {worldState !== "inside" && (
           <TelescopeExplorer
             active={activeSection === "home"}
-            entering={worldState === "centering" || worldState === "zooming"}
+            entering={worldState === "zooming"}
           />
         )}
         {activeSection === "home" && worldState !== "inside" && (
           <div
             ref={stageRef}
             className={`scene-stage pointer-events-none fixed transition-opacity duration-1000 ease-out ${
-              worldState === "centering" || worldState === "zooming"
-                ? "opacity-0"
-                : "opacity-100"
+              worldState === "zooming" ? "opacity-0" : "opacity-100"
             }`}
             data-layout={layout}
             style={{ zIndex: 10 }}

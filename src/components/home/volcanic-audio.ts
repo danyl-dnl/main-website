@@ -1,10 +1,10 @@
 /**
  * Automated Web Audio synthesizer for the 4-second volcanic stone eruption
- * seamlessly transitioning into the centering & portal zoom-in whoosh (~7.25s total).
+ * seamlessly transitioning into the fly-in portal zoom-in whoosh (~6.2s total).
  */
 export function startVolcanicSequenceAudio(
   getElapsedMs: () => number,
-  totalDurationMs = 7250,
+  totalDurationMs = 6200,
 ): () => void {
   if (typeof window === "undefined") return () => {};
   const AudioCtx =
@@ -81,8 +81,8 @@ export function startVolcanicSequenceAudio(
     if (offsetSec < 3.8) {
       filter.frequency.exponentialRampToValueAtTime(290, now + at(3.8));
     }
-    if (offsetSec < 5.5) {
-      filter.frequency.exponentialRampToValueAtTime(640, now + at(5.5));
+    if (offsetSec < 5.0) {
+      filter.frequency.exponentialRampToValueAtTime(660, now + at(5.0));
     }
     filter.frequency.exponentialRampToValueAtTime(115, now + remainingSec);
 
@@ -94,19 +94,19 @@ export function startVolcanicSequenceAudio(
     noiseGain.connect(masterGain);
     noiseSrc.start(now, offsetSec, remainingSec);
 
-    // Deep sub-bass portal resonance swelling smoothly during centering + zoom
+    // Deep sub-bass portal resonance swelling smoothly as camera flies into the vortex
     const osc = ctx.createOscillator();
     osc.type = "sine";
     osc.frequency.setValueAtTime(offsetSec < 4 ? 44 : 62, now);
-    if (offsetSec < 5.8) {
-      osc.frequency.exponentialRampToValueAtTime(76, now + at(5.8));
+    if (offsetSec < 5.1) {
+      osc.frequency.exponentialRampToValueAtTime(78, now + at(5.1));
     }
     osc.frequency.exponentialRampToValueAtTime(34, now + remainingSec);
 
     const oscGain = ctx.createGain();
     oscGain.gain.setValueAtTime(offsetSec < 3.4 ? 0.06 : 0.14, now);
-    if (offsetSec < 4.4) {
-      oscGain.gain.linearRampToValueAtTime(0.16, now + at(4.4));
+    if (offsetSec < 4.3) {
+      oscGain.gain.linearRampToValueAtTime(0.17, now + at(4.3));
     }
     oscGain.gain.exponentialRampToValueAtTime(0.001, now + remainingSec);
 
