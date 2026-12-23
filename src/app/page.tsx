@@ -259,7 +259,7 @@ void main() {
     uniCol += highlightCol * pow(max(wisp, 0.0), 2.4) * cosmicDensity * 0.28;
     uniCol += mix(compWhite, eventPeriw, 0.5) * smoothstep(0.55, 0.88, fineDust) * bandDiag * 0.16;
 
-    // Hero tilted Spiral Galaxy centered behind EXCEL
+    // Hero tilted Spiral & Concentric Rings centered directly beneath EXCEL
     vec2 tiltP = pW;
     float tiltAngle = 0.34 + uPointer.y * 0.08;
     vec2 galPlane = vec2(
@@ -271,8 +271,9 @@ void main() {
     float swirlAngle = galAng + 4.4 * log(max(galR, 0.04)) - ct * 0.24 * uCloudAnimate;
     float arms = 0.5 + 0.5 * cos(swirlAngle * 2.0);
     float fineArms = ridged(vec2(galR * 6.5 - ct * 0.15 * uCloudAnimate, sin(swirlAngle) * 2.0));
+    float ringRipples = pow(0.5 + 0.5 * cos(galR * 44.0 - ct * 1.4 * uCloudAnimate), 3.0) * exp(-galR * 4.6);
     float galFalloff = exp(-galR * galR / 0.13) * (0.28 + 0.72 * arms);
-    uniCol += mix(compPink, eventBlue, clamp(0.45 + pW.x * 1.1, 0.0, 1.0)) * (galFalloff * 0.46 + fineArms * exp(-galR * 3.8) * 0.24);
+    uniCol += mix(compPink, eventBlue, clamp(0.45 + pW.x * 1.1, 0.0, 1.0)) * (galFalloff * 0.48 + fineArms * exp(-galR * 3.8) * 0.24 + ringRipples * 0.32);
 
     // Distant second Spiral Galaxy in the upper-left deep universe
     vec2 g2Origin = vec2(aspect > 1.05 ? -0.42 : -0.32, 0.29) + uPointer * vec2(0.010, 0.007);
@@ -306,8 +307,8 @@ void main() {
     );
     vec4 p2 = render3DPlanet(
       uP,
-      vec2(aspect > 1.05 ? 0.22 : 0.34, 0.28) + uPointer * vec2(0.016, 0.010),
-      0.072,
+      vec2(aspect > 1.05 ? 0.30 : 0.36, 0.38) + uPointer * vec2(0.016, 0.010),
+      0.068,
       vec3(-0.72, 0.42, 0.60),
       compSoft,
       eventBlue,
@@ -316,8 +317,8 @@ void main() {
       false
     );
 
-    // Multiverse element replacing the upper-left small planet: glowing Quantum Rift Ring + Pulsar Star
-    vec2 riftOrigin = vec2(aspect > 1.05 ? -0.19 : -0.18, aspect > 1.05 ? 0.31 : -0.08) + uPointer * vec2(0.012, 0.008);
+    // Multiverse element placed below the ringed planet: glowing Quantum Rift Ring + Pulsar Star
+    vec2 riftOrigin = vec2(aspect > 1.05 ? -0.22 : -0.16, aspect > 1.05 ? -0.37 : -0.34) + uPointer * vec2(0.012, 0.008);
     vec2 riftDiff = uP - riftOrigin;
     float riftRot = -0.38 + sin(ct * 0.22) * 0.06 * uCloudAnimate;
     vec2 riftPlane = vec2(
@@ -353,6 +354,27 @@ void main() {
       float headGlow = exp(-dot(mRel, mRel) / 0.000045);
       vec3 meteorCol = mix(compWhite, mix(compSoft, eventPeriw, tailT), smoothstep(0.0, 0.45, tailT));
       uniCol += meteorCol * (tailMask * 1.15 + headGlow * 1.35) * mFade;
+    }
+
+    // Second diagonal falling meteor across the mid-upper sky on a staggered cycle
+    float m2Cycle = fract(ct * 0.21 * uCloudAnimate + 0.64);
+    vec2 m2Start = vec2(aspect > 1.05 ? 0.52 : 0.42, 0.46);
+    vec2 m2End   = vec2(aspect > 1.05 ? 0.14 : 0.04, 0.12);
+    vec2 m2Head  = mix(m2Start, m2End, m2Cycle);
+    vec2 m2Dir   = normalize(m2End - m2Start);
+    vec2 m2Ortho = vec2(-m2Dir.y, m2Dir.x);
+    vec2 m2Rel   = uP - m2Head;
+    float m2Along = dot(m2Rel, -m2Dir);
+    float m2Perp  = dot(m2Rel, m2Ortho);
+    float m2Fade  = sin(m2Cycle * 3.14159265);
+    float m2TailLen = 0.14;
+    if (m2Along > -0.015 && m2Along < m2TailLen) {
+      float tail2T = clamp(m2Along / m2TailLen, 0.0, 1.0);
+      float tail2W = mix(0.0034, 0.0004, tail2T);
+      float tail2Mask = exp(-pow(m2Perp / tail2W, 2.0)) * (1.0 - tail2T) * smoothstep(-0.008, 0.004, m2Along);
+      float head2Glow = exp(-dot(m2Rel, m2Rel) / 0.00004);
+      vec3 meteor2Col = mix(compWhite, mix(eventPeriw, compSoft, tail2T), smoothstep(0.0, 0.45, tail2T));
+      uniCol += meteor2Col * (tail2Mask * 1.1 + head2Glow * 1.25) * m2Fade;
     }
 
     float totalOcc = clamp(p1.a + p2.a, 0.0, 1.0);
@@ -781,34 +803,6 @@ export default function Page() {
             style={{ zIndex: 10 }}
           >
             <ExcelWordmark />
-
-            <div className="excel-explore-wrap pointer-events-auto">
-              <button
-                type="button"
-                onClick={enterExcelWorld}
-                className="group relative inline-flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border px-6 py-2.5 text-xs font-light tracking-[0.2em] text-[#ffdeee] uppercase transition-all duration-300 hover:scale-[1.04] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f24dcc] sm:px-7 sm:py-3 sm:text-sm"
-                style={{
-                  background:
-                    "linear-gradient(135deg, rgba(16, 8, 28, 0.82), rgba(10, 6, 20, 0.90)) padding-box, linear-gradient(110deg, rgba(242, 77, 204, 0.72), rgba(129, 140, 248, 0.75)) border-box",
-                  borderColor: "transparent",
-                  boxShadow:
-                    "0 0 28px rgba(242, 77, 204, 0.28), 0 0 42px rgba(99, 102, 241, 0.20), inset 0 1px 0 rgba(255, 222, 238, 0.20)",
-                  backdropFilter: "blur(14px)",
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-[#f24dcc] shadow-[0_0_10px_#f24dcc] transition-transform duration-300 group-hover:scale-125"
-                />
-                <span className="whitespace-nowrap">Explore Excel World</span>
-                <span
-                  aria-hidden="true"
-                  className="inline-block text-[#a5b4fc] transition-transform duration-300 group-hover:translate-x-1"
-                >
-                  &rarr;
-                </span>
-              </button>
-            </div>
           </div>
         )}
       </main>
