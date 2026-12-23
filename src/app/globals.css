@@ -636,8 +636,8 @@ input[type="search"]::-webkit-search-cancel-button {
 @keyframes world-inside-enter {
   from {
     opacity: 0;
-    transform: scale(0.94);
-    filter: blur(6px);
+    transform: scale(0.91);
+    filter: blur(5px);
   }
   to {
     opacity: 1;
@@ -647,7 +647,7 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 .world-inside-enter {
-  animation: world-inside-enter 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: world-inside-enter 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -815,6 +815,8 @@ input[type="search"]::-webkit-search-cancel-button {
     transform: translateY(-10px) rotate(14deg);
   }
 }
+
+
 
 .multiverse-galaxy-spin {
   transform-box: fill-box;
