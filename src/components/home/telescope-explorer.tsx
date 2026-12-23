@@ -1,30 +1,103 @@
 "use client";
 
-import { useState } from "react";
+import type { MutableRefObject } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
-import kidVrRobotRockImg from "@/app/assets/home/kid-vr-robot-rock.png";
+import rockRobotBaseImg from "@/app/assets/home/rock-robot-base.png";
+import kidPoseRightImg from "@/app/assets/home/kid-pose-right.png";
+import kidExplorerOnlyImg from "@/app/assets/home/kid-explorer-only.png";
+
+export type ExplorerGazePhase = "look-right" | "turning" | "discovered";
+
+const POSES = [
+  { id: "right", src: kidPoseRightImg, vx: 33.4, vy: 7.4, alt: "Explorer facing right" },
+  { id: "left", src: kidExplorerOnlyImg, vx: 40.2, vy: 7.6, alt: "Explorer facing left toward EXCEL" },
+] as const;
 
 /**
- * Grounded explorer perched on the dark bottom-right rock silhouette (#000000 side).
- * Uses `kid-vr-robot-rock.png` flipped horizontally to face left toward EXCEL,
- * exposing `data-visor-anchor` so the WebGL2 projection rays fire from his VR specs.
+ * Grounded explorer wearing a headlamp standing beside a small robot on the bottom-right outcrop.
+ * Rock and robot stay anchored while the child pivots cleanly in 3D perspective between strictly
+ * two directions: initial right-world gaze and final left-world gaze (synced at 60fps via `turnRef`).
  */
 export default function TelescopeExplorer({
   active,
+  phase = "discovered",
+  turnRef,
   entering = false,
 }: {
   active: boolean;
+  phase?: ExplorerGazePhase;
+  turnRef?: MutableRefObject<number>;
   entering?: boolean;
 }) {
-  const [pulseKey, setPulseKey] = useState(0);
-  const [hovered, setHovered] = useState(false);
+  const poseRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const visorRef = useRef<HTMLSpanElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!active) return;
+
+    let rafId = 0;
+    let alive = true;
+
+    const applyProgress = (rawT: number) => {
+      const t = Math.min(1, Math.max(0, rawT));
+
+      // Smooth raised-cosine cross-blend strictly between initial right pose (0) and final left pose (1)
+      const wRight = 0.5 * (1 + Math.cos(Math.PI * t));
+      const wLeft = 1 - wRight;
+      const weights = [wRight, wLeft];
+
+      // Subtle cohesive 3D pivot (keeping ~90% horizontal width so the silhouette never squashes flat)
+      // Outgoing right pose pivots inward (-26deg); incoming left pose settles smoothly (+26deg -> 0deg)
+      const angles = [-26 * t, 26 * (1 - t)];
+      const depthZ = -10 * Math.sin(t * Math.PI);
+      const weightDip = 1.4 * Math.sin(t * Math.PI);
+
+      for (let i = 0; i < POSES.length; i++) {
+        const el = poseRefs.current[i];
+        if (el) {
+          el.style.opacity = weights[i].toFixed(4);
+          el.style.transform = `translate3d(0, ${weightDip.toFixed(2)}px, ${depthZ.toFixed(2)}px) rotateY(${angles[i].toFixed(2)}deg)`;
+        }
+      }
+
+      const vx = POSES[0].vx * wRight + POSES[1].vx * wLeft;
+      const vy = POSES[0].vy * wRight + POSES[1].vy * wLeft;
+      if (visorRef.current) {
+        visorRef.current.style.left = `${vx.toFixed(2)}%`;
+        visorRef.current.style.top = `${vy.toFixed(2)}%`;
+      }
+      if (glowRef.current) {
+        glowRef.current.style.left = `${vx.toFixed(2)}%`;
+        glowRef.current.style.top = `${vy.toFixed(2)}%`;
+      }
+    };
+
+    const tick = () => {
+      if (!alive) return;
+      const fallbackT = phase === "look-right" ? 0 : 1;
+      applyProgress(turnRef ? turnRef.current : fallbackT);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    applyProgress(turnRef ? turnRef.current : phase === "look-right" ? 0 : 1);
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      alive = false;
+      cancelAnimationFrame(rafId);
+    };
+  }, [active, phase, turnRef]);
 
   if (!active) return null;
 
   return (
     <div
-      className={`pointer-events-none fixed -bottom-3 -right-3 z-[7] overflow-visible transition-all duration-700 ${
-        entering ? "scale-110 opacity-0" : "opacity-100"
+      className={`pointer-events-none fixed -bottom-3 -right-3 z-[7] overflow-visible transition-all duration-1000 ease-in ${
+        entering
+          ? "translate-x-[22%] translate-y-[10%] scale-125 opacity-0"
+          : "opacity-100"
       }`}
       style={{
         translate: "calc(var(--px, 0) * -12px) calc(var(--py, 0) * -7px)",
@@ -32,86 +105,82 @@ export default function TelescopeExplorer({
       }}
     >
       <div
-        className="relative translate-x-[18%] select-none sm:translate-x-[16%]"
+        className="relative translate-x-[6%] select-none sm:translate-x-[4%]"
         style={{
           aspectRatio: "1214 / 640",
           height: "clamp(240px, min(52svh, 70vw), 540px)",
           width: "auto",
         }}
       >
-        <div className="relative h-full w-full -scale-x-100">
-          {/* Exact DOM coordinate marker on the VR visor glass read by WebGL2 shader */}
+        <div
+          className="relative h-full w-full -scale-x-100"
+          style={{ perspective: "950px" }}
+        >
+          {/* 1. STATIC LAYER: Rocky outcrop & companion robot stay firmly planted */}
+          <div className="absolute inset-0">
+            <Image
+              src={rockRobotBaseImg}
+              alt="Rocky outcrop with small companion robot"
+              fill
+              priority
+              sizes="(max-width: 768px) 62vw, 38vw"
+              className="object-contain object-bottom"
+              style={{
+                filter:
+                  "contrast(1.06) brightness(0.95) drop-shadow(-8px -6px 24px rgba(168, 85, 247, 0.16))",
+              }}
+            />
+          </div>
+
+          {/* 2. TWO-DIRECTION 3D PIVOT STACK (Initial Right World -> Final Left EXCEL World) */}
+          {POSES.map((pose, idx) => (
+            <div
+              key={pose.id}
+              ref={(el) => {
+                poseRefs.current[idx] = el;
+              }}
+              className="absolute inset-0"
+              style={{
+                opacity: idx === (phase === "look-right" ? 0 : 1) ? 1 : 0,
+                transformOrigin: "36.1% 64%",
+                transformStyle: "preserve-3d",
+                willChange: "opacity, transform",
+                zIndex: 2,
+              }}
+            >
+              <Image
+                src={pose.src}
+                alt={pose.alt}
+                fill
+                priority
+                sizes="(max-width: 768px) 62vw, 38vw"
+                className="object-contain object-bottom"
+                style={{
+                  filter:
+                    "contrast(1.06) brightness(0.95) drop-shadow(-8px -6px 24px rgba(168, 85, 247, 0.16))",
+                }}
+              />
+            </div>
+          ))}
+
+          {/* Dynamic headlamp anchor & soft optical glow tracking the visor across both directions */}
           <span
+            ref={visorRef}
             data-visor-anchor="true"
             aria-hidden="true"
             className="pointer-events-none absolute h-px w-px"
-            style={{ left: "39.9%", top: "7.2%" }}
+            style={{ left: "33.4%", top: "7.4%", zIndex: 4 }}
           />
-
-          {/* Subtle optical flare right over the VR visor glass */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 1214 640"
-            className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
-            fill="none"
-            style={{ zIndex: 2 }}
-          >
-            <defs>
-              <radialGradient id="visor-lens-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-                <stop offset="28%" stopColor="#ff9cd8" stopOpacity="0.68" />
-                <stop offset="65%" stopColor="#818cf8" stopOpacity="0.26" />
-                <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-
-            <circle
-              cx="484"
-              cy="46"
-              r={hovered ? "34" : "24"}
-              fill="url(#visor-lens-glow)"
-              className="transition-all duration-300"
-            />
-
-            {pulseKey > 0 && (
-              <circle
-                key={pulseKey}
-                cx="484"
-                cy="46"
-                r="22"
-                stroke="#ff9cd8"
-                strokeWidth="2.4"
-                className="multiverse-planet-pulse"
-              />
-            )}
-          </svg>
-
-          {/* Grounded cutout illustration on pure-black background */}
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label="Flash projection beam from VR specs into EXCEL multiverse"
-            onClick={() => setPulseKey((k) => k + 1)}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            className="pointer-events-auto relative block h-full w-full cursor-pointer border-0 bg-transparent p-0 focus:outline-none"
-          >
-            <Image
-              src={kidVrRobotRockImg}
-              alt="Explorer standing on a rocky cliff on the right holding a companion robot and projecting the EXCEL multiverse from his VR specs"
-              priority
-              fill
-              sizes="(max-width: 768px) 130vw, 1020px"
-              className="object-contain object-bottom"
-            />
-          </button>
-
-          {/* Pure black bottom edge feather */}
           <div
+            ref={glowRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[6%]"
+            className="pointer-events-none absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full"
             style={{
-              background: "linear-gradient(to top, #000000 18%, rgba(0,0,0,0) 100%)",
+              left: "33.4%",
+              top: "7.4%",
+              background:
+                "radial-gradient(circle, rgba(255,255,255,0.72) 0%, rgba(255,222,238,0.36) 34%, rgba(129,140,248,0.14) 68%, transparent 100%)",
+              zIndex: 4,
             }}
           />
         </div>

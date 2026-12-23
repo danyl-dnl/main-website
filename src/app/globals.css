@@ -59,19 +59,11 @@ input[type="search"]::-webkit-search-cancel-button {
 .scene-wordmark {
   position: absolute;
   left: 32%;
-  top: 42%;
+  top: 44%;
   width: min(44vw, 590px);
   height: auto;
   transform: translate(-50%, -50%);
   overflow: visible;
-}
-
-.excel-explore-wrap {
-  position: absolute;
-  z-index: 25;
-  left: 32%;
-  top: 57.5%;
-  transform: translate(-50%, 0);
 }
 
 .scene-crystals-wide,
@@ -328,16 +320,10 @@ input[type="search"]::-webkit-search-cancel-button {
 
   .scene-wordmark {
     left: 50%;
-    top: 29%;
+    top: 32%;
     width: min(82vw, 480px);
     height: auto;
     transform: translate(-50%, -50%);
-  }
-
-  .excel-explore-wrap {
-    left: 50%;
-    top: 43%;
-    transform: translate(-50%, 0);
   }
 
   .scene-crystals-wide,
@@ -364,13 +350,8 @@ input[type="search"]::-webkit-search-cancel-button {
 @media (max-width: 767px) {
   .scene-wordmark {
     left: 50%;
-    top: 28%;
+    top: 31%;
     width: 88vw;
-  }
-
-  .excel-explore-wrap {
-    left: 50%;
-    top: 41%;
   }
 
   .compact-crystal-asset-wide {
@@ -655,8 +636,8 @@ input[type="search"]::-webkit-search-cancel-button {
 @keyframes world-inside-enter {
   from {
     opacity: 0;
-    transform: scale(0.94);
-    filter: blur(6px);
+    transform: scale(0.91);
+    filter: blur(5px);
   }
   to {
     opacity: 1;
@@ -666,7 +647,51 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 .world-inside-enter {
-  animation: world-inside-enter 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: world-inside-enter 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes excel-discover-emerge {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+    filter: blur(12px);
+    letter-spacing: 0.22em;
+  }
+  55% {
+    opacity: 0.92;
+    filter: blur(1.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+    letter-spacing: 0.12em;
+  }
+}
+
+.excel-discover-emerge {
+  animation: excel-discover-emerge 1850ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+@keyframes headlamp-sweep-flare {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  50% {
+    opacity: 0.62;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+.headlamp-sweep-flare {
+  animation: headlamp-sweep-flare 1800ms cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -683,7 +708,9 @@ input[type="search"]::-webkit-search-cancel-button {
   .multiverse-galaxy-spin,
   .multiverse-galaxy-spin-rev,
   .multiverse-asteroid-float,
-  .world-inside-enter {
+  .world-inside-enter,
+  .excel-discover-emerge,
+  .headlamp-sweep-flare {
     animation: none !important;
     transition: none !important;
   }
@@ -834,6 +861,8 @@ input[type="search"]::-webkit-search-cancel-button {
     transform: translateY(-10px) rotate(14deg);
   }
 }
+
+
 
 .multiverse-galaxy-spin {
   transform-box: fill-box;

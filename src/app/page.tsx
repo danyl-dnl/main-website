@@ -1,9 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Navbar, { type SectionId } from "../components/navbar";
-import ExcelWordmark from "./excel-wordmark";
-import TelescopeExplorer from "@/components/home/telescope-explorer";
+import TelescopeExplorer, {
+  type ExplorerGazePhase,
+} from "@/components/home/telescope-explorer";
 import ExcelWorldView from "@/components/home/excel-world-view";
+import VortexRocks, {
+  type VortexOriginState,
+} from "@/components/home/vortex-rocks";
+import { startVolcanicSequenceAudio } from "@/components/home/volcanic-audio";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
 import Competitions from "@/components/competitions/competitions";
 import Events from "@/components/events/events";
@@ -34,8 +39,12 @@ uniform vec2  uPointer;
 uniform vec2  uWorldCenter;
 uniform vec2  uVisorUv;
 uniform float uFly;
-uniform float uWarp;
-uniform vec3  uPulse;
+uniform float uSweepT;
+uniform float uBeamAng;
+uniform float uFlare;
+uniform float uZoom;
+uniform float uInsideMix;
+uniform float uErupt;
 
 out vec4 outColor;
 
@@ -170,66 +179,162 @@ void main() {
   // Start with pure plain black (#000000) everywhere
   vec3 col = vec3(0.0);
 
-  vec2 wc = uWorldCenter + uPointer * vec2(0.015, 0.010);
-  float flyScale = mix(1.22, 1.0, clamp(uFly, 0.0, 1.0)) * (1.0 - clamp(uWarp, 0.0, 1.0) * 0.44);
-  vec2 pW = (uv - wc) * vec2(aspect, 1.0) * flyScale;
-  float rWorld = length(pW);
+  float sweepT = clamp(uSweepT, 0.0, 1.0);
+  float beamAng = uBeamAng;
+  float flareAmp = clamp(uFlare, 0.0, 1.0);
+  float zoomT = clamp(uZoom, 0.0, 1.0);
+  float insideMix = clamp(uInsideMix, 0.0, 1.0);
+  vec2 wc = uWorldCenter + uPointer * vec2(0.015, 0.010) * (1.0 - zoomT);
+  float flyScale = mix(1.22, 1.0, clamp(uFly, 0.0, 1.0));
+  float zoomMag = mix(1.0, 6.8, pow(zoomT, 1.55));
+  vec2 zoomedUv = wc + (uv - wc) / zoomMag;
 
   // Panoramic universe across the left, upper, and top-right sky toward the navbar —
-  // carving out ONLY the bottom-right dark corner right behind the kid & rock
+  // carving out ONLY the bottom-right dark corner right behind the kid & robot
   vec2 kidCorner = vec2(clamp(uVisorUv.x + 0.04, 0.68, 0.96), clamp(uVisorUv.y - 0.14, 0.0, 0.44));
   vec2 dKid = (uv - kidCorner) * vec2(aspect, 1.0);
-  float kidRadX = aspect > 1.05 ? 0.66 : 0.72;
-  float kidRadY = aspect > 1.05 ? 0.54 : 0.42;
+  float kidRadX = aspect > 1.05 ? 0.64 : 0.70;
+  float kidRadY = aspect > 1.05 ? 0.50 : 0.40;
   float kidDist = length(vec2(dKid.x / kidRadX, dKid.y / kidRadY));
-  float outerMask = smoothstep(0.62, 1.24, kidDist);
-  float universeMask = mix(outerMask, 1.0, smoothstep(0.12, 0.88, clamp(uWarp, 0.0, 1.0)));
+  float outerMask = smoothstep(0.58, 1.20, kidDist);
+  float universeMask = mix(outerMask, 1.0, smoothstep(0.08, 0.75, zoomT));
 
-  /* ================= 1. PROJECTION RAYS FROM KID'S SPECS -> EXCEL WORDMARK ================= */
+  // Aspect-corrected ray vector from the child's headlamp glass
+  vec2 toFragAsp = (uv - uVisorUv) * vec2(aspect, 1.0);
+  float pxDist = length(toFragAsp);
+  float pxAng = atan(toFragAsp.y, toFragAsp.x);
+  if (pxAng < -0.55) pxAng += 6.2831853;
+
+  /* ================= 1. NATURAL VOLUMETRIC HEADLAMP BEAM (TWO-DIRECTION SWEEP) ================= */
+  float beamSpotlight = 0.0;
   {
-    vec2 axis = wc - uVisorUv;
-    vec2 axisAsp = axis * vec2(aspect, 1.0);
-    float beamLen = max(length(axisAsp), 0.001);
-    vec2 dir = axisAsp / beamLen;
+    // Sweep beam directly in one continuous arc from initial right-world gaze to final left EXCEL world
+    vec2 rightDir = normalize(vec2(1.0, 0.30));
+    vec2 wcRel = (wc - uVisorUv) * vec2(aspect, 1.0);
+    vec2 wcDir = normalize(wcRel);
+    float rightAng = atan(rightDir.y, rightDir.x);
+    float wcAng = atan(wcDir.y, wcDir.x);
+    if (wcAng < rightAng) wcAng += 6.2831853;
+    float curAng = mix(rightAng, wcAng, sweepT);
+    vec2 dir = vec2(cos(curAng), sin(curAng));
     vec2 ortho = vec2(-dir.y, dir.x);
 
-    vec2 toFrag = (uv - uVisorUv) * vec2(aspect, 1.0);
-    float along = dot(toFrag, dir);
-    float perp  = dot(toFrag, ortho);
+    float lateralVis = 1.0 - 0.30 * sin(sweepT * 3.14159265);
+    float leftLock = smoothstep(0.65, 1.0, sweepT);
 
-    if (along > -0.015 && along < beamLen * 1.38) {
-      float tBeam = clamp(along / beamLen, 0.0, 1.38);
-      // Narrow bright apex right at his specs fanning directly onto EXCEL
-      float halfW = mix(0.010, 0.34, clamp(tBeam, 0.0, 1.20));
+    float along = dot(toFragAsp, dir);
+    float perp  = dot(toFragAsp, ortho);
+    float beamLen = mix(0.44, max(length(wcRel), 0.45), leftLock);
+
+    if (along > -0.008 && along < beamLen * 1.45) {
+      float tBeam = clamp(along / beamLen, 0.0, 1.45);
+      float halfW = mix(0.018, mix(0.24, 0.34, sweepT), pow(tBeam, 0.88));
       float coneEdge = exp(-pow(perp / max(halfW, 0.001), 2.0));
-      float originMask = smoothstep(-0.008, 0.032, along);
-      float farFade = 1.0 - smoothstep(0.86, 1.34, tBeam);
+      float originMask = smoothstep(-0.004, 0.062, along);
+      float farFade = 1.0 - smoothstep(0.78, 1.38, tBeam);
 
-      // Smooth atmospheric optical light rays fanning softly from specs -> EXCEL
-      float fanCoord = perp / max(along + 0.04, 0.04);
-      float raysFine = 0.82 + 0.18 * sin(fanCoord * 28.0 + noise(vec2(fanCoord * 10.0, along * 1.4 - ct * 0.4)) * 2.0);
-      float raysCoarse = 0.62 + 0.38 * fbm3(vec2(fanCoord * 14.0, along * 2.6 - ct * 0.9));
-      float specPulse = 0.72 + 0.28 * pow(0.5 + 0.5 * sin(along * 12.0 - ct * 2.8), 2.0);
-      float nearSpecsBoost = 0.52 + 0.78 * exp(-along * 4.5);
+      // Soft organic atmospheric diffusion without harsh laser stripes
+      float fanCoord = perp / max(along + 0.06, 0.06);
+      float softMist = 0.72 + 0.28 * fbm3(vec2(fanCoord * 5.5, along * 1.8 - ct * 0.45));
+      float depthFalloff = exp(-along * 1.45) * (0.62 + 0.38 * exp(-along * 3.8));
+      float beamLum = coneEdge * originMask * farFade * softMist * depthFalloff * lateralVis;
+      beamSpotlight = coneEdge * originMask * farFade * lateralVis;
 
-      float clickSurge = 1.0;
-      if (uPulse.z >= 0.0 && uPulse.z < 1.2) {
-        float pulseFront = exp(-pow((tBeam - uPulse.z * 1.35) / 0.14, 2.0));
-        clickSurge += pulseFront * 1.65 * (1.0 - smoothstep(0.0, 1.2, uPulse.z));
-      }
-
-      vec3 beamTint = mix(compSoft, mix(compPink, eventPeriw, 0.55), smoothstep(0.12, 0.95, tBeam));
-      float beamLum = coneEdge * originMask * farFade * raysFine * raysCoarse * specPulse * nearSpecsBoost * clickSurge;
-      col += beamTint * beamLum * 0.50 * (1.0 - smoothstep(0.0, 0.65, clamp(uWarp, 0.0, 1.0)));
+      vec3 beamTint = mix(compWhite, mix(eventPeriw, compPink, 0.30 + 0.45 * sweepT), smoothstep(0.06, 0.78, tBeam));
+      col += beamTint * beamLum * 0.34 * (1.0 - smoothstep(0.0, 0.48, zoomT));
     }
   }
 
-  /* ================= 2. VAST 3D MULTIVERSE UNIVERSE OF EXCEL ================= */
-  if (universeMask > 0.001) {
-    // Sweeping cosmic Milky Way rift stretching diagonally from bottom-left across EXCEL to top-left/center
+  /* ================= 2A. MYSTERIOUS RIGHT-HAND COSMOS (ILLUMINATED INITIALLY BEFORE TURN) ================= */
+  float rightVisibility = 1.0 - smoothstep(0.14, 0.56, sweepT);
+  if (rightVisibility > 0.001) {
+    vec2 rP = (uv - vec2(aspect > 1.05 ? 0.86 : 0.82, 0.66)) * vec2(aspect, 1.0);
+    float rNeb = fbm(rP * 2.8 + vec2(ct * 0.032, -ct * 0.024) * uCloudAnimate);
+    float rWisp = ridged(rP * 4.0 - vec2(ct * 0.025, ct * 0.018) * uCloudAnimate);
+
+    // Wide right & upper-right illumination cone showing the full scene cleanly ahead of the child
+    float rightConeMask = exp(-pow((pxAng - 0.58) / 0.92, 2.0)) * smoothstep(0.26, 0.48, uv.y) * smoothstep(0.60, 0.76, uv.x);
+    float rightSpot = clamp(rightConeMask + beamSpotlight * 0.85, 0.0, 1.0);
+
+    vec3 rCol = mix(eventBlue, compPink, smoothstep(0.24, 0.82, rNeb) * 0.58) * smoothstep(0.18, 0.74, rNeb) * 0.66;
+    rCol += mix(eventPeriw, compSoft, rNeb) * pow(max(rWisp, 0.0), 2.1) * 0.32;
+
+    // 1. Complete 3D ringed exoplanet safely inside the right sky (zero edge clipping)
+    vec4 rOrb = render3DPlanet(
+      rP,
+      vec2(0.02, -0.02) + uPointer * vec2(0.012, 0.008),
+      0.044,
+      vec3(-0.75, -0.25, 0.62),
+      eventPeriw,
+      eventBlue,
+      compPink,
+      ct * 0.16 * uCloudAnimate,
+      true
+    );
+
+    // 2. Rose-pink companion moon hovering upper-right
+    vec4 rMoon = render3DPlanet(
+      rP,
+      vec2(-0.11, 0.14) + uPointer * vec2(0.009, 0.006),
+      0.024,
+      vec3(0.70, -0.30, 0.65),
+      compWhite,
+      compPink,
+      eventPeriw,
+      -ct * 0.24 * uCloudAnimate,
+      false
+    );
+
+    float rOcc = clamp(rOrb.a + rMoon.a, 0.0, 1.0);
+    rCol = rCol * (1.0 - rOcc * 0.88) + (rOrb.rgb + rMoon.rgb) * 0.96;
+
+    // 3. Blazing diagonal comet streaking across the right-hand sky
+    float rcCycle = fract(ct * 0.30 * uCloudAnimate + 0.22);
+    vec2 rcHead = mix(vec2(0.20, 0.24), vec2(-0.16, -0.04), rcCycle);
+    vec2 rcDir = normalize(vec2(-0.36, -0.28));
+    vec2 rcRel = rP - rcHead;
+    float rcAlong = dot(rcRel, -rcDir);
+    float rcPerp = dot(rcRel, vec2(-rcDir.y, rcDir.x));
+    float rcFade = sin(rcCycle * 3.14159265);
+    if (rcAlong > -0.01 && rcAlong < 0.15) {
+      float rct = rcAlong / 0.15;
+      float rcm = exp(-pow(rcPerp / mix(0.0034, 0.0004, rct), 2.0)) * (1.0 - rct) * smoothstep(-0.006, 0.004, rcAlong);
+      rCol += mix(compWhite, mix(compSoft, eventPeriw, rct), smoothstep(0.0, 0.5, rct)) * (rcm * 1.15 + exp(-dot(rcRel, rcRel) / 0.000038) * 1.3) * rcFade;
+    }
+
+    // 4. Crisp 4-point beacon star + sparkling right-side starfield
+    vec2 bRel = rP - vec2(-0.15, 0.02);
+    float bCore = exp(-dot(bRel, bRel) / 0.00012);
+    float bRays = exp(-abs(bRel.x) * 48.0) * exp(-abs(bRel.y) * 10.0)
+                + exp(-abs(bRel.y) * 48.0) * exp(-abs(bRel.x) * 10.0);
+    rCol += mix(compWhite, compSoft, 0.35) * (bCore * 1.05 + bRays * 0.42);
+
+    vec2 rStarCell = rP * 24.0;
+    vec2 rStarId = floor(rStarCell);
+    float rRnd = hash12(rStarId + 3.1);
+    if (rRnd > 0.80) {
+      vec2 rJit = vec2(hash12(rStarId + 9.2), hash12(rStarId + 21.4)) - 0.5;
+      float rD = length(fract(rStarCell) - 0.5 - rJit * 0.5);
+      float rTw = 0.65 + 0.35 * sin(ct * (2.0 + rRnd * 3.0) + rRnd * 18.0);
+      rCol += mix(compWhite, mix(compSoft, eventPeriw, fract(rRnd * 11.3)), 0.55) * exp(-rD * rD / 0.0024) * rTw * 0.92;
+    }
+
+    col += rCol * rightSpot * rightVisibility * 0.95;
+  }
+
+  /* ================= 2B. EXCEL UNIVERSE (VEILED IN DARKNESS UNTIL SWEPT BY HEADLAMP) ================= */
+  float trailReveal = smoothstep(beamAng + 0.18, beamAng - 0.48, pxAng);
+  float sweepGate = smoothstep(0.16, 0.36, sweepT);
+  float fullOpen = smoothstep(0.86, 1.0, sweepT);
+  float leftLight = clamp(max(trailReveal * sweepGate, fullOpen) + beamSpotlight * 0.42 * sweepGate, 0.0, 1.15);
+
+  if (universeMask > 0.001 && leftLight > 0.001) {
+    vec2 pW = ((uv - wc) * vec2(aspect, 1.0) * flyScale) / zoomMag;
+    float rWorld = length(pW);
+
     vec2 drift1 = vec2(ct * 0.052, -ct * 0.022) * uCloudAnimate;
     vec2 drift2 = vec2(-ct * 0.034, ct * 0.026) * uCloudAnimate;
-    vec2 uP = (uv - vec2(aspect > 1.05 ? 0.30 : 0.50, 0.50)) * vec2(aspect, 1.0) * flyScale + uPointer * vec2(0.022, 0.014);
+    vec2 uP = (zoomedUv - vec2(aspect > 1.05 ? 0.30 : 0.50, 0.50)) * vec2(aspect, 1.0) * flyScale + uPointer * vec2(0.022, 0.014) * (1.0 - zoomT);
 
     vec2 w1 = vec2(
       fbm3(uP * 2.2 + drift1 + vec2(1.4, 6.2)),
@@ -244,7 +349,7 @@ void main() {
     float wisp = ridged(uP * 3.8 + w2 * 1.95 - drift2);
     float fineDust = fbm3(uP * 6.5 + w2 * 1.3);
 
-    // Sweeping full-height cosmic cloud lanes across top-left, mid-left, bottom-left, and upper canopy
+    // Sweeping full-height cosmic cloud lanes across left & upper sky
     float bandDiag = exp(-pow((uP.y - uP.x * 0.52 + (w1.y) * 0.25) / 0.34, 2.0));
     float topCanopy = exp(-pow((uP.y - 0.34) / 0.28, 2.0));
     float lowLeftArm = exp(-pow((uP.y + 0.30) / 0.28, 2.0)) * smoothstep(0.25, -0.55, uP.x);
@@ -259,7 +364,20 @@ void main() {
     uniCol += highlightCol * pow(max(wisp, 0.0), 2.4) * cosmicDensity * 0.28;
     uniCol += mix(compWhite, eventPeriw, 0.5) * smoothstep(0.55, 0.88, fineDust) * bandDiag * 0.16;
 
-    // Hero tilted Spiral Galaxy centered behind EXCEL
+    // Crisp deep-space starfield
+    vec2 starCell = uP * 26.0;
+    vec2 starId = floor(starCell);
+    vec2 starF = fract(starCell) - 0.5;
+    float starRnd = hash12(starId);
+    if (starRnd > 0.86) {
+      vec2 starJit = vec2(hash12(starId + 11.3), hash12(starId + 27.9)) - 0.5;
+      float starD = length(starF - starJit * 0.58);
+      float tw = 0.65 + 0.35 * sin(ct * (1.8 + starRnd * 3.0) + starRnd * 24.0);
+      vec3 starTint = mix(compWhite, mix(compSoft, eventPeriw, fract(starRnd * 17.3)), 0.55);
+      uniCol += starTint * exp(-starD * starD / 0.0022) * tw * 0.88;
+    }
+
+    // Swirling volcanic vortex core at wc erupting rocks & magma noise before zooming in
     vec2 tiltP = pW;
     float tiltAngle = 0.34 + uPointer.y * 0.08;
     vec2 galPlane = vec2(
@@ -268,11 +386,23 @@ void main() {
     );
     float galR = length(galPlane);
     float galAng = atan(galPlane.y, galPlane.x);
-    float swirlAngle = galAng + 4.4 * log(max(galR, 0.04)) - ct * 0.24 * uCloudAnimate;
+    float eruptBoost = 1.0 + clamp(uErupt, 0.0, 1.0) * 1.45;
+    float spinRate = mix(0.95, 2.8, clamp(uErupt + zoomT * 0.5, 0.0, 1.0));
+    float swirlAngle = galAng + 4.4 * log(max(galR, 0.04)) - ct * spinRate * uCloudAnimate;
     float arms = 0.5 + 0.5 * cos(swirlAngle * 2.0);
-    float fineArms = ridged(vec2(galR * 6.5 - ct * 0.15 * uCloudAnimate, sin(swirlAngle) * 2.0));
+    float fineArms = ridged(vec2(galR * 6.5 - ct * (0.85 + clamp(uErupt, 0.0, 1.0) * 1.1) * uCloudAnimate, sin(swirlAngle) * 2.0));
+    float ringRipples = pow(0.5 + 0.5 * cos(galR * 44.0 - ct * 7.5 * uCloudAnimate), 3.0) * exp(-galR * 4.6);
     float galFalloff = exp(-galR * galR / 0.13) * (0.28 + 0.72 * arms);
-    uniCol += mix(compPink, eventBlue, clamp(0.45 + pW.x * 1.1, 0.0, 1.0)) * (galFalloff * 0.46 + fineArms * exp(-galR * 3.8) * 0.24);
+    uniCol += mix(compPink, eventBlue, clamp(0.45 + pW.x * 1.1, 0.0, 1.0)) * (galFalloff * 0.48 + fineArms * exp(-galR * 3.8) * 0.24 + ringRipples * 0.32) * eruptBoost;
+
+    // Turbulent volcanic magma tendrils & ash grain noise along swirling throat (hollow tunnel eye on zoom)
+    float throatEye = mix(0.28 + 0.72 * smoothstep(0.008, 0.042, galR), smoothstep(0.016, 0.105, galR), smoothstep(0.08, 0.72, zoomT));
+    float ventTurb = ridged(galPlane * 7.5 + vec2(ct * 1.4, -ct * 1.1) * uCloudAnimate);
+    float ventNoise = fbm3(galPlane * 12.0 - vec2(ct * 2.2, ct * 1.6) * uCloudAnimate);
+    float calderaGlow = exp(-galR * galR / (0.022 + clamp(uErupt, 0.0, 1.0) * 0.028)) * (0.45 + 0.55 * arms) * throatEye;
+    uniCol += mix(compPink, mix(eventPeriw, compWhite, 0.45), pow(ventTurb, 2.2)) * calderaGlow * (0.48 + 0.72 * ventNoise) * eruptBoost;
+    float noiseStrength = mix(0.01, 0.13, clamp(uErupt + zoomT * 0.65, 0.0, 1.0)) * (1.0 - smoothstep(0.75, 1.0, zoomT));
+    uniCol += mix(compSoft, eventPeriw, ventNoise) * (hash12(frag + floor(ct * 28.0)) - 0.5) * noiseStrength * exp(-galR * 1.9);
 
     // Distant second Spiral Galaxy in the upper-left deep universe
     vec2 g2Origin = vec2(aspect > 1.05 ? -0.42 : -0.32, 0.29) + uPointer * vec2(0.010, 0.007);
@@ -287,12 +417,12 @@ void main() {
     float g2Arms = 0.4 + 0.6 * cos(g2Swirl * 2.0);
     uniCol += mix(eventPeriw, compSoft, exp(-g2R * 5.0)) * exp(-g2R * g2R / 0.035) * g2Arms * 0.68;
 
-    // Subtle 3D orbital portal glow directly cradling the EXCEL wordmark (not isolating the rest of space)
+    // Subtle 3D orbital portal glow
     float rimD = (rWorld - 0.36) / 0.055;
     float portalGlow = exp(-rimD * rimD) * (0.35 + 0.65 * wisp);
     uniCol += mix(compSoft, eventPeriw, 0.5 + 0.5 * sin(galAng + ct * 0.35)) * portalGlow * 0.18;
 
-    // Two ray-shaded 3D planets (bottom-left ringed Saturn + upper-center striped sphere)
+    // Two ray-shaded 3D planets already in place
     vec4 p1 = render3DPlanet(
       uP,
       vec2(aspect > 1.05 ? -0.40 : -0.34, aspect > 1.05 ? -0.20 : 0.28) + uPointer * vec2(0.022, 0.014),
@@ -306,8 +436,8 @@ void main() {
     );
     vec4 p2 = render3DPlanet(
       uP,
-      vec2(aspect > 1.05 ? 0.22 : 0.34, 0.28) + uPointer * vec2(0.016, 0.010),
-      0.072,
+      vec2(aspect > 1.05 ? 0.30 : 0.36, 0.38) + uPointer * vec2(0.016, 0.010),
+      0.068,
       vec3(-0.72, 0.42, 0.60),
       compSoft,
       eventBlue,
@@ -316,8 +446,8 @@ void main() {
       false
     );
 
-    // Multiverse element replacing the upper-left small planet: glowing Quantum Rift Ring + Pulsar Star
-    vec2 riftOrigin = vec2(aspect > 1.05 ? -0.19 : -0.18, aspect > 1.05 ? 0.31 : -0.08) + uPointer * vec2(0.012, 0.008);
+    // Glowing Quantum Rift Ring + Pulsar Star below ringed planet
+    vec2 riftOrigin = vec2(aspect > 1.05 ? -0.22 : -0.16, aspect > 1.05 ? -0.37 : -0.34) + uPointer * vec2(0.012, 0.008);
     vec2 riftDiff = uP - riftOrigin;
     float riftRot = -0.38 + sin(ct * 0.22) * 0.06 * uCloudAnimate;
     vec2 riftPlane = vec2(
@@ -334,7 +464,7 @@ void main() {
     uniCol += mix(compSoft, eventPeriw, 0.5 + 0.5 * sin(riftAng + ct * 0.8)) * (riftRing * 0.92 + riftInner * 0.55);
     uniCol += compWhite * (pulsarCore * 0.95 + pulsarRays * 0.28);
 
-    // Blazing diagonal meteor streaking across the upper-left cosmos next to the spiral galaxy
+    // Blazing diagonal meteors
     float mCycle = fract(ct * 0.24 * uCloudAnimate + 0.18);
     vec2 mStart = vec2(aspect > 1.05 ? -0.10 : 0.02, 0.44);
     vec2 mEnd   = vec2(aspect > 1.05 ? -0.36 : -0.26, 0.14);
@@ -355,10 +485,46 @@ void main() {
       uniCol += meteorCol * (tailMask * 1.15 + headGlow * 1.35) * mFade;
     }
 
+    float m2Cycle = fract(ct * 0.21 * uCloudAnimate + 0.64);
+    vec2 m2Start = vec2(aspect > 1.05 ? 0.52 : 0.42, 0.46);
+    vec2 m2End   = vec2(aspect > 1.05 ? 0.14 : 0.04, 0.12);
+    vec2 m2Head  = mix(m2Start, m2End, m2Cycle);
+    vec2 m2Dir   = normalize(m2End - m2Start);
+    vec2 m2Ortho = vec2(-m2Dir.y, m2Dir.x);
+    vec2 m2Rel   = uP - m2Head;
+    float m2Along = dot(m2Rel, -m2Dir);
+    float m2Perp  = dot(m2Rel, m2Ortho);
+    float m2Fade  = sin(m2Cycle * 3.14159265);
+    float m2TailLen = 0.14;
+    if (m2Along > -0.015 && m2Along < m2TailLen) {
+      float tail2T = clamp(m2Along / m2TailLen, 0.0, 1.0);
+      float tail2W = mix(0.0034, 0.0004, tail2T);
+      float tail2Mask = exp(-pow(m2Perp / tail2W, 2.0)) * (1.0 - tail2T) * smoothstep(-0.008, 0.004, m2Along);
+      float head2Glow = exp(-dot(m2Rel, m2Rel) / 0.00004);
+      vec3 meteor2Col = mix(compWhite, mix(eventPeriw, compSoft, tail2T), smoothstep(0.0, 0.45, tail2T));
+      uniCol += meteor2Col * (tail2Mask * 1.1 + head2Glow * 1.25) * m2Fade;
+    }
+
     float totalOcc = clamp(p1.a + p2.a, 0.0, 1.0);
     uniCol = uniCol * (1.0 - totalOcc * 0.88) + (p1.rgb + p2.rgb) * 0.94;
-    float insideDim = mix(1.0, 0.52, smoothstep(0.35, 1.0, clamp(uWarp, 0.0, 1.0)));
-    col += uniCol * universeMask * insideDim;
+    col += uniCol * universeMask * leftLight;
+  }
+
+  /* ================= 3. LIVING SWIRLS BACKGROUND INSIDE EXCEL WORLD ================= */
+  if (insideMix > 0.001) {
+    vec2 bgP = (uv - vec2(0.5, 0.52)) * vec2(aspect, 1.0) + uPointer * vec2(0.018, 0.012);
+    float bgR = length(bgP);
+    float bgAng = atan(bgP.y, bgP.x);
+    float bgSwirlAng = bgAng + 3.1 * log(max(bgR, 0.05)) - ct * 0.48 * uCloudAnimate;
+    float bgArms = 0.5 + 0.5 * cos(bgSwirlAng * 2.0);
+    float bgFine = ridged(vec2(bgR * 4.2 - ct * 0.42 * uCloudAnimate, sin(bgSwirlAng) * 1.8));
+    float bgNeb = fbm(bgP * 1.9 + vec2(ct * 0.04, -ct * 0.03) * uCloudAnimate);
+    float bgRipples = pow(0.5 + 0.5 * cos(bgR * 18.0 - ct * 1.4 * uCloudAnimate), 2.0) * exp(-bgR * 1.45);
+    vec3 swirlHue = mix(compPink, eventBlue, clamp(0.5 + 0.45 * sin(bgAng * 0.5 + bgR * 1.5 - ct * 0.22), 0.0, 1.0));
+    vec3 insideSwirls = swirlHue * (0.16 + 0.52 * bgArms * exp(-bgR * 0.88) + 0.22 * bgFine * exp(-bgR * 0.72) + bgRipples * 0.24);
+    insideSwirls += mix(compSoft, eventPeriw, bgNeb) * smoothstep(0.28, 0.82, bgNeb) * 0.22;
+    insideSwirls *= 0.50;
+    col = mix(col, insideSwirls, insideMix);
   }
 
   col = vec3(1.0) - exp(-col * uExposure);
@@ -413,56 +579,98 @@ export default function Page() {
   const resumeLoopRef = useRef<(() => void) | null>(null);
   const [layout, setLayout] = useState<SceneLayout>("desktop");
   const [activeSection, setActiveSection] = useState<SectionId>("home");
-  const [worldState, setWorldState] = useState<"outside" | "entering" | "inside">("outside");
-  const warpTargetRef = useRef(0);
-  const warpCurrentRef = useRef(0);
-  const enterTimerRef = useRef<number | null>(null);
+  const [worldState, setWorldState] = useState<
+    "look-right" | "turning" | "erupting" | "zooming" | "inside"
+  >("look-right");
+
+  const sequenceRef = useRef<{
+    phase: "look-right" | "turning" | "erupting" | "zooming" | "inside";
+    startAt: number;
+  }>({
+    phase: "look-right",
+    startAt: 0,
+  });
+  const cachedRestRef = useRef<{ x: number; y: number }>({ x: 0.32, y: 0.56 });
+  const audioStopRef = useRef<(() => void) | null>(null);
+  const turnProgressRef = useRef(0);
+  const vortexOriginRef = useRef<VortexOriginState>({
+    nx: 0.32,
+    ny: 0.44,
+    spawning: false,
+    opacity: 0,
+  });
 
   const navigateTo = (section: SectionId) => {
-    if (section === "home" && enterTimerRef.current !== null) {
-      window.clearTimeout(enterTimerRef.current);
-      enterTimerRef.current = null;
-    }
     if (section === "home") {
-      setWorldState("outside");
-      warpTargetRef.current = 0;
+      sequenceRef.current = { phase: "look-right", startAt: performance.now() };
+      setWorldState("look-right");
     }
     setActiveSection(section);
     window.history.replaceState(null, "", `#${section}`);
   };
 
-  const enterExcelWorld = () => {
-    if (worldState !== "outside") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      warpTargetRef.current = 1;
-      warpCurrentRef.current = 1;
-      setWorldState("inside");
-      return;
-    }
-    setWorldState("entering");
-    warpTargetRef.current = 1;
-    enterTimerRef.current = window.setTimeout(() => {
-      setWorldState("inside");
-      enterTimerRef.current = null;
-    }, 850);
+  const replayDiscovery = () => {
+    sequenceRef.current = { phase: "look-right", startAt: performance.now() };
+    setWorldState("look-right");
   };
 
-  const exitExcelWorld = () => {
-    if (enterTimerRef.current !== null) {
-      window.clearTimeout(enterTimerRef.current);
-      enterTimerRef.current = null;
+  // Continuous volcanic rumble & zoom audio starting as illuminated swirl erupts rocks
+  useEffect(() => {
+    if (activeSection !== "home") {
+      audioStopRef.current?.();
+      audioStopRef.current = null;
+      return;
     }
-    warpTargetRef.current = 0;
-    setWorldState("outside");
-  };
+    if (worldState !== "erupting") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    audioStopRef.current?.();
+    const seqStart = performance.now();
+    audioStopRef.current = startVolcanicSequenceAudio(
+      () => performance.now() - seqStart,
+      6200,
+    );
+  }, [activeSection, worldState]);
 
   useEffect(() => {
     return () => {
-      if (enterTimerRef.current !== null) {
-        window.clearTimeout(enterTimerRef.current);
-      }
+      audioStopRef.current?.();
+      audioStopRef.current = null;
     };
   }, []);
+
+  // Sequence: Look right -> Turn left & sweep beam -> Erupt rocks from illuminated swirl (4s) -> Zoom inside -> Sections
+  useEffect(() => {
+    if (activeSection !== "home") return;
+
+    if (
+      worldState !== "inside" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      sequenceRef.current = { phase: "inside", startAt: performance.now() };
+      const tId = window.setTimeout(() => setWorldState("inside"), 0);
+      return () => window.clearTimeout(tId);
+    }
+
+    sequenceRef.current = { phase: worldState, startAt: performance.now() };
+
+    if (worldState === "look-right") {
+      const id = window.setTimeout(() => setWorldState("turning"), 2100);
+      return () => window.clearTimeout(id);
+    }
+    if (worldState === "turning") {
+      const id = window.setTimeout(() => setWorldState("erupting"), 3650);
+      return () => window.clearTimeout(id);
+    }
+    if (worldState === "erupting") {
+      const id = window.setTimeout(() => setWorldState("zooming"), 4000);
+      return () => window.clearTimeout(id);
+    }
+    if (worldState === "zooming") {
+      const id = window.setTimeout(() => setWorldState("inside"), 2200);
+      return () => window.clearTimeout(id);
+    }
+  }, [activeSection, worldState]);
 
   useEffect(() => {
     const syncFromHash = () => {
@@ -523,16 +731,24 @@ export default function Page() {
     const uWorldCenter = gl.getUniformLocation(prog, "uWorldCenter");
     const uVisorUv = gl.getUniformLocation(prog, "uVisorUv");
     const uFly = gl.getUniformLocation(prog, "uFly");
-    const uWarp = gl.getUniformLocation(prog, "uWarp");
-    const uPulse = gl.getUniformLocation(prog, "uPulse");
+    const uSweepT = gl.getUniformLocation(prog, "uSweepT");
+    const uBeamAng = gl.getUniformLocation(prog, "uBeamAng");
+    const uFlare = gl.getUniformLocation(prog, "uFlare");
+    const uZoom = gl.getUniformLocation(prog, "uZoom");
+    const uInsideMix = gl.getUniformLocation(prog, "uInsideMix");
+    const uErupt = gl.getUniformLocation(prog, "uErupt");
     const uExposure = gl.getUniformLocation(prog, "uExposure");
     gl.uniform1f(uExposure, CONFIG.exposure);
     gl.uniform2f(uPointer, 0, 0);
-    gl.uniform2f(uWorldCenter, 0.34, 0.54);
-    gl.uniform2f(uVisorUv, 0.80, 0.42);
+    gl.uniform2f(uWorldCenter, 0.32, 0.56);
+    gl.uniform2f(uVisorUv, 0.88, 0.46);
     gl.uniform1f(uFly, 1);
-    gl.uniform1f(uWarp, 0);
-    gl.uniform3f(uPulse, 0.5, 0.2, -1.0);
+    gl.uniform1f(uSweepT, 0);
+    gl.uniform1f(uBeamAng, 0.32);
+    gl.uniform1f(uFlare, 0);
+    gl.uniform1f(uZoom, 0);
+    gl.uniform1f(uInsideMix, 0);
+    gl.uniform1f(uErupt, 0);
 
     let alive = true;
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -546,7 +762,6 @@ export default function Page() {
     let lastSmallFrame = 0;
     const targetPointer = { x: 0, y: 0, active: false };
     const smoothPointer = { x: 0, y: 0 };
-    const pulseState = { x: 0.5, y: 0.2, start: -9999 };
     const start = performance.now();
     const draw = (now = performance.now()) => {
       const elapsed = (now - start) * 0.001;
@@ -577,18 +792,77 @@ export default function Page() {
       const vw = Math.max(window.innerWidth, 1);
       const vh = Math.max(window.innerHeight, 1);
 
-      let worldCx = vw >= 1024 ? 0.33 : 0.50;
-      let worldCy = vw >= 1024 ? 0.57 : 0.71;
-      const wordmarkEl = stageEl?.querySelector<HTMLElement>(".scene-wordmark");
-      if (wordmarkEl) {
-        const r = wordmarkEl.getBoundingClientRect();
-        if (r.width > 10) {
-          worldCx = (r.left + r.width * 0.5) / vw;
-          worldCy = 1 - (r.top + r.height * 0.5) / vh;
+      const seq = sequenceRef.current;
+      if (seq.startAt === 0) seq.startAt = now;
+
+      let restCx = vw >= 1024 ? 0.32 : 0.50;
+      let restCy = vw >= 1024 ? 0.56 : 0.68;
+      if (stageEl) {
+        const sr = stageEl.getBoundingClientRect();
+        if (sr.width > 10 && sr.height > 10) {
+          const lx = vw >= 1024 ? 0.32 : 0.50;
+          const ty = vw >= 1024 ? 0.44 : vw >= 768 ? 0.32 : 0.31;
+          restCx = (sr.left + sr.width * lx) / vw;
+          restCy = 1 - (sr.top + sr.height * ty) / vh;
         }
       }
+      cachedRestRef.current = { x: restCx, y: restCy };
 
-      let visorX = 0.80;
+      const quintic = (t: number) =>
+        t * t * t * (t * (t * 6 - 15) + 10);
+
+      let sweepT = 0;
+      let flareVal = 0;
+      let zoomT = 0;
+      let insideMix = 0;
+      let eruptVal = 0;
+      let rocksSpawning = false;
+      let rocksOpacity = 0;
+
+      if (seq.phase === "look-right") {
+        sweepT = 0;
+      } else if (seq.phase === "turning") {
+        const t = Math.min(1, Math.max(0, (now - seq.startAt) / 3600));
+        // Slow unhurried sine ease matching 3600ms .kid-turn-* animation
+        sweepT = 0.5 - 0.5 * Math.cos(Math.PI * t);
+        flareVal = Math.pow(Math.sin(t * Math.PI), 4.0) * 0.72;
+        eruptVal = sweepT > 0.72 ? ((sweepT - 0.72) / 0.28) * 0.35 : 0;
+      } else if (seq.phase === "erupting") {
+        sweepT = 1;
+        const eT = Math.min(1, Math.max(0, (now - seq.startAt) / 4000));
+        eruptVal = 0.45 + 0.22 * Math.sin(elapsed * 2.8) + 0.28 * eT;
+        rocksSpawning = true;
+        rocksOpacity = 1;
+      } else if (seq.phase === "zooming") {
+        sweepT = 1;
+        const t = Math.min(1, Math.max(0, (now - seq.startAt) / 2200));
+        zoomT = quintic(t);
+        insideMix = t > 0.56 ? quintic((t - 0.56) / 0.44) : 0;
+        eruptVal = 0.68 * (1 - 0.65 * t);
+        rocksSpawning = false;
+        rocksOpacity = Math.max(0, 1 - quintic(Math.min(1, t / 0.45)));
+      } else {
+        sweepT = 1;
+        zoomT = 1;
+        insideMix = 1;
+        eruptVal = 0;
+      }
+
+      // Sweep illumination arc smoothly across the sky in sync with 3D turnaround
+      turnProgressRef.current = sweepT;
+      const beamAng = 0.32 + (4.18 - 0.32) * sweepT;
+      const worldCx = cachedRestRef.current.x;
+      const worldCy = cachedRestRef.current.y;
+      const ptrMul = 1 - zoomT;
+
+      vortexOriginRef.current.nx =
+        worldCx + smoothPointer.x * 0.015 * ptrMul;
+      vortexOriginRef.current.ny =
+        1 - (worldCy + smoothPointer.y * 0.01 * ptrMul);
+      vortexOriginRef.current.spawning = rocksSpawning;
+      vortexOriginRef.current.opacity = rocksOpacity;
+
+      let visorX = 0.88;
       let visorY = 0.42;
       const visorEl = mainEl?.querySelector<HTMLElement>("[data-visor-anchor='true']");
       if (visorEl) {
@@ -608,10 +882,6 @@ export default function Page() {
         exposureVal = CONFIG.exposure * (0.55 + 0.45 * flyVal + surge);
       }
 
-      warpCurrentRef.current += (warpTargetRef.current - warpCurrentRef.current) * 0.085;
-
-      const pulseAge = pulseState.start > 0 ? (now - pulseState.start) * 0.001 : -1.0;
-
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uCloudMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudAnimate, reducedMotion ? 0.0 : 1.0);
@@ -619,8 +889,12 @@ export default function Page() {
       gl.uniform2f(uWorldCenter, worldCx, worldCy);
       gl.uniform2f(uVisorUv, visorX, visorY);
       gl.uniform1f(uFly, flyVal);
-      gl.uniform1f(uWarp, warpCurrentRef.current);
-      gl.uniform3f(uPulse, pulseState.x, pulseState.y, pulseAge >= 0 && pulseAge < 1.25 ? pulseAge : -1.0);
+      gl.uniform1f(uSweepT, sweepT);
+      gl.uniform1f(uBeamAng, beamAng);
+      gl.uniform1f(uFlare, flareVal);
+      gl.uniform1f(uZoom, zoomT);
+      gl.uniform1f(uInsideMix, insideMix);
+      gl.uniform1f(uErupt, eruptVal);
       gl.uniform1f(uExposure, exposureVal);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
@@ -658,17 +932,8 @@ export default function Page() {
     const onPointerLeave = () => {
       targetPointer.active = false;
     };
-    const onPointerDown = (event: PointerEvent) => {
-      if (!isHomeActiveRef.current || reducedMotion) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("a, nav, [role='dialog']")) return;
-      pulseState.x = Math.max(0, Math.min(1, event.clientX / Math.max(window.innerWidth, 1)));
-      pulseState.y = Math.max(0, Math.min(1, 1 - event.clientY / Math.max(window.innerHeight, 1)));
-      pulseState.start = performance.now();
-    };
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerleave", onPointerLeave);
-    window.addEventListener("pointerdown", onPointerDown, { passive: true });
 
     const onMotionChange = (ev: MediaQueryListEvent) => {
       reducedMotion = forceFrozenFrame || ev.matches;
@@ -727,7 +992,6 @@ export default function Page() {
       window.removeEventListener("orientationchange", onResize);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerleave", onPointerLeave);
-      window.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       resumeLoopRef.current = null;
       gl.deleteBuffer(buf);
@@ -735,6 +999,13 @@ export default function Page() {
       gl.deleteProgram(prog);
     };
   }, []);
+
+  const explorerPhase: ExplorerGazePhase =
+    worldState === "look-right"
+      ? "look-right"
+      : worldState === "turning"
+        ? "turning"
+        : "discovered";
 
   return (
     <>
@@ -763,74 +1034,44 @@ export default function Page() {
               display: "block",
             }}
           />
+          <VortexRocks
+            active={
+              activeSection === "home" &&
+              (worldState === "erupting" || worldState === "zooming")
+            }
+            originRef={vortexOriginRef}
+          />
         </div>
-      
+
         {worldState !== "inside" && (
           <TelescopeExplorer
             active={activeSection === "home"}
-            entering={worldState === "entering"}
+            phase={explorerPhase}
+            turnRef={turnProgressRef}
+            entering={worldState === "zooming"}
           />
         )}
         {activeSection === "home" && worldState !== "inside" && (
           <div
             ref={stageRef}
-            className={`scene-stage pointer-events-none fixed transition-opacity duration-700 ${
-              worldState === "entering" ? "opacity-0 blur-sm" : "opacity-100"
+            className={`scene-stage pointer-events-none fixed transition-opacity duration-1000 ease-out ${
+              worldState === "zooming" ? "opacity-0" : "opacity-100"
             }`}
             data-layout={layout}
             style={{ zIndex: 10 }}
           >
-            <ExcelWordmark />
-
-            <div className="excel-explore-wrap pointer-events-auto">
-              <button
-                type="button"
-                onClick={enterExcelWorld}
-                className="group relative inline-flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border px-6 py-2.5 text-xs font-light tracking-[0.2em] text-[#ffdeee] uppercase transition-all duration-300 hover:scale-[1.04] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f24dcc] sm:px-7 sm:py-3 sm:text-sm"
-                style={{
-                  background:
-                    "linear-gradient(135deg, rgba(16, 8, 28, 0.82), rgba(10, 6, 20, 0.90)) padding-box, linear-gradient(110deg, rgba(242, 77, 204, 0.72), rgba(129, 140, 248, 0.75)) border-box",
-                  borderColor: "transparent",
-                  boxShadow:
-                    "0 0 28px rgba(242, 77, 204, 0.28), 0 0 42px rgba(99, 102, 241, 0.20), inset 0 1px 0 rgba(255, 222, 238, 0.20)",
-                  backdropFilter: "blur(14px)",
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full bg-[#f24dcc] shadow-[0_0_10px_#f24dcc] transition-transform duration-300 group-hover:scale-125"
-                />
-                <span className="whitespace-nowrap">Explore Excel World</span>
-                <span
-                  aria-hidden="true"
-                  className="inline-block text-[#a5b4fc] transition-transform duration-300 group-hover:translate-x-1"
-                >
-                  &rarr;
-                </span>
-              </button>
-            </div>
+            {/* Non-interactive anchor aligned to the swirling vortex center */}
+            <div
+              data-vortex-anchor="true"
+              aria-hidden="true"
+              className="scene-wordmark pointer-events-none"
+            />
           </div>
         )}
       </main>
 
-      {/* VR Specs POV Entry Lens Frame during dive animation */}
-      {activeSection === "home" && worldState === "entering" && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-30 flex items-center justify-center"
-        >
-          <div
-            className="h-[92svh] w-[94vw] rounded-[42px] border border-[#f24dcc]/40 transition-all duration-700"
-            style={{
-              boxShadow:
-                "inset 0 0 90px rgba(242, 77, 204, 0.26), inset 0 0 140px rgba(99, 102, 241, 0.24)",
-            }}
-          />
-        </div>
-      )}
-
       {activeSection === "home" && worldState === "inside" && (
-        <ExcelWorldView onExit={exitExcelWorld} onNavigate={navigateTo} />
+        <ExcelWorldView onExit={replayDiscovery} onNavigate={navigateTo} />
       )}
 
       <Navbar

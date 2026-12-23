@@ -184,7 +184,7 @@ export default function ExcelWorldView({
       className="world-inside-enter fixed inset-0 z-20 h-[100svh] overflow-y-auto overflow-x-hidden scroll-smooth"
       style={{
         background:
-          "radial-gradient(ellipse 80% 45% at 50% 0%, rgba(242, 77, 204, 0.08), rgba(99, 102, 241, 0.05) 45%, rgba(0, 0, 0, 0.72) 100%)",
+          "radial-gradient(ellipse 80% 45% at 50% 0%, rgba(242, 77, 204, 0.08), rgba(99, 102, 241, 0.06) 45%, rgba(0, 0, 0, 0.34) 100%)",
       }}
     >
       {/* Subtle VR Visor Top-Left Return Pill & Sector HUD */}
@@ -194,8 +194,8 @@ export default function ExcelWorldView({
           onClick={onExit}
           className="pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-black/65 px-4 py-2 text-[11px] font-light uppercase tracking-[0.2em] text-[#ffdeee] backdrop-blur-md transition hover:border-[#f24dcc]/60 hover:bg-black/85 hover:text-white"
         >
-          <span aria-hidden="true">&larr;</span>
-          <span>Exit Visor</span>
+          <span aria-hidden="true">&#8635;</span>
+          <span>Replay Portal</span>
         </button>
         <span className="hidden items-center gap-2 rounded-full border border-white/10 bg-black/50 px-3.5 py-2 text-[10px] font-light uppercase tracking-[0.24em] text-[#a5b4fc]/80 backdrop-blur-md md:inline-flex">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#f24dcc]" />
