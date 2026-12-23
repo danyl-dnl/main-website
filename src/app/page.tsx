@@ -37,6 +37,7 @@ uniform vec2  uPointer;
 uniform vec2  uWorldCenter;
 uniform vec2  uVisorUv;
 uniform float uFly;
+uniform float uPanT;
 uniform float uZoom;
 uniform float uInsideMix;
 uniform float uErupt;
@@ -174,14 +175,13 @@ void main() {
   // Start with pure plain black (#000000) everywhere
   vec3 col = vec3(0.0);
 
+  float panT = clamp(uPanT, 0.0, 1.0);
   float zoomT = clamp(uZoom, 0.0, 1.0);
   float insideMix = clamp(uInsideMix, 0.0, 1.0);
   vec2 wc = uWorldCenter + uPointer * vec2(0.015, 0.010) * (1.0 - zoomT);
   float flyScale = mix(1.22, 1.0, clamp(uFly, 0.0, 1.0));
   float zoomMag = mix(1.0, 6.8, pow(zoomT, 1.55));
   vec2 zoomedUv = wc + (uv - wc) / zoomMag;
-  vec2 pW = ((uv - wc) * vec2(aspect, 1.0) * flyScale) / zoomMag;
-  float rWorld = length(pW);
 
   // Panoramic universe across the left, upper, and top-right sky toward the navbar —
   // carving out ONLY the bottom-right dark corner right behind the kid & rock
@@ -193,9 +193,13 @@ void main() {
   float outerMask = smoothstep(0.62, 1.24, kidDist);
   float universeMask = mix(outerMask, 1.0, smoothstep(0.08, 0.75, zoomT));
 
-  /* ================= 1. PROJECTION RAYS FROM KID'S SPECS -> VORTEX ================= */
+  /* ================= 1. PROJECTION RAYS FROM KID'S SPECS (LOOKING UP AT WORLD 1 -> LEVEL CENTER AT WORLD 2) ================= */
   {
-    vec2 axis = wc - uVisorUv;
+    vec2 w1Aim = wc + vec2(-0.02, 0.22);
+    vec2 w2Arrive = wc + vec2(0.22 * sin(panT * 3.14159265), 0.02 * sin(panT * 3.14159265));
+    vec2 beamTarget = mix(w1Aim, w2Arrive, smoothstep(0.0, 0.84, panT));
+
+    vec2 axis = beamTarget - uVisorUv;
     vec2 axisAsp = axis * vec2(aspect, 1.0);
     float beamLen = max(length(axisAsp), 0.001);
     vec2 dir = axisAsp / beamLen;
@@ -207,8 +211,7 @@ void main() {
 
     if (along > -0.015 && along < beamLen * 1.38) {
       float tBeam = clamp(along / beamLen, 0.0, 1.38);
-      // Narrow bright apex right at his specs fanning directly onto the portal
-      float halfW = mix(0.010, 0.34, clamp(tBeam, 0.0, 1.20));
+      float halfW = mix(0.010, mix(0.30, 0.34, panT), clamp(tBeam, 0.0, 1.20));
       float coneEdge = exp(-pow(perp / max(halfW, 0.001), 2.0));
       float originMask = smoothstep(-0.008, 0.032, along);
       float farFade = 1.0 - smoothstep(0.86, 1.34, tBeam);
@@ -219,18 +222,104 @@ void main() {
       float specPulse = 0.72 + 0.28 * pow(0.5 + 0.5 * sin(along * 12.0 - ct * 2.8), 2.0);
       float nearSpecsBoost = 0.52 + 0.78 * exp(-along * 4.5);
 
-      vec3 beamTint = mix(compSoft, mix(compPink, eventPeriw, 0.55), smoothstep(0.12, 0.95, tBeam));
+      vec3 beamTint = mix(compSoft, mix(eventPeriw, compPink, 0.35 + 0.45 * panT), smoothstep(0.12, 0.95, tBeam));
       float beamLum = coneEdge * originMask * farFade * raysFine * raysCoarse * specPulse * nearSpecsBoost;
-      col += beamTint * beamLum * 0.50 * (1.0 - smoothstep(0.0, 0.48, zoomT));
+      col += beamTint * beamLum * 0.48 * (1.0 - smoothstep(0.0, 0.48, zoomT));
     }
   }
 
-  /* ================= 2. VAST 3D MULTIVERSE UNIVERSE OF EXCEL ================= */
-  if (universeMask > 0.001) {
-    // Sweeping cosmic Milky Way rift zooming directly into fixed vortex spot wc
+  /* ================= 2A. WORLD 1 (SEPARATE OUTER MULTIVERSE — MOVES OUT TO THE LEFT ON PAN) ================= */
+  vec3 outerRealmCol = vec3(0.0);
+  if (universeMask > 0.001 && panT < 0.99) {
+    vec2 oUv = uv + vec2(panT * 1.38, -panT * 0.14);
+    vec2 oP = (oUv - vec2(aspect > 1.05 ? 0.34 : 0.50, 0.50)) * vec2(aspect, 1.0) * flyScale + uPointer * vec2(0.020, 0.013);
+
+    vec2 od1 = vec2(-ct * 0.045, ct * 0.028) * uCloudAnimate;
+    vec2 od2 = vec2(ct * 0.036, -ct * 0.022) * uCloudAnimate;
+    float oNeb = fbm(oP * 2.4 + od1);
+    float oWisp = ridged(oP * 3.5 + od2);
+    float oArch = exp(-pow((oP.y + oP.x * 0.45 + (oNeb - 0.5) * 0.25) / 0.36, 2.0));
+    vec3 oNebCol = mix(eventBlue, compPink, clamp(0.32 + oP.y * 0.65 + (oWisp - 0.4) * 0.5, 0.0, 1.0));
+    outerRealmCol += oNebCol * smoothstep(0.24, 0.78, oNeb) * (0.28 + 0.72 * oArch) * 0.58;
+    outerRealmCol += mix(eventPeriw, compSoft, oNeb) * pow(max(oWisp, 0.0), 2.3) * 0.26;
+
+    // Distinct crisp outer starfield
+    vec2 oStarCell = oP * 24.0;
+    vec2 oStarId = floor(oStarCell);
+    vec2 oStarF = fract(oStarCell) - 0.5;
+    float oStarRnd = hash12(oStarId + 5.7);
+    if (oStarRnd > 0.85) {
+      vec2 oJit = vec2(hash12(oStarId + 19.1), hash12(oStarId + 43.2)) - 0.5;
+      float oSD = length(oStarF - oJit * 0.55);
+      float oTw = 0.65 + 0.35 * sin(ct * (2.0 + oStarRnd * 3.2) + oStarRnd * 19.0);
+      outerRealmCol += mix(compWhite, eventPeriw, 0.6) * exp(-oSD * oSD / 0.0024) * oTw * 0.85;
+    }
+
+    // Distinct Outer Planet Set (no portal/circle): elevated upward in alignment with specs tilt
+    vec4 o1 = render3DPlanet(
+      oP,
+      vec2(aspect > 1.05 ? -0.26 : -0.20, aspect > 1.05 ? 0.30 : 0.28) + uPointer * vec2(0.020, 0.012),
+      0.132,
+      vec3(-0.68, 0.44, 0.62),
+      eventPeriw,
+      eventBlue,
+      compSoft,
+      ct * 0.14 * uCloudAnimate,
+      true
+    );
+    vec4 o2 = render3DPlanet(
+      oP,
+      vec2(aspect > 1.05 ? 0.06 : 0.20, aspect > 1.05 ? -0.08 : -0.06) + uPointer * vec2(0.016, 0.010),
+      0.072,
+      vec3(0.72, 0.34, 0.60),
+      compWhite,
+      compPink,
+      eventPeriw,
+      -ct * 0.24 * uCloudAnimate,
+      false
+    );
+    vec4 o3 = render3DPlanet(
+      oP,
+      vec2(aspect > 1.05 ? -0.44 : -0.34, aspect > 1.05 ? -0.08 : -0.14) + uPointer * vec2(0.012, 0.008),
+      0.044,
+      vec3(0.60, 0.52, 0.62),
+      compSoft,
+      eventBlue,
+      compPink,
+      ct * 0.30 * uCloudAnimate,
+      false
+    );
+
+    // Diagonal asteroid comet sweeping across outer realm
+    float ocCycle = fract(ct * 0.28 * uCloudAnimate + 0.42);
+    vec2 ocHead = mix(vec2(0.42, 0.36), vec2(-0.28, -0.06), ocCycle);
+    vec2 ocDir = normalize(vec2(-0.72, -0.44));
+    vec2 ocRel = oP - ocHead;
+    float ocAlong = dot(ocRel, -ocDir);
+    float ocPerp = dot(ocRel, vec2(-ocDir.y, ocDir.x));
+    float ocFade = sin(ocCycle * 3.14159265);
+    if (ocAlong > -0.01 && ocAlong < 0.18) {
+      float ot = ocAlong / 0.18;
+      float om = exp(-pow(ocPerp / mix(0.0036, 0.0004, ot), 2.0)) * (1.0 - ot) * smoothstep(-0.008, 0.004, ocAlong);
+      outerRealmCol += mix(compWhite, eventPeriw, ot) * (om * 1.15 + exp(-dot(ocRel, ocRel) / 0.00004) * 1.2) * ocFade;
+    }
+
+    float oOcc = clamp(o1.a + o2.a + o3.a, 0.0, 1.0);
+    outerRealmCol = outerRealmCol * (1.0 - oOcc * 0.88) + (o1.rgb + o2.rgb + o3.rgb) * 0.94;
+    outerRealmCol *= universeMask * (1.0 - smoothstep(0.65, 0.98, panT));
+  }
+
+  /* ================= 2B. WORLD 2 / EXCEL UNIVERSE (ENTERS FROM RIGHT ON PAN, ALL IN PLACE) ================= */
+  vec3 mainUniCol = vec3(0.0);
+  if (universeMask > 0.001 && panT > 0.01) {
+    vec2 w2Shift = vec2((1.0 - panT) * 1.32, 0.0);
+    vec2 w2ZoomedUv = zoomedUv - w2Shift;
+    vec2 pW = ((uv - wc - w2Shift) * vec2(aspect, 1.0) * flyScale) / zoomMag;
+    float rWorld = length(pW);
+
     vec2 drift1 = vec2(ct * 0.052, -ct * 0.022) * uCloudAnimate;
     vec2 drift2 = vec2(-ct * 0.034, ct * 0.026) * uCloudAnimate;
-    vec2 uP = (zoomedUv - vec2(aspect > 1.05 ? 0.30 : 0.50, 0.50)) * vec2(aspect, 1.0) * flyScale + uPointer * vec2(0.022, 0.014) * (1.0 - zoomT);
+    vec2 uP = (w2ZoomedUv - vec2(aspect > 1.05 ? 0.30 : 0.50, 0.50)) * vec2(aspect, 1.0) * flyScale + uPointer * vec2(0.022, 0.014) * (1.0 - zoomT);
 
     vec2 w1 = vec2(
       fbm3(uP * 2.2 + drift1 + vec2(1.4, 6.2)),
@@ -245,7 +334,7 @@ void main() {
     float wisp = ridged(uP * 3.8 + w2 * 1.95 - drift2);
     float fineDust = fbm3(uP * 6.5 + w2 * 1.3);
 
-    // Sweeping full-height cosmic cloud lanes across top-left, mid-left, bottom-left, and upper canopy
+    // Sweeping full-height cosmic cloud lanes across left & upper sky
     float bandDiag = exp(-pow((uP.y - uP.x * 0.52 + (w1.y) * 0.25) / 0.34, 2.0));
     float topCanopy = exp(-pow((uP.y - 0.34) / 0.28, 2.0));
     float lowLeftArm = exp(-pow((uP.y + 0.30) / 0.28, 2.0)) * smoothstep(0.25, -0.55, uP.x);
@@ -259,6 +348,19 @@ void main() {
     vec3 uniCol = nebulaCol * smoothstep(0.28, 0.76, neb) * cosmicDensity * centerCalm * 0.56;
     uniCol += highlightCol * pow(max(wisp, 0.0), 2.4) * cosmicDensity * 0.28;
     uniCol += mix(compWhite, eventPeriw, 0.5) * smoothstep(0.55, 0.88, fineDust) * bandDiag * 0.16;
+
+    // Crisp deep-space starfield
+    vec2 starCell = uP * 26.0;
+    vec2 starId = floor(starCell);
+    vec2 starF = fract(starCell) - 0.5;
+    float starRnd = hash12(starId);
+    if (starRnd > 0.86) {
+      vec2 starJit = vec2(hash12(starId + 11.3), hash12(starId + 27.9)) - 0.5;
+      float starD = length(starF - starJit * 0.58);
+      float tw = 0.65 + 0.35 * sin(ct * (1.8 + starRnd * 3.0) + starRnd * 24.0);
+      vec3 starTint = mix(compWhite, mix(compSoft, eventPeriw, fract(starRnd * 17.3)), 0.55);
+      uniCol += starTint * exp(-starD * starD / 0.0022) * tw * 0.88;
+    }
 
     // Fast-spinning volcanic vortex & swirling caldera magma noise centered at portal eye
     vec2 tiltP = pW;
@@ -277,7 +379,7 @@ void main() {
     float galFalloff = exp(-galR * galR / 0.13) * (0.28 + 0.72 * arms);
     uniCol += mix(compPink, eventBlue, clamp(0.45 + pW.x * 1.1, 0.0, 1.0)) * (galFalloff * 0.48 + fineArms * exp(-galR * 3.8) * 0.24 + ringRipples * 0.32) * eruptBoost;
 
-    // Turbulent volcanic magma tendrils & ash grain noise along swirling throat (hollow tunnel eye on zoom, never a solid orb)
+    // Turbulent volcanic magma tendrils & ash grain noise along swirling throat (hollow tunnel eye on zoom)
     float throatEye = mix(0.28 + 0.72 * smoothstep(0.008, 0.042, galR), smoothstep(0.016, 0.105, galR), smoothstep(0.08, 0.72, zoomT));
     float ventTurb = ridged(galPlane * 7.5 + vec2(ct * 1.4, -ct * 1.1) * uCloudAnimate);
     float ventNoise = fbm3(galPlane * 12.0 - vec2(ct * 2.2, ct * 1.6) * uCloudAnimate);
@@ -299,12 +401,12 @@ void main() {
     float g2Arms = 0.4 + 0.6 * cos(g2Swirl * 2.0);
     uniCol += mix(eventPeriw, compSoft, exp(-g2R * 5.0)) * exp(-g2R * g2R / 0.035) * g2Arms * 0.68;
 
-    // Subtle 3D orbital portal glow directly cradling the EXCEL wordmark (not isolating the rest of space)
+    // Subtle 3D orbital portal glow
     float rimD = (rWorld - 0.36) / 0.055;
     float portalGlow = exp(-rimD * rimD) * (0.35 + 0.65 * wisp);
     uniCol += mix(compSoft, eventPeriw, 0.5 + 0.5 * sin(galAng + ct * 0.35)) * portalGlow * 0.18;
 
-    // Two ray-shaded 3D planets (bottom-left ringed Saturn + upper-center striped sphere)
+    // Two ray-shaded 3D planets already in place
     vec4 p1 = render3DPlanet(
       uP,
       vec2(aspect > 1.05 ? -0.40 : -0.34, aspect > 1.05 ? -0.20 : 0.28) + uPointer * vec2(0.022, 0.014),
@@ -328,7 +430,7 @@ void main() {
       false
     );
 
-    // Multiverse element placed below the ringed planet: glowing Quantum Rift Ring + Pulsar Star
+    // Glowing Quantum Rift Ring + Pulsar Star below ringed planet
     vec2 riftOrigin = vec2(aspect > 1.05 ? -0.22 : -0.16, aspect > 1.05 ? -0.37 : -0.34) + uPointer * vec2(0.012, 0.008);
     vec2 riftDiff = uP - riftOrigin;
     float riftRot = -0.38 + sin(ct * 0.22) * 0.06 * uCloudAnimate;
@@ -346,7 +448,7 @@ void main() {
     uniCol += mix(compSoft, eventPeriw, 0.5 + 0.5 * sin(riftAng + ct * 0.8)) * (riftRing * 0.92 + riftInner * 0.55);
     uniCol += compWhite * (pulsarCore * 0.95 + pulsarRays * 0.28);
 
-    // Blazing diagonal meteor streaking across the upper-left cosmos next to the spiral galaxy
+    // Blazing diagonal meteors
     float mCycle = fract(ct * 0.24 * uCloudAnimate + 0.18);
     vec2 mStart = vec2(aspect > 1.05 ? -0.10 : 0.02, 0.44);
     vec2 mEnd   = vec2(aspect > 1.05 ? -0.36 : -0.26, 0.14);
@@ -367,7 +469,6 @@ void main() {
       uniCol += meteorCol * (tailMask * 1.15 + headGlow * 1.35) * mFade;
     }
 
-    // Second diagonal falling meteor across the mid-upper sky on a staggered cycle
     float m2Cycle = fract(ct * 0.21 * uCloudAnimate + 0.64);
     vec2 m2Start = vec2(aspect > 1.05 ? 0.52 : 0.42, 0.46);
     vec2 m2End   = vec2(aspect > 1.05 ? 0.14 : 0.04, 0.12);
@@ -391,8 +492,10 @@ void main() {
     float totalOcc = clamp(p1.a + p2.a, 0.0, 1.0);
     uniCol = uniCol * (1.0 - totalOcc * 0.88) + (p1.rgb + p2.rgb) * 0.94;
     float tunnelLum = 1.0 + sin(smoothstep(0.12, 0.88, zoomT) * 3.14159265) * 0.22;
-    col += uniCol * universeMask * tunnelLum;
+    mainUniCol = uniCol * universeMask * tunnelLum * smoothstep(0.03, 0.34, panT);
   }
+
+  col += outerRealmCol + mainUniCol;
 
   /* ================= 3. LIVING SWIRLS BACKGROUND INSIDE EXCEL WORLD ================= */
   if (insideMix > 0.001) {
@@ -464,14 +567,14 @@ export default function Page() {
   const [layout, setLayout] = useState<SceneLayout>("desktop");
   const [activeSection, setActiveSection] = useState<SectionId>("home");
   const [worldState, setWorldState] = useState<
-    "erupting" | "zooming" | "inside"
-  >("erupting");
+    "outer-view" | "pan-to-world" | "erupting" | "zooming" | "inside"
+  >("outer-view");
 
   const sequenceRef = useRef<{
-    phase: "erupting" | "zooming" | "inside";
+    phase: "outer-view" | "pan-to-world" | "erupting" | "zooming" | "inside";
     startAt: number;
   }>({
-    phase: "erupting",
+    phase: "outer-view",
     startAt: 0,
   });
   const cachedRestRef = useRef<{ x: number; y: number }>({ x: 0.32, y: 0.56 });
@@ -479,25 +582,25 @@ export default function Page() {
   const vortexOriginRef = useRef<VortexOriginState>({
     nx: 0.32,
     ny: 0.44,
-    spawning: true,
-    opacity: 1,
+    spawning: false,
+    opacity: 0,
   });
 
   const navigateTo = (section: SectionId) => {
     if (section === "home") {
-      sequenceRef.current = { phase: "erupting", startAt: performance.now() };
-      setWorldState("erupting");
+      sequenceRef.current = { phase: "outer-view", startAt: performance.now() };
+      setWorldState("outer-view");
     }
     setActiveSection(section);
     window.history.replaceState(null, "", `#${section}`);
   };
 
   const replayPortalSequence = () => {
-    sequenceRef.current = { phase: "erupting", startAt: performance.now() };
-    setWorldState("erupting");
+    sequenceRef.current = { phase: "outer-view", startAt: performance.now() };
+    setWorldState("outer-view");
   };
 
-  // Continuous volcanic rumble & zoom audio across 4s rock eruption + direct fly-in zoom
+  // Continuous volcanic rumble & zoom audio starting when main EXCEL world erupts
   useEffect(() => {
     if (activeSection !== "home") {
       audioStopRef.current?.();
@@ -522,7 +625,7 @@ export default function Page() {
     };
   }, []);
 
-  // Strictly automated 4s stone eruption -> fly camera directly into vortex -> background swirls + sections
+  // Automated camera pan: World 1 -> pan camera so World 1 exits & World 2 enters from right -> 4s eruption -> zoom in
   useEffect(() => {
     if (activeSection !== "home") return;
 
@@ -537,6 +640,14 @@ export default function Page() {
 
     sequenceRef.current = { phase: worldState, startAt: performance.now() };
 
+    if (worldState === "outer-view") {
+      const id = window.setTimeout(() => setWorldState("pan-to-world"), 2400);
+      return () => window.clearTimeout(id);
+    }
+    if (worldState === "pan-to-world") {
+      const id = window.setTimeout(() => setWorldState("erupting"), 1900);
+      return () => window.clearTimeout(id);
+    }
     if (worldState === "erupting") {
       const id = window.setTimeout(() => setWorldState("zooming"), 4000);
       return () => window.clearTimeout(id);
@@ -606,6 +717,7 @@ export default function Page() {
     const uWorldCenter = gl.getUniformLocation(prog, "uWorldCenter");
     const uVisorUv = gl.getUniformLocation(prog, "uVisorUv");
     const uFly = gl.getUniformLocation(prog, "uFly");
+    const uPanT = gl.getUniformLocation(prog, "uPanT");
     const uZoom = gl.getUniformLocation(prog, "uZoom");
     const uInsideMix = gl.getUniformLocation(prog, "uInsideMix");
     const uErupt = gl.getUniformLocation(prog, "uErupt");
@@ -615,6 +727,7 @@ export default function Page() {
     gl.uniform2f(uWorldCenter, 0.32, 0.56);
     gl.uniform2f(uVisorUv, 0.80, 0.42);
     gl.uniform1f(uFly, 1);
+    gl.uniform1f(uPanT, 0);
     gl.uniform1f(uZoom, 0);
     gl.uniform1f(uInsideMix, 0);
     gl.uniform1f(uErupt, 0);
@@ -667,7 +780,7 @@ export default function Page() {
       const seq = sequenceRef.current;
       if (seq.startAt === 0) seq.startAt = now;
 
-      if (seq.phase === "erupting") {
+      if (seq.phase === "outer-view" || seq.phase === "pan-to-world" || seq.phase === "erupting") {
         let restCx = vw >= 1024 ? 0.32 : 0.50;
         let restCy = vw >= 1024 ? 0.56 : 0.68;
         if (stageEl) {
@@ -682,16 +795,28 @@ export default function Page() {
         cachedRestRef.current = { x: restCx, y: restCy };
       }
 
+      let panT = 0;
       let zoomT = 0;
       let insideMix = 0;
       let eruptVal = 0.42;
-      let rocksSpawning = true;
-      let rocksOpacity = 1;
+      let rocksSpawning = false;
+      let rocksOpacity = 0;
 
-      if (seq.phase === "erupting") {
+      if (seq.phase === "outer-view") {
+        panT = 0;
+        eruptVal = 0;
+      } else if (seq.phase === "pan-to-world") {
+        const t = Math.min(1, Math.max(0, (now - seq.startAt) / 1900));
+        panT = quintic(t);
+        eruptVal = 0.32 * panT;
+      } else if (seq.phase === "erupting") {
+        panT = 1;
         const eT = Math.min(1, Math.max(0, (now - seq.startAt) / 4000));
         eruptVal = 0.45 + 0.22 * Math.sin(elapsed * 2.8) + 0.28 * eT;
+        rocksSpawning = true;
+        rocksOpacity = 1;
       } else if (seq.phase === "zooming") {
+        panT = 1;
         const t = Math.min(1, Math.max(0, (now - seq.startAt) / 2200));
         zoomT = quintic(t);
         insideMix = t > 0.56 ? quintic((t - 0.56) / 0.44) : 0;
@@ -699,11 +824,10 @@ export default function Page() {
         rocksSpawning = false;
         rocksOpacity = Math.max(0, 1 - quintic(Math.min(1, t / 0.45)));
       } else {
+        panT = 1;
         zoomT = 1;
         insideMix = 1;
         eruptVal = 0;
-        rocksSpawning = false;
-        rocksOpacity = 0;
       }
 
       // World vortex remains anchored in its own position (camera flies straight toward it)
@@ -745,6 +869,7 @@ export default function Page() {
       gl.uniform2f(uWorldCenter, worldCx, worldCy);
       gl.uniform2f(uVisorUv, visorX, visorY);
       gl.uniform1f(uFly, flyVal);
+      gl.uniform1f(uPanT, panT);
       gl.uniform1f(uZoom, zoomT);
       gl.uniform1f(uInsideMix, insideMix);
       gl.uniform1f(uErupt, eruptVal);
@@ -881,7 +1006,10 @@ export default function Page() {
             }}
           />
           <VortexRocks
-            active={activeSection === "home" && worldState !== "inside"}
+            active={
+              activeSection === "home" &&
+              (worldState === "erupting" || worldState === "zooming")
+            }
             originRef={vortexOriginRef}
           />
         </div>
@@ -889,6 +1017,7 @@ export default function Page() {
         {worldState !== "inside" && (
           <TelescopeExplorer
             active={activeSection === "home"}
+            lookingUp={worldState === "outer-view"}
             entering={worldState === "zooming"}
           />
         )}
