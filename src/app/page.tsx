@@ -40,13 +40,16 @@ uniform vec2  uWorldCenter;
 uniform vec2  uVisorUv;
 uniform float uFly;
 uniform float uSweepT;
-uniform float uBeamAng;
+uniform vec3 uInteractiveAim;
+uniform vec3 uProjectedBeam;
 uniform float uFlare;
 uniform float uZoom;
 uniform float uInsideMix;
 uniform float uErupt;
 
 out vec4 outColor;
+
+float sq(float x) { return x * x; }
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -124,9 +127,9 @@ vec4 render3DPlanet(
     vec2 rp = vec2(rotD.x, rotD.y / 0.26);
     float rr = length(rp);
     if (rr > 1.30 && rr < 2.25) {
-      float band1 = exp(-pow((rr - 1.62) / 0.16, 2.0));
-      float band2 = exp(-pow((rr - 1.98) / 0.09, 2.0)) * 0.72;
-      float gap   = 1.0 - 0.85 * exp(-pow((rr - 1.82) / 0.035, 2.0));
+      float band1 = exp(-sq((rr - 1.62) / 0.16));
+      float band2 = exp(-sq((rr - 1.98) / 0.09)) * 0.72;
+      float gap   = 1.0 - 0.85 * exp(-sq((rr - 1.82) / 0.035));
       float rFade = smoothstep(1.30, 1.38, rr) * (1.0 - smoothstep(2.12, 2.25, rr));
       float dens  = (band1 + band2) * gap * rFade;
       ringCol = mix(cMid, cHighlight, smoothstep(1.4, 2.1, rr));
@@ -153,7 +156,7 @@ vec4 render3DPlanet(
     float fresnel = pow(1.0 - nz, 3.2);
     vec3 planetShaded = surfCol * (0.04 + 0.96 * diff) + cRim * fresnel * (0.35 + 0.65 * diff);
     outC = planetShaded;
-    occ = smoothstep(1.0, 0.94, r2);
+    occ = 1.0 - smoothstep(0.94, 1.0, r2);
   }
 
   if (ringAlphaFront > 0.001) {
@@ -180,7 +183,6 @@ void main() {
   vec3 col = vec3(0.0);
 
   float sweepT = clamp(uSweepT, 0.0, 1.0);
-  float beamAng = uBeamAng;
   float flareAmp = clamp(uFlare, 0.0, 1.0);
   float zoomT = clamp(uZoom, 0.0, 1.0);
   float insideMix = clamp(uInsideMix, 0.0, 1.0);
@@ -201,13 +203,10 @@ void main() {
 
   // Aspect-corrected ray vector from the child's headlamp glass
   vec2 toFragAsp = (uv - uVisorUv) * vec2(aspect, 1.0);
-  float pxDist = length(toFragAsp);
-  float pxAng = atan(toFragAsp.y, toFragAsp.x);
-  if (pxAng < -0.55) pxAng += 6.2831853;
 
-  /* ================= 1. NATURAL VOLUMETRIC HEADLAMP BEAM (TWO-DIRECTION SWEEP) ================= */
+  /* Headlamp fallback for browsers without the 3D explorer. */
   float beamSpotlight = 0.0;
-  {
+  if (uProjectedBeam.z < 0.0) {
     // Sweep beam directly in one continuous arc from initial right-world gaze to final left EXCEL world
     vec2 rightDir = normalize(vec2(1.0, 0.30));
     vec2 wcRel = (wc - uVisorUv) * vec2(aspect, 1.0);
@@ -216,6 +215,12 @@ void main() {
     float wcAng = atan(wcDir.y, wcDir.x);
     if (wcAng < rightAng) wcAng += 6.2831853;
     float curAng = mix(rightAng, wcAng, sweepT);
+    vec2 aimRel = (uInteractiveAim.xy - uVisorUv) * vec2(aspect, 1.0);
+    if (length(aimRel) > 0.015) {
+      float aimAng = atan(aimRel.y, aimRel.x);
+      float delta = atan(sin(aimAng - curAng), cos(aimAng - curAng));
+      curAng += delta * uInteractiveAim.z;
+    }
     vec2 dir = vec2(cos(curAng), sin(curAng));
     vec2 ortho = vec2(-dir.y, dir.x);
 
@@ -225,23 +230,26 @@ void main() {
     float along = dot(toFragAsp, dir);
     float perp  = dot(toFragAsp, ortho);
     float beamLen = mix(0.44, max(length(wcRel), 0.45), leftLock);
+    beamLen = mix(beamLen, max(length(aimRel), 0.12), uInteractiveAim.z);
 
     if (along > -0.008 && along < beamLen * 1.45) {
       float tBeam = clamp(along / beamLen, 0.0, 1.45);
-      float halfW = mix(0.018, mix(0.24, 0.34, sweepT), pow(tBeam, 0.88));
-      float coneEdge = exp(-pow(perp / max(halfW, 0.001), 2.0));
-      float originMask = smoothstep(-0.004, 0.062, along);
+      // Inner and outer cone half-angles are 15 and 25 degrees.
+      float angle = atan(abs(perp), max(along, 0.0001));
+      float penumbra = 1.0 - smoothstep(0.2617994, 0.4363323, angle);
+      float coneEdge = penumbra * exp(-1.6 * sq(angle / 0.24));
+      float originMask = smoothstep(0.0, 0.018, along);
       float farFade = 1.0 - smoothstep(0.78, 1.38, tBeam);
-
-      // Soft organic atmospheric diffusion without harsh laser stripes
-      float fanCoord = perp / max(along + 0.06, 0.06);
-      float softMist = 0.72 + 0.28 * fbm3(vec2(fanCoord * 5.5, along * 1.8 - ct * 0.45));
-      float depthFalloff = exp(-along * 1.45) * (0.62 + 0.38 * exp(-along * 3.8));
-      float beamLum = coneEdge * originMask * farFade * softMist * depthFalloff * lateralVis;
-      beamSpotlight = coneEdge * originMask * farFade * lateralVis;
+      float softMist = 0.84 + 0.16 * fbm3(vec2(perp * 12.0, along * 2.0 - ct * 0.25));
+      // Regularized inverse-square falloff in aspect-corrected screen units.
+      float distanceSq = dot(toFragAsp, toFragAsp);
+      float depthFalloff = 0.0324 / max(distanceSq, 0.0324);
+      float beamVisibility = 1.0;
+      float beamLum = coneEdge * originMask * farFade * softMist * depthFalloff * lateralVis * beamVisibility;
+      beamSpotlight = coneEdge * originMask * farFade * lateralVis * beamVisibility;
 
       vec3 beamTint = mix(compWhite, mix(eventPeriw, compPink, 0.30 + 0.45 * sweepT), smoothstep(0.06, 0.78, tBeam));
-      col += beamTint * beamLum * 0.34 * (1.0 - smoothstep(0.0, 0.48, zoomT));
+      col += beamTint * beamLum * mix(0.28, 0.38, uInteractiveAim.z) * (1.0 - smoothstep(0.0, 0.48, zoomT));
     }
   }
 
@@ -253,8 +261,11 @@ void main() {
     float rWisp = ridged(rP * 4.0 - vec2(ct * 0.025, ct * 0.018) * uCloudAnimate);
 
     // Wide right & upper-right illumination cone showing the full scene cleanly ahead of the child
-    float rightConeMask = exp(-pow((pxAng - 0.58) / 0.92, 2.0)) * smoothstep(0.26, 0.48, uv.y) * smoothstep(0.60, 0.76, uv.x);
-    float rightSpot = clamp(rightConeMask + beamSpotlight * 0.85, 0.0, 1.0);
+    // A soft sky vignette is independent of the lamp. Avoid angular seams
+    // at the visor when the view crosses the atan branch cut.
+    vec2 skyFalloff = rP * vec2(1.1, 1.35);
+    float skyAmbient = exp(-dot(skyFalloff, skyFalloff) * 3.0);
+    float rightSpot = clamp(skyAmbient + beamSpotlight * 0.28, 0.0, 1.0);
 
     vec3 rCol = mix(eventBlue, compPink, smoothstep(0.24, 0.82, rNeb) * 0.58) * smoothstep(0.18, 0.74, rNeb) * 0.66;
     rCol += mix(eventPeriw, compSoft, rNeb) * pow(max(rWisp, 0.0), 2.1) * 0.32;
@@ -298,7 +309,7 @@ void main() {
     float rcFade = sin(rcCycle * 3.14159265);
     if (rcAlong > -0.01 && rcAlong < 0.15) {
       float rct = rcAlong / 0.15;
-      float rcm = exp(-pow(rcPerp / mix(0.0034, 0.0004, rct), 2.0)) * (1.0 - rct) * smoothstep(-0.006, 0.004, rcAlong);
+      float rcm = exp(-sq(rcPerp / mix(0.0034, 0.0004, rct))) * (1.0 - rct) * smoothstep(-0.006, 0.004, rcAlong);
       rCol += mix(compWhite, mix(compSoft, eventPeriw, rct), smoothstep(0.0, 0.5, rct)) * (rcm * 1.15 + exp(-dot(rcRel, rcRel) / 0.000038) * 1.3) * rcFade;
     }
 
@@ -323,10 +334,9 @@ void main() {
   }
 
   /* ================= 2B. EXCEL UNIVERSE (VEILED IN DARKNESS UNTIL SWEPT BY HEADLAMP) ================= */
-  float trailReveal = smoothstep(beamAng + 0.18, beamAng - 0.48, pxAng);
   float sweepGate = smoothstep(0.16, 0.36, sweepT);
-  float fullOpen = smoothstep(0.86, 1.0, sweepT);
-  float leftLight = clamp(max(trailReveal * sweepGate, fullOpen) + beamSpotlight * 0.42 * sweepGate, 0.0, 1.15);
+  float fullOpen = smoothstep(0.30, 1.0, sweepT);
+  float leftLight = clamp(fullOpen + beamSpotlight * 0.32 * sweepGate, 0.0, 1.15);
 
   if (universeMask > 0.001 && leftLight > 0.001) {
     vec2 pW = ((uv - wc) * vec2(aspect, 1.0) * flyScale) / zoomMag;
@@ -350,9 +360,9 @@ void main() {
     float fineDust = fbm3(uP * 6.5 + w2 * 1.3);
 
     // Sweeping full-height cosmic cloud lanes across left & upper sky
-    float bandDiag = exp(-pow((uP.y - uP.x * 0.52 + (w1.y) * 0.25) / 0.34, 2.0));
-    float topCanopy = exp(-pow((uP.y - 0.34) / 0.28, 2.0));
-    float lowLeftArm = exp(-pow((uP.y + 0.30) / 0.28, 2.0)) * smoothstep(0.25, -0.55, uP.x);
+    float bandDiag = exp(-sq((uP.y - uP.x * 0.52 + (w1.y) * 0.25) / 0.34));
+    float topCanopy = exp(-sq((uP.y - 0.34) / 0.28));
+    float lowLeftArm = exp(-sq((uP.y + 0.30) / 0.28)) * (1.0 - smoothstep(-0.55, 0.25, uP.x));
     float cosmicDensity = clamp(bandDiag * 0.85 + topCanopy * 0.62 + lowLeftArm * 0.72 + 0.16, 0.0, 1.2);
     float centerCalm = 0.42 + 0.58 * smoothstep(0.10, 0.34, rWorld);
 
@@ -456,8 +466,8 @@ void main() {
     );
     float riftR = length(riftPlane);
     float riftAng = atan(riftPlane.y, riftPlane.x);
-    float riftRing = exp(-pow((riftR - 0.056) / 0.0055, 2.0)) * (0.55 + 0.45 * sin(riftAng * 2.0 - ct * 1.8 * uCloudAnimate));
-    float riftInner = exp(-pow((riftR - 0.032) / 0.004, 2.0)) * 0.65;
+    float riftRing = exp(-sq((riftR - 0.056) / 0.0055)) * (0.55 + 0.45 * sin(riftAng * 2.0 - ct * 1.8 * uCloudAnimate));
+    float riftInner = exp(-sq((riftR - 0.032) / 0.004)) * 0.65;
     float pulsarCore = exp(-dot(riftDiff, riftDiff) / 0.00018);
     float pulsarRays = exp(-abs(riftDiff.x) * 42.0) * exp(-abs(riftDiff.y) * 9.0)
                      + exp(-abs(riftDiff.y) * 42.0) * exp(-abs(riftDiff.x) * 9.0);
@@ -479,7 +489,7 @@ void main() {
     if (mAlong > -0.015 && mAlong < mTailLen) {
       float tailT = clamp(mAlong / mTailLen, 0.0, 1.0);
       float tailW = mix(0.0038, 0.0005, tailT);
-      float tailMask = exp(-pow(mPerp / tailW, 2.0)) * (1.0 - tailT) * smoothstep(-0.008, 0.004, mAlong);
+      float tailMask = exp(-sq(mPerp / tailW)) * (1.0 - tailT) * smoothstep(-0.008, 0.004, mAlong);
       float headGlow = exp(-dot(mRel, mRel) / 0.000045);
       vec3 meteorCol = mix(compWhite, mix(compSoft, eventPeriw, tailT), smoothstep(0.0, 0.45, tailT));
       uniCol += meteorCol * (tailMask * 1.15 + headGlow * 1.35) * mFade;
@@ -499,7 +509,7 @@ void main() {
     if (m2Along > -0.015 && m2Along < m2TailLen) {
       float tail2T = clamp(m2Along / m2TailLen, 0.0, 1.0);
       float tail2W = mix(0.0034, 0.0004, tail2T);
-      float tail2Mask = exp(-pow(m2Perp / tail2W, 2.0)) * (1.0 - tail2T) * smoothstep(-0.008, 0.004, m2Along);
+      float tail2Mask = exp(-sq(m2Perp / tail2W)) * (1.0 - tail2T) * smoothstep(-0.008, 0.004, m2Along);
       float head2Glow = exp(-dot(m2Rel, m2Rel) / 0.00004);
       vec3 meteor2Col = mix(compWhite, mix(eventPeriw, compSoft, tail2T), smoothstep(0.0, 0.45, tail2T));
       uniCol += meteor2Col * (tail2Mask * 1.1 + head2Glow * 1.25) * m2Fade;
@@ -519,7 +529,7 @@ void main() {
     float bgArms = 0.5 + 0.5 * cos(bgSwirlAng * 2.0);
     float bgFine = ridged(vec2(bgR * 4.2 - ct * 0.42 * uCloudAnimate, sin(bgSwirlAng) * 1.8));
     float bgNeb = fbm(bgP * 1.9 + vec2(ct * 0.04, -ct * 0.03) * uCloudAnimate);
-    float bgRipples = pow(0.5 + 0.5 * cos(bgR * 18.0 - ct * 1.4 * uCloudAnimate), 2.0) * exp(-bgR * 1.45);
+    float bgRipples = sq(0.5 + 0.5 * cos(bgR * 18.0 - ct * 1.4 * uCloudAnimate)) * exp(-bgR * 1.45);
     vec3 swirlHue = mix(compPink, eventBlue, clamp(0.5 + 0.45 * sin(bgAng * 0.5 + bgR * 1.5 - ct * 0.22), 0.0, 1.0));
     vec3 insideSwirls = swirlHue * (0.16 + 0.52 * bgArms * exp(-bgR * 0.88) + 0.22 * bgFine * exp(-bgR * 0.72) + bgRipples * 0.24);
     insideSwirls += mix(compSoft, eventPeriw, bgNeb) * smoothstep(0.28, 0.82, bgNeb) * 0.22;
@@ -593,6 +603,21 @@ export default function Page() {
   const cachedRestRef = useRef<{ x: number; y: number }>({ x: 0.32, y: 0.56 });
   const audioStopRef = useRef<(() => void) | null>(null);
   const turnProgressRef = useRef(0);
+  const explorerAimRef = useRef({ x: 0, y: 0, strength: 0 });
+  const projectedBeamRef = useRef({ x: 1, y: 0.3, visibility: 0, active: false });
+  const interactiveExplorerRef = useRef(false);
+  const [interactiveExplorer, setInteractiveExplorer] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1024px) and (pointer: fine)");
+    const sync = () => {
+      interactiveExplorerRef.current = query.matches;
+      setInteractiveExplorer(query.matches);
+    };
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
   const vortexOriginRef = useRef<VortexOriginState>({
     nx: 0.32,
     ny: 0.44,
@@ -655,6 +680,7 @@ export default function Page() {
     sequenceRef.current = { phase: worldState, startAt: performance.now() };
 
     if (worldState === "look-right") {
+      if (interactiveExplorer) return;
       const id = window.setTimeout(() => setWorldState("turning"), 2100);
       return () => window.clearTimeout(id);
     }
@@ -670,7 +696,7 @@ export default function Page() {
       const id = window.setTimeout(() => setWorldState("inside"), 2200);
       return () => window.clearTimeout(id);
     }
-  }, [activeSection, worldState]);
+  }, [activeSection, worldState, interactiveExplorer]);
 
   useEffect(() => {
     const syncFromHash = () => {
@@ -732,7 +758,8 @@ export default function Page() {
     const uVisorUv = gl.getUniformLocation(prog, "uVisorUv");
     const uFly = gl.getUniformLocation(prog, "uFly");
     const uSweepT = gl.getUniformLocation(prog, "uSweepT");
-    const uBeamAng = gl.getUniformLocation(prog, "uBeamAng");
+    const uInteractiveAim = gl.getUniformLocation(prog, "uInteractiveAim");
+    const uProjectedBeam = gl.getUniformLocation(prog, "uProjectedBeam");
     const uFlare = gl.getUniformLocation(prog, "uFlare");
     const uZoom = gl.getUniformLocation(prog, "uZoom");
     const uInsideMix = gl.getUniformLocation(prog, "uInsideMix");
@@ -744,7 +771,6 @@ export default function Page() {
     gl.uniform2f(uVisorUv, 0.88, 0.46);
     gl.uniform1f(uFly, 1);
     gl.uniform1f(uSweepT, 0);
-    gl.uniform1f(uBeamAng, 0.32);
     gl.uniform1f(uFlare, 0);
     gl.uniform1f(uZoom, 0);
     gl.uniform1f(uInsideMix, 0);
@@ -763,7 +789,11 @@ export default function Page() {
     const targetPointer = { x: 0, y: 0, active: false };
     const smoothPointer = { x: 0, y: 0 };
     const start = performance.now();
+    let lastDraw = start;
     const draw = (now = performance.now()) => {
+      const dt = Math.max(0, Math.min(0.1, (now - lastDraw) / 1000));
+      lastDraw = now;
+      const pointerEase = 1 - Math.exp(-4.03 * dt);
       const elapsed = (now - start) * 0.001;
 
       if (!reducedMotion) {
@@ -771,8 +801,8 @@ export default function Page() {
         const driftY = Math.cos(elapsed * 0.24) * 0.11;
         const tx = targetPointer.active ? targetPointer.x : driftX;
         const ty = targetPointer.active ? targetPointer.y : driftY;
-        smoothPointer.x += (tx - smoothPointer.x) * 0.065;
-        smoothPointer.y += (ty - smoothPointer.y) * 0.065;
+        smoothPointer.x += (tx - smoothPointer.x) * pointerEase;
+        smoothPointer.y += (ty - smoothPointer.y) * pointerEase;
       } else {
         smoothPointer.x = 0;
         smoothPointer.y = 0;
@@ -849,8 +879,16 @@ export default function Page() {
       }
 
       // Sweep illumination arc smoothly across the sky in sync with 3D turnaround
-      turnProgressRef.current = sweepT;
-      const beamAng = 0.32 + (4.18 - 0.32) * sweepT;
+      const aim = explorerAimRef.current;
+      const aimEnabled = interactiveExplorerRef.current && seq.phase === "look-right" && !reducedMotion;
+      const aimTarget = aimEnabled && targetPointer.active ? 1 : 0;
+      aim.strength += (aimTarget - aim.strength) * (1 - Math.exp(-4.68 * dt));
+      aim.x = smoothPointer.x;
+      aim.y = smoothPointer.y;
+      // Turn toward the cursor while keeping the authored entrance sweep intact.
+      const leftGaze = Math.max(0, Math.min(1, (0.78 - aim.x) / 1.25));
+      const easedGaze = leftGaze * leftGaze * (3 - 2 * leftGaze);
+      turnProgressRef.current = seq.phase === "look-right" ? easedGaze * aim.strength : sweepT;
       const worldCx = cachedRestRef.current.x;
       const worldCy = cachedRestRef.current.y;
       const ptrMul = 1 - zoomT;
@@ -864,7 +902,7 @@ export default function Page() {
 
       let visorX = 0.88;
       let visorY = 0.42;
-      const visorEl = mainEl?.querySelector<HTMLElement>("[data-visor-anchor='true']");
+      const visorEl = mainEl?.querySelector<HTMLElement>("[data-visor-anchor='true'][data-active='true']");
       if (visorEl) {
         const vr = visorEl.getBoundingClientRect();
         if (vr.top !== 0 || vr.left !== 0) {
@@ -889,8 +927,10 @@ export default function Page() {
       gl.uniform2f(uWorldCenter, worldCx, worldCy);
       gl.uniform2f(uVisorUv, visorX, visorY);
       gl.uniform1f(uFly, flyVal);
-      gl.uniform1f(uSweepT, sweepT);
-      gl.uniform1f(uBeamAng, beamAng);
+      gl.uniform1f(uSweepT, aimEnabled ? turnProgressRef.current : sweepT);
+      gl.uniform3f(uInteractiveAim, (smoothPointer.x + 1) / 2, (1 - smoothPointer.y) / 2, aim.strength);
+      const projected = projectedBeamRef.current;
+      gl.uniform3f(uProjectedBeam, projected.x, projected.y, projected.active ? projected.visibility : -1);
       gl.uniform1f(uFlare, flareVal);
       gl.uniform1f(uZoom, zoomT);
       gl.uniform1f(uInsideMix, insideMix);
@@ -1048,6 +1088,8 @@ export default function Page() {
             active={activeSection === "home"}
             phase={explorerPhase}
             turnRef={turnProgressRef}
+            aimRef={explorerAimRef}
+            beamRef={projectedBeamRef}
             entering={worldState === "zooming"}
           />
         )}
@@ -1074,6 +1116,18 @@ export default function Page() {
         <ExcelWorldView onExit={replayDiscovery} onNavigate={navigateTo} />
       )}
 
+      {activeSection === "home" && worldState === "look-right" && interactiveExplorer && (
+        <div className="fixed bottom-8 left-8 z-20 flex flex-col items-start gap-2">
+          <button
+            type="button"
+            onClick={() => setWorldState("turning")}
+            className="rounded-full border border-[#f24dcc]/50 bg-[#160c20]/90 px-5 py-3 text-sm text-[#ffdeee] backdrop-blur-md transition hover:bg-[#392043] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f24dcc]"
+          >
+            Enter EXCEL <span aria-hidden="true">→</span>
+          </button>
+          <span className="text-xs text-white/65">Move to aim · drag the explorer to rotate</span>
+        </div>
+      )}
       <Navbar
         layout={layout}
         activeSection={activeSection}

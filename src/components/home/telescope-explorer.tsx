@@ -1,7 +1,7 @@
 "use client";
 
 import type { MutableRefObject } from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import rockRobotBaseImg from "@/app/assets/home/rock-robot-base.png";
 import kidPoseRightImg from "@/app/assets/home/kid-pose-right.png";
@@ -9,182 +9,113 @@ import kidExplorerOnlyImg from "@/app/assets/home/kid-explorer-only.png";
 
 export type ExplorerGazePhase = "look-right" | "turning" | "discovered";
 
-const POSES = [
-  { id: "right", src: kidPoseRightImg, vx: 33.4, vy: 7.4, alt: "Explorer facing right" },
-  { id: "left", src: kidExplorerOnlyImg, vx: 40.2, vy: 7.6, alt: "Explorer facing left toward EXCEL" },
-] as const;
-
-/**
- * Grounded explorer wearing a headlamp standing beside a small robot on the bottom-right outcrop.
- * Rock and robot stay anchored while the child pivots cleanly in 3D perspective between strictly
- * two directions: initial right-world gaze and final left-world gaze (synced at 60fps via `turnRef`).
- */
 export default function TelescopeExplorer({
   active,
   phase = "discovered",
   turnRef,
+  aimRef,
+  beamRef,
   entering = false,
 }: {
   active: boolean;
   phase?: ExplorerGazePhase;
-  turnRef?: MutableRefObject<number>;
+  turnRef: MutableRefObject<number>;
+  aimRef?: MutableRefObject<{ x: number; y: number; strength: number }>;
+  beamRef?: MutableRefObject<{ x: number; y: number; visibility: number; active: boolean }>;
   entering?: boolean;
 }) {
-  const poseRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const visorRef = useRef<HTMLSpanElement>(null);
-  const glowRef = useRef<HTMLDivElement>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const canvasHostRef = useRef<HTMLDivElement>(null);
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const [mode, setMode] = useState<"loading" | "model" | "fallback">("loading");
 
   useEffect(() => {
-    if (!active) return;
-
-    let rafId = 0;
-    let alive = true;
-
-    const applyProgress = (rawT: number) => {
-      const t = Math.min(1, Math.max(0, rawT));
-
-      // Smooth raised-cosine cross-blend strictly between initial right pose (0) and final left pose (1)
-      const wRight = 0.5 * (1 + Math.cos(Math.PI * t));
-      const wLeft = 1 - wRight;
-      const weights = [wRight, wLeft];
-
-      // Subtle cohesive 3D pivot (keeping ~90% horizontal width so the silhouette never squashes flat)
-      // Outgoing right pose pivots inward (-26deg); incoming left pose settles smoothly (+26deg -> 0deg)
-      const angles = [-26 * t, 26 * (1 - t)];
-      const depthZ = -10 * Math.sin(t * Math.PI);
-      const weightDip = 1.4 * Math.sin(t * Math.PI);
-
-      for (let i = 0; i < POSES.length; i++) {
-        const el = poseRefs.current[i];
-        if (el) {
-          el.style.opacity = weights[i].toFixed(4);
-          el.style.transform = `translate3d(0, ${weightDip.toFixed(2)}px, ${depthZ.toFixed(2)}px) rotateY(${angles[i].toFixed(2)}deg)`;
-        }
+    if (!active || !hostRef.current || !canvasHostRef.current || !anchorRef.current) return;
+    let cancelled = false;
+    let dispose: (() => void) | undefined;
+    const host = hostRef.current;
+    const canvasHost = canvasHostRef.current;
+    const anchor = anchorRef.current;
+    import("./explorer-scene").then(({ mountExplorer }) => {
+      if (cancelled) return;
+      try {
+        dispose = mountExplorer(canvasHost, anchor, { turn: turnRef, aim: aimRef, beam: beamRef }, host);
+        setMode("model");
+      } catch {
+        setMode("fallback");
       }
-
-      const vx = POSES[0].vx * wRight + POSES[1].vx * wLeft;
-      const vy = POSES[0].vy * wRight + POSES[1].vy * wLeft;
-      if (visorRef.current) {
-        visorRef.current.style.left = `${vx.toFixed(2)}%`;
-        visorRef.current.style.top = `${vy.toFixed(2)}%`;
-      }
-      if (glowRef.current) {
-        glowRef.current.style.left = `${vx.toFixed(2)}%`;
-        glowRef.current.style.top = `${vy.toFixed(2)}%`;
-      }
-    };
-
-    const tick = () => {
-      if (!alive) return;
-      const fallbackT = phase === "look-right" ? 0 : 1;
-      applyProgress(turnRef ? turnRef.current : fallbackT);
-      rafId = requestAnimationFrame(tick);
-    };
-
-    applyProgress(turnRef ? turnRef.current : phase === "look-right" ? 0 : 1);
-    rafId = requestAnimationFrame(tick);
-
+    }).catch(() => { if (!cancelled) setMode("fallback"); });
     return () => {
-      alive = false;
-      cancelAnimationFrame(rafId);
+      cancelled = true;
+      dispose?.();
     };
-  }, [active, phase, turnRef]);
+  }, [active, turnRef, aimRef, beamRef]);
 
   if (!active) return null;
 
   return (
+    <>
     <div
-      className={`pointer-events-none fixed -bottom-3 -right-3 z-[7] overflow-visible transition-all duration-1000 ease-in ${
-        entering
-          ? "translate-x-[22%] translate-y-[10%] scale-125 opacity-0"
-          : "opacity-100"
-      }`}
-      style={{
-        translate: "calc(var(--px, 0) * -12px) calc(var(--py, 0) * -7px)",
-        willChange: "translate",
-      }}
+      className={`pointer-events-none fixed -bottom-3 -right-3 z-[7] overflow-visible transition-all duration-1000 ease-in ${entering ? "translate-x-[22%] translate-y-[10%] scale-125 opacity-0" : "opacity-100"}`}
+      style={{ translate: "calc(var(--px, 0) * -12px) calc(var(--py, 0) * -7px)" }}
     >
       <div
         className="relative translate-x-[6%] select-none sm:translate-x-[4%]"
-        style={{
-          aspectRatio: "1214 / 640",
-          height: "clamp(240px, min(52svh, 70vw), 540px)",
-          width: "auto",
-        }}
+        style={{ aspectRatio: "1214 / 640", height: "clamp(240px, min(52svh, 70vw), 540px)", width: "auto" }}
       >
-        <div
-          className="relative h-full w-full -scale-x-100"
-          style={{ perspective: "950px" }}
-        >
-          {/* 1. STATIC LAYER: Rocky outcrop & companion robot stay firmly planted */}
-          <div className="absolute inset-0">
+        <div className="absolute inset-0 -scale-x-100">
+          <Image
+            src={rockRobotBaseImg}
+            alt=""
+            fill
+            priority
+            sizes="(max-width: 768px) 62vw, 38vw"
+            className="object-contain object-bottom"
+            style={{ filter: "contrast(1.06) brightness(0.95) drop-shadow(-8px -6px 24px rgba(168,85,247,0.16))" }}
+          />
+          {mode !== "model" && (
             <Image
-              src={rockRobotBaseImg}
-              alt="Rocky outcrop with small companion robot"
+              src={phase === "look-right" ? kidPoseRightImg : kidExplorerOnlyImg}
+              alt=""
               fill
-              priority
               sizes="(max-width: 768px) 62vw, 38vw"
               className="object-contain object-bottom"
-              style={{
-                filter:
-                  "contrast(1.06) brightness(0.95) drop-shadow(-8px -6px 24px rgba(168, 85, 247, 0.16))",
-              }}
             />
-          </div>
-
-          {/* 2. TWO-DIRECTION 3D PIVOT STACK (Initial Right World -> Final Left EXCEL World) */}
-          {POSES.map((pose, idx) => (
-            <div
-              key={pose.id}
-              ref={(el) => {
-                poseRefs.current[idx] = el;
-              }}
-              className="absolute inset-0"
-              style={{
-                opacity: idx === (phase === "look-right" ? 0 : 1) ? 1 : 0,
-                transformOrigin: "36.1% 64%",
-                transformStyle: "preserve-3d",
-                willChange: "opacity, transform",
-                zIndex: 2,
-              }}
-            >
-              <Image
-                src={pose.src}
-                alt={pose.alt}
-                fill
-                priority
-                sizes="(max-width: 768px) 62vw, 38vw"
-                className="object-contain object-bottom"
-                style={{
-                  filter:
-                    "contrast(1.06) brightness(0.95) drop-shadow(-8px -6px 24px rgba(168, 85, 247, 0.16))",
-                }}
-              />
-            </div>
-          ))}
-
-          {/* Dynamic headlamp anchor & soft optical glow tracking the visor across both directions */}
-          <span
-            ref={visorRef}
-            data-visor-anchor="true"
-            aria-hidden="true"
-            className="pointer-events-none absolute h-px w-px"
-            style={{ left: "33.4%", top: "7.4%", zIndex: 4 }}
-          />
-          <div
-            ref={glowRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full"
-            style={{
-              left: "33.4%",
-              top: "7.4%",
-              background:
-                "radial-gradient(circle, rgba(255,255,255,0.72) 0%, rgba(255,222,238,0.36) 34%, rgba(129,140,248,0.14) 68%, transparent 100%)",
-              zIndex: 4,
-            }}
-          />
+          )}
         </div>
+        <div
+          ref={hostRef}
+          className="absolute rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f24dcc]"
+          role={mode === "model" ? "slider" : undefined}
+          tabIndex={mode === "model" ? 0 : -1}
+          aria-label="Rotate explorer"
+          aria-valuemin={0}
+          aria-valuemax={360}
+          aria-valuenow={mode === "model" ? 0 : undefined}
+          aria-valuetext={undefined}
+          aria-hidden={mode !== "model"}
+          style={{
+            left: "53.4%", top: "0%", width: "19.2%", height: "66%",
+            pointerEvents: mode === "model" ? "auto" : "none",
+            visibility: mode === "model" ? "visible" : "hidden",
+          }}
+        >
+        </div>
+        {mode !== "model" && (
+          <span
+            data-visor-anchor="true"
+            data-active="true"
+            aria-hidden="true"
+            className="absolute h-px w-px"
+            style={{ left: phase === "look-right" ? "66.6%" : "59.8%", top: "7.5%" }}
+          />
+        )}
       </div>
     </div>
+    <div ref={canvasHostRef} className="pointer-events-none fixed inset-0 z-[7]" aria-hidden="true">
+      <span ref={anchorRef} data-visor-anchor="true" data-active={mode === "model" ? "true" : "false"}
+        className="pointer-events-none absolute h-px w-px" />
+    </div>
+    </>
   );
 }
