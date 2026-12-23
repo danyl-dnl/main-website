@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
 import kidVrRobotRockImg from "@/app/assets/home/kid-vr-robot-rock.png";
 
 /**
  * Grounded explorer perched on the dark bottom-right rock silhouette (#000000 side).
- * Uses `kid-vr-robot-rock.png` flipped horizontally to face left toward EXCEL,
+ * Uses `kid-vr-robot-rock.png` flipped horizontally to face left toward the multiverse,
  * exposing `data-visor-anchor` so the WebGL2 projection rays fire from his VR specs.
  */
 export default function TelescopeExplorer({
@@ -16,9 +15,6 @@ export default function TelescopeExplorer({
   active: boolean;
   entering?: boolean;
 }) {
-  const [pulseKey, setPulseKey] = useState(0);
-  const [hovered, setHovered] = useState(false);
-
   if (!active) return null;
 
   return (
@@ -65,55 +61,24 @@ export default function TelescopeExplorer({
               </radialGradient>
             </defs>
 
-            <circle
-              cx="484"
-              cy="46"
-              r={hovered ? "34" : "24"}
-              fill="url(#visor-lens-glow)"
-              className="transition-all duration-300"
-            />
-
-            {pulseKey > 0 && (
-              <circle
-                key={pulseKey}
-                cx="484"
-                cy="46"
-                r="22"
-                stroke="#ff9cd8"
-                strokeWidth="2.4"
-                className="multiverse-planet-pulse"
-              />
-            )}
+            <circle cx="484" cy="46" r="24" fill="url(#visor-lens-glow)" />
           </svg>
 
           {/* Grounded cutout illustration on pure-black background */}
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label="Flash projection beam from VR specs into EXCEL multiverse"
-            onClick={() => setPulseKey((k) => k + 1)}
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
-            className="pointer-events-auto relative block h-full w-full cursor-pointer border-0 bg-transparent p-0 focus:outline-none"
-          >
+          <div className="relative block h-full w-full">
             <Image
               src={kidVrRobotRockImg}
-              alt="Explorer standing on a rocky cliff on the right holding a companion robot and projecting the EXCEL multiverse from his VR specs"
-              priority
+              alt="Explorer standing on a rocky outcrop wearing VR specs and looking out across the EXCEL multiverse"
               fill
-              sizes="(max-width: 768px) 130vw, 1020px"
+              priority
+              sizes="(max-width: 768px) 62vw, 38vw"
               className="object-contain object-bottom"
+              style={{
+                filter:
+                  "contrast(1.06) brightness(0.95) drop-shadow(-8px -6px 24px rgba(168, 85, 247, 0.16))",
+              }}
             />
-          </button>
-
-          {/* Pure black bottom edge feather */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[6%]"
-            style={{
-              background: "linear-gradient(to top, #000000 18%, rgba(0,0,0,0) 100%)",
-            }}
-          />
+          </div>
         </div>
       </div>
     </div>

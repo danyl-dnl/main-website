@@ -1,74 +1,189 @@
 /**
- * Synthesizes a brief atmospheric volcanic rumble and rising sub-bass portal sweep
- * using browser Web Audio API on user gesture (no external audio assets required).
+ * Automated Web Audio synthesizer for the 4-second volcanic stone eruption
+ * seamlessly transitioning into the centering & portal zoom-in whoosh (~7.25s total).
  */
-export function playVolcanicEruptionSound(): void {
-  if (typeof window === "undefined") return;
+export function startVolcanicSequenceAudio(
+  getElapsedMs: () => number,
+  totalDurationMs = 7250,
+): () => void {
+  if (typeof window === "undefined") return () => {};
   const AudioCtx =
     window.AudioContext ||
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return;
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return () => {};
 
-  try {
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-    const duration = 2.05;
+  let stopped = false;
+  let started = false;
+  let ctx: AudioContext | null = null;
+  let masterGain: GainNode | null = null;
+  let endTimer: number | null = null;
 
-    // 1. Deep filtered brown/pink seismic rumble noise buffer
-    const bufferSize = Math.floor(ctx.sampleRate * duration);
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    let lastOut = 0;
-    for (let i = 0; i < bufferSize; i++) {
-      const white = Math.random() * 2 - 1;
-      lastOut = (lastOut + 0.04 * white) / 1.04;
-      data[i] = lastOut * 3.2;
+  const removeUnlockListeners = () => {
+    window.removeEventListener("pointerdown", tryUnlock, true);
+    window.removeEventListener("touchstart", tryUnlock, true);
+    window.removeEventListener("keydown", tryUnlock, true);
+  };
+
+  const scheduleFromOffset = (offsetSec: number) => {
+    if (stopped || started || !ctx || ctx.state !== "running") return;
+    const totalSec = totalDurationMs / 1000;
+    const remainingSec = totalSec - offsetSec;
+    if (remainingSec <= 0.25) {
+      cleanup();
+      return;
     }
 
+    started = true;
+    removeUnlockListeners();
+
+    const now = ctx.currentTime;
+    const bufLen = Math.max(1, Math.floor(ctx.sampleRate * totalSec));
+
+    // Full-timeline buffer: 0-4s volcanic rumble + basalt crackle, 4-7.25s portal wind whoosh
+    const buffer = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let brown = 0;
+    for (let i = 0; i < bufLen; i++) {
+      const t = i / ctx.sampleRate;
+      const white = Math.random() * 2 - 1;
+      brown = (brown + 0.036 * white) / 1.036;
+
+      // Crackle grain bursts during the 4-second stone eruption
+      const eruptMix = t < 4.3 ? 1 - Math.max(0, (t - 3.6) / 0.7) : 0;
+      const crackle =
+        eruptMix > 0 && Math.random() > 0.9965
+          ? (Math.random() * 2 - 1) * 0.62 * eruptMix
+          : 0;
+
+      data[i] = Math.max(-1, Math.min(1, brown * 3.1 + crackle));
+    }
+
+    masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.001, now);
+    masterGain.gain.linearRampToValueAtTime(0.95, now + 0.35);
+
+    const fadeOutStart = Math.max(0.05, remainingSec - 0.65);
+    masterGain.gain.setValueAtTime(0.95, now + fadeOutStart);
+    masterGain.gain.exponentialRampToValueAtTime(0.001, now + remainingSec);
+    masterGain.connect(ctx.destination);
+
+    // Filtered noise bed aligned to exact timeline offset
     const noiseSrc = ctx.createBufferSource();
     noiseSrc.buffer = buffer;
 
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(95, now);
-    filter.frequency.exponentialRampToValueAtTime(360, now + 0.7);
-    filter.frequency.exponentialRampToValueAtTime(1100, now + 1.55);
-    filter.frequency.exponentialRampToValueAtTime(120, now + duration);
-    filter.Q.value = 1.8;
+    filter.Q.value = 1.65;
+
+    const at = (sec: number) => Math.max(0, sec - offsetSec);
+    filter.frequency.setValueAtTime(offsetSec < 4 ? 145 : 320, now);
+    if (offsetSec < 3.8) {
+      filter.frequency.exponentialRampToValueAtTime(290, now + at(3.8));
+    }
+    if (offsetSec < 5.5) {
+      filter.frequency.exponentialRampToValueAtTime(640, now + at(5.5));
+    }
+    filter.frequency.exponentialRampToValueAtTime(115, now + remainingSec);
 
     const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.001, now);
-    noiseGain.gain.linearRampToValueAtTime(0.28, now + 0.25);
-    noiseGain.gain.setValueAtTime(0.24, now + 1.25);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    noiseGain.gain.setValueAtTime(0.28, now);
 
     noiseSrc.connect(filter);
     filter.connect(noiseGain);
-    noiseGain.connect(ctx.destination);
-    noiseSrc.start(now);
-    noiseSrc.stop(now + duration);
+    noiseGain.connect(masterGain);
+    noiseSrc.start(now, offsetSec, remainingSec);
 
-    // 2. Sub-bass portal resonance sweep when EXCEL surges forward
+    // Deep sub-bass portal resonance swelling smoothly during centering + zoom
     const osc = ctx.createOscillator();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(48, now);
-    osc.frequency.exponentialRampToValueAtTime(86, now + 1.2);
-    osc.frequency.exponentialRampToValueAtTime(36, now + duration);
+    osc.frequency.setValueAtTime(offsetSec < 4 ? 44 : 62, now);
+    if (offsetSec < 5.8) {
+      osc.frequency.exponentialRampToValueAtTime(76, now + at(5.8));
+    }
+    osc.frequency.exponentialRampToValueAtTime(34, now + remainingSec);
 
     const oscGain = ctx.createGain();
-    oscGain.gain.setValueAtTime(0.001, now);
-    oscGain.gain.linearRampToValueAtTime(0.18, now + 0.35);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    oscGain.gain.setValueAtTime(offsetSec < 3.4 ? 0.06 : 0.14, now);
+    if (offsetSec < 4.4) {
+      oscGain.gain.linearRampToValueAtTime(0.16, now + at(4.4));
+    }
+    oscGain.gain.exponentialRampToValueAtTime(0.001, now + remainingSec);
 
     osc.connect(oscGain);
-    oscGain.connect(ctx.destination);
+    oscGain.connect(masterGain);
     osc.start(now);
-    osc.stop(now + duration);
+    osc.stop(now + remainingSec);
 
-    window.setTimeout(() => {
+    endTimer = window.setTimeout(
+      cleanup,
+      Math.round((remainingSec + 0.15) * 1000),
+    );
+  };
+
+  function tryUnlock() {
+    if (stopped || started || !ctx) return;
+    ctx
+      .resume()
+      .then(() => {
+        if (!stopped && ctx && ctx.state === "running") {
+          scheduleFromOffset(Math.max(0, getElapsedMs() / 1000));
+        }
+      })
+      .catch(() => {});
+  }
+
+  function cleanup() {
+    if (stopped) return;
+    stopped = true;
+    removeUnlockListeners();
+    if (endTimer !== null) {
+      window.clearTimeout(endTimer);
+      endTimer = null;
+    }
+    if (ctx && masterGain && ctx.state === "running") {
+      try {
+        const t = ctx.currentTime;
+        masterGain.gain.cancelScheduledValues(t);
+        masterGain.gain.setValueAtTime(
+          Math.max(0.001, masterGain.gain.value),
+          t,
+        );
+        masterGain.gain.exponentialRampToValueAtTime(0.0005, t + 0.15);
+      } catch {
+        // Ignore fade cleanup error
+      }
+      const closingCtx = ctx;
+      window.setTimeout(() => {
+        closingCtx.close().catch(() => {});
+      }, 180);
+    } else if (ctx) {
       ctx.close().catch(() => {});
-    }, Math.round((duration + 0.25) * 1000));
+    }
+    ctx = null;
+    masterGain = null;
+  }
+
+  try {
+    ctx = new AudioCtx();
+    if (ctx.state === "running") {
+      scheduleFromOffset(Math.max(0, getElapsedMs() / 1000));
+    } else {
+      ctx
+        .resume()
+        .then(() => {
+          if (!stopped && ctx && ctx.state === "running") {
+            scheduleFromOffset(Math.max(0, getElapsedMs() / 1000));
+          }
+        })
+        .catch(() => {});
+      window.addEventListener("pointerdown", tryUnlock, true);
+      window.addEventListener("touchstart", tryUnlock, true);
+      window.addEventListener("keydown", tryUnlock, true);
+    }
   } catch {
     // Ignore autoplay or Web Audio restrictions silently
   }
+
+  return cleanup;
 }

@@ -6,7 +6,7 @@ import ExcelWorldView from "@/components/home/excel-world-view";
 import VortexRocks, {
   type VortexOriginState,
 } from "@/components/home/vortex-rocks";
-import { playVolcanicEruptionSound } from "@/components/home/volcanic-audio";
+import { startVolcanicSequenceAudio } from "@/components/home/volcanic-audio";
 import { getSceneLayout, type SceneLayout } from "./scene-layout";
 import Competitions from "@/components/competitions/competitions";
 import Events from "@/components/events/events";
@@ -40,7 +40,6 @@ uniform float uFly;
 uniform float uCenterT;
 uniform float uZoom;
 uniform float uErupt;
-uniform vec3  uPulse;
 
 out vec4 outColor;
 
@@ -220,14 +219,8 @@ void main() {
       float specPulse = 0.72 + 0.28 * pow(0.5 + 0.5 * sin(along * 12.0 - ct * 2.8), 2.0);
       float nearSpecsBoost = 0.52 + 0.78 * exp(-along * 4.5);
 
-      float clickSurge = 1.0;
-      if (uPulse.z >= 0.0 && uPulse.z < 1.2) {
-        float pulseFront = exp(-pow((tBeam - uPulse.z * 1.35) / 0.14, 2.0));
-        clickSurge += pulseFront * 1.65 * (1.0 - smoothstep(0.0, 1.2, uPulse.z));
-      }
-
       vec3 beamTint = mix(compSoft, mix(compPink, eventPeriw, 0.55), smoothstep(0.12, 0.95, tBeam));
-      float beamLum = coneEdge * originMask * farFade * raysFine * raysCoarse * specPulse * nearSpecsBoost * clickSurge;
+      float beamLum = coneEdge * originMask * farFade * raysFine * raysCoarse * specPulse * nearSpecsBoost;
       col += beamTint * beamLum * 0.50 * (1.0 - smoothstep(0.0, 0.70, max(centerT, zoomT)));
     }
   }
@@ -284,12 +277,14 @@ void main() {
     float galFalloff = exp(-galR * galR / 0.13) * (0.28 + 0.72 * arms);
     uniCol += mix(compPink, eventBlue, clamp(0.45 + pW.x * 1.1, 0.0, 1.0)) * (galFalloff * 0.48 + fineArms * exp(-galR * 3.8) * 0.24 + ringRipples * 0.32) * eruptBoost;
 
-    // Turbulent volcanic magma caldera cracks & ash noise inside the swirling eye
+    // Turbulent volcanic magma tendrils & ash grain noise along swirling throat (hollow tunnel eye on zoom, never a solid orb)
+    float throatEye = mix(0.28 + 0.72 * smoothstep(0.008, 0.042, galR), smoothstep(0.016, 0.105, galR), smoothstep(0.08, 0.72, zoomT));
     float ventTurb = ridged(galPlane * 7.5 + vec2(ct * 1.4, -ct * 1.1) * uCloudAnimate);
     float ventNoise = fbm3(galPlane * 12.0 - vec2(ct * 2.2, ct * 1.6) * uCloudAnimate);
-    float calderaGlow = exp(-galR * galR / (0.018 + clamp(uErupt, 0.0, 1.0) * 0.025));
-    uniCol += mix(compPink, compWhite, pow(ventTurb, 2.2)) * calderaGlow * (0.55 + 0.85 * ventNoise) * eruptBoost;
-    uniCol += mix(compSoft, eventPeriw, ventNoise) * (hash12(frag + floor(ct * 24.0)) - 0.5) * (0.05 + clamp(uErupt, 0.0, 1.0) * 0.09) * exp(-galR * 2.8);
+    float calderaGlow = exp(-galR * galR / (0.022 + clamp(uErupt, 0.0, 1.0) * 0.028)) * (0.45 + 0.55 * arms) * throatEye;
+    uniCol += mix(compPink, mix(eventPeriw, compWhite, 0.45), pow(ventTurb, 2.2)) * calderaGlow * (0.48 + 0.72 * ventNoise) * eruptBoost;
+    float noiseStrength = mix(0.03, 0.13, clamp(uErupt + zoomT * 0.65, 0.0, 1.0)) * (1.0 - smoothstep(0.75, 1.0, zoomT));
+    uniCol += mix(compSoft, eventPeriw, ventNoise) * (hash12(frag + floor(ct * 28.0)) - 0.5) * noiseStrength * exp(-galR * 1.9);
 
     // Distant second Spiral Galaxy in the upper-left deep universe
     vec2 g2Origin = vec2(aspect > 1.05 ? -0.42 : -0.32, 0.29) + uPointer * vec2(0.010, 0.007);
@@ -453,17 +448,18 @@ export default function Page() {
   const [layout, setLayout] = useState<SceneLayout>("desktop");
   const [activeSection, setActiveSection] = useState<SectionId>("home");
   const [worldState, setWorldState] = useState<
-    "erupting" | "centering" | "zooming" | "inside" | "outside"
+    "erupting" | "centering" | "zooming" | "inside"
   >("erupting");
 
   const sequenceRef = useRef<{
-    phase: "erupting" | "centering" | "zooming" | "inside" | "outside";
+    phase: "erupting" | "centering" | "zooming" | "inside";
     startAt: number;
   }>({
     phase: "erupting",
     startAt: 0,
   });
   const cachedRestRef = useRef<{ x: number; y: number }>({ x: 0.32, y: 0.56 });
+  const audioStopRef = useRef<(() => void) | null>(null);
   const vortexOriginRef = useRef<VortexOriginState>({
     nx: 0.32,
     ny: 0.44,
@@ -480,31 +476,42 @@ export default function Page() {
     window.history.replaceState(null, "", `#${section}`);
   };
 
-  const enterExcelWorld = () => {
-    if (worldState !== "erupting" && worldState !== "outside") return;
-    playVolcanicEruptionSound();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      sequenceRef.current = { phase: "inside", startAt: performance.now() };
-      setWorldState("inside");
+  const replayPortalSequence = () => {
+    sequenceRef.current = { phase: "erupting", startAt: performance.now() };
+    setWorldState("erupting");
+  };
+
+  // Continuous volcanic rumble & zoom audio across the 4s eruption + centering/zoom entry
+  useEffect(() => {
+    if (activeSection !== "home") {
+      audioStopRef.current?.();
+      audioStopRef.current = null;
       return;
     }
-    sequenceRef.current = { phase: "centering", startAt: performance.now() };
-    setWorldState("centering");
-  };
+    if (worldState !== "erupting") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  const exitExcelWorld = () => {
-    sequenceRef.current = { phase: "outside", startAt: performance.now() };
-    setWorldState("outside");
-  };
+    audioStopRef.current?.();
+    const seqStart = performance.now();
+    audioStopRef.current = startVolcanicSequenceAudio(
+      () => performance.now() - seqStart,
+      7250,
+    );
+  }, [activeSection, worldState]);
 
-  // Automatic 4s stone eruption -> smooth center glide -> portal zoom -> sections
+  useEffect(() => {
+    return () => {
+      audioStopRef.current?.();
+      audioStopRef.current = null;
+    };
+  }, []);
+
+  // Strictly automated 4s stone eruption -> smooth center glide -> portal zoom -> sections
   useEffect(() => {
     if (activeSection !== "home") return;
 
     if (
-      (worldState === "erupting" ||
-        worldState === "centering" ||
-        worldState === "zooming") &&
+      worldState !== "inside" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       sequenceRef.current = { phase: "inside", startAt: performance.now() };
@@ -590,7 +597,6 @@ export default function Page() {
     const uCenterT = gl.getUniformLocation(prog, "uCenterT");
     const uZoom = gl.getUniformLocation(prog, "uZoom");
     const uErupt = gl.getUniformLocation(prog, "uErupt");
-    const uPulse = gl.getUniformLocation(prog, "uPulse");
     const uExposure = gl.getUniformLocation(prog, "uExposure");
     gl.uniform1f(uExposure, CONFIG.exposure);
     gl.uniform2f(uPointer, 0, 0);
@@ -600,7 +606,6 @@ export default function Page() {
     gl.uniform1f(uCenterT, 0);
     gl.uniform1f(uZoom, 0);
     gl.uniform1f(uErupt, 0);
-    gl.uniform3f(uPulse, 0.5, 0.2, -1.0);
 
     let alive = true;
     const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -614,7 +619,6 @@ export default function Page() {
     let lastSmallFrame = 0;
     const targetPointer = { x: 0, y: 0, active: false };
     const smoothPointer = { x: 0, y: 0 };
-    const pulseState = { x: 0.5, y: 0.2, start: -9999 };
     const start = performance.now();
     const draw = (now = performance.now()) => {
       const elapsed = (now - start) * 0.001;
@@ -651,7 +655,7 @@ export default function Page() {
       const seq = sequenceRef.current;
       if (seq.startAt === 0) seq.startAt = now;
 
-      if (seq.phase === "erupting" || seq.phase === "outside") {
+      if (seq.phase === "erupting") {
         let restCx = vw >= 1024 ? 0.32 : 0.50;
         let restCy = vw >= 1024 ? 0.56 : 0.68;
         if (stageEl) {
@@ -668,18 +672,18 @@ export default function Page() {
 
       let centerT = 0;
       let zoomT = 0;
-      let eruptVal = 0.3;
+      let eruptVal = 0.42;
       let rocksSpawning = true;
       let rocksOpacity = 1;
 
       if (seq.phase === "erupting") {
         const eT = Math.min(1, Math.max(0, (now - seq.startAt) / 4000));
-        eruptVal = 0.35 + 0.22 * Math.sin(elapsed * 2.8) + 0.28 * eT;
+        eruptVal = 0.45 + 0.22 * Math.sin(elapsed * 2.8) + 0.28 * eT;
       } else if (seq.phase === "centering") {
         const t = Math.min(1, Math.max(0, (now - seq.startAt) / 1500));
         centerT = quintic(t);
         zoomT = t > 0.72 ? Math.pow((t - 0.72) / 0.28, 2) * 0.06 : 0;
-        eruptVal = 0.65 * (1 - 0.35 * t);
+        eruptVal = 0.68 * (1 - 0.3 * t);
         rocksSpawning = false;
         rocksOpacity = 1 - quintic(t);
       } else if (seq.phase === "zooming") {
@@ -688,18 +692,15 @@ export default function Page() {
         const smoothZip =
           t * t * (3 - 2 * t) * 0.35 + Math.pow(t, 2.25) * 0.65;
         zoomT = 0.06 + 0.94 * smoothZip;
-        eruptVal = 0.42 * (1 - t * 0.85);
+        eruptVal = 0.52 * (1 - t * 0.75);
         rocksSpawning = false;
         rocksOpacity = 0;
-      } else if (seq.phase === "inside") {
+      } else {
         centerT = 1;
         zoomT = 1;
         eruptVal = 0;
         rocksSpawning = false;
         rocksOpacity = 0;
-      } else {
-        // "outside" interactive resting mode after exiting visor
-        eruptVal = 0.25 + 0.14 * Math.sin(elapsed * 2.1);
       }
 
       const restPt = cachedRestRef.current;
@@ -734,8 +735,6 @@ export default function Page() {
         exposureVal = CONFIG.exposure * (0.55 + 0.45 * flyVal + surge);
       }
 
-      const pulseAge = pulseState.start > 0 ? (now - pulseState.start) * 0.001 : -1.0;
-
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uCloudMotion, reducedMotion ? 0.0 : elapsed);
       gl.uniform1f(uCloudAnimate, reducedMotion ? 0.0 : 1.0);
@@ -746,7 +745,6 @@ export default function Page() {
       gl.uniform1f(uCenterT, centerT);
       gl.uniform1f(uZoom, zoomT);
       gl.uniform1f(uErupt, eruptVal);
-      gl.uniform3f(uPulse, pulseState.x, pulseState.y, pulseAge >= 0 && pulseAge < 1.25 ? pulseAge : -1.0);
       gl.uniform1f(uExposure, exposureVal);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
@@ -784,17 +782,8 @@ export default function Page() {
     const onPointerLeave = () => {
       targetPointer.active = false;
     };
-    const onPointerDown = (event: PointerEvent) => {
-      if (!isHomeActiveRef.current || reducedMotion) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("a, nav, [role='dialog']")) return;
-      pulseState.x = Math.max(0, Math.min(1, event.clientX / Math.max(window.innerWidth, 1)));
-      pulseState.y = Math.max(0, Math.min(1, 1 - event.clientY / Math.max(window.innerHeight, 1)));
-      pulseState.start = performance.now();
-    };
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerleave", onPointerLeave);
-    window.addEventListener("pointerdown", onPointerDown, { passive: true });
 
     const onMotionChange = (ev: MediaQueryListEvent) => {
       reducedMotion = forceFrozenFrame || ev.matches;
@@ -853,7 +842,6 @@ export default function Page() {
       window.removeEventListener("orientationchange", onResize);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerleave", onPointerLeave);
-      window.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       resumeLoopRef.current = null;
       gl.deleteBuffer(buf);
@@ -916,29 +904,18 @@ export default function Page() {
             data-layout={layout}
             style={{ zIndex: 10 }}
           >
-            {/* Clickable swirling vortex core aligned with .scene-wordmark */}
-            <button
-              type="button"
+            {/* Non-interactive anchor keeping stage vortex center synced */}
+            <div
               data-vortex-anchor="true"
-              onClick={enterExcelWorld}
-              aria-label="Enter the swirling EXCEL multiverse portal"
-              className={`scene-wordmark group flex aspect-square max-w-[220px] items-center justify-center rounded-full border-0 bg-transparent p-0 focus:outline-none sm:max-w-[260px] ${
-                worldState === "erupting" || worldState === "outside"
-                  ? "pointer-events-auto cursor-pointer"
-                  : "pointer-events-none"
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className="h-32 w-32 rounded-full border border-[#f24dcc]/0 transition-all duration-300 group-hover:scale-110 group-hover:border-[#ff9cd8]/45 group-hover:shadow-[0_0_48px_rgba(242,77,204,0.42)] sm:h-40 sm:w-40"
-              />
-            </button>
+              aria-hidden="true"
+              className="scene-wordmark pointer-events-none"
+            />
           </div>
         )}
       </main>
 
       {activeSection === "home" && worldState === "inside" && (
-        <ExcelWorldView onExit={exitExcelWorld} onNavigate={navigateTo} />
+        <ExcelWorldView onExit={replayPortalSequence} onNavigate={navigateTo} />
       )}
 
       <Navbar
