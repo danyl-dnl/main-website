@@ -268,10 +268,10 @@ void main() {
     );
     float galR = length(galPlane);
     float galAng = atan(galPlane.y, galPlane.x);
-    float swirlAngle = galAng + 4.4 * log(max(galR, 0.04)) - ct * 0.24 * uCloudAnimate;
+    float swirlAngle = galAng + 4.4 * log(max(galR, 0.04)) - ct * 0.95 * uCloudAnimate;
     float arms = 0.5 + 0.5 * cos(swirlAngle * 2.0);
-    float fineArms = ridged(vec2(galR * 6.5 - ct * 0.15 * uCloudAnimate, sin(swirlAngle) * 2.0));
-    float ringRipples = pow(0.5 + 0.5 * cos(galR * 44.0 - ct * 1.4 * uCloudAnimate), 3.0) * exp(-galR * 4.6);
+    float fineArms = ridged(vec2(galR * 6.5 - ct * 0.65 * uCloudAnimate, sin(swirlAngle) * 2.0));
+    float ringRipples = pow(0.5 + 0.5 * cos(galR * 44.0 - ct * 3.0 * uCloudAnimate), 3.0) * exp(-galR * 4.6);
     float galFalloff = exp(-galR * galR / 0.13) * (0.28 + 0.72 * arms);
     uniCol += mix(compPink, eventBlue, clamp(0.45 + pW.x * 1.1, 0.0, 1.0)) * (galFalloff * 0.48 + fineArms * exp(-galR * 3.8) * 0.24 + ringRipples * 0.32);
 
