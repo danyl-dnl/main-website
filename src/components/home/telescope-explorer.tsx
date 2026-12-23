@@ -6,6 +6,7 @@ import Image from "next/image";
 import rockRobotBaseImg from "@/app/assets/home/rock-robot-base.png";
 import kidPoseRightImg from "@/app/assets/home/kid-pose-right.png";
 import kidExplorerOnlyImg from "@/app/assets/home/kid-explorer-only.png";
+import { COMPACT_QUERY } from "@/app/scene-layout";
 
 export type ExplorerGazePhase = "look-right" | "turning" | "discovered";
 
@@ -36,17 +37,27 @@ export default function TelescopeExplorer({
     const host = hostRef.current;
     const canvasHost = canvasHostRef.current;
     const anchor = anchorRef.current;
-    import("./explorer-scene").then(({ mountExplorer }) => {
-      if (cancelled) return;
-      try {
-        dispose = mountExplorer(canvasHost, anchor, { turn: turnRef, aim: aimRef, beam: beamRef }, host);
-        setMode("model");
-      } catch {
-        setMode("fallback");
-      }
-    }).catch(() => { if (!cancelled) setMode("fallback"); });
+    const loadModel = () => {
+      import("./explorer-scene").then(({ mountExplorer }) => {
+        if (cancelled) return;
+        try {
+          dispose = mountExplorer(canvasHost, anchor, { turn: turnRef, aim: aimRef, beam: beamRef }, host);
+          setMode("model");
+        } catch {
+          setMode("fallback");
+        }
+      }).catch(() => { if (!cancelled) setMode("fallback"); });
+    };
+    // Give the mobile hero and its entry button time to paint first.
+    const defer = window.matchMedia(COMPACT_QUERY).matches;
+    const idle = defer && typeof window.requestIdleCallback === "function"
+      ? window.requestIdleCallback(loadModel, { timeout: 1200 }) : undefined;
+    const timer = defer && idle === undefined ? window.setTimeout(loadModel, 300) : undefined;
+    if (!defer) loadModel();
     return () => {
       cancelled = true;
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      if (timer !== undefined) window.clearTimeout(timer);
       dispose?.();
     };
   }, [active, turnRef, aimRef, beamRef]);
@@ -85,7 +96,7 @@ export default function TelescopeExplorer({
         </div>
         <div
           ref={hostRef}
-          className="absolute rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f24dcc]"
+          className="absolute touch-pan-y rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f24dcc]"
           role={mode === "model" ? "slider" : undefined}
           tabIndex={mode === "model" ? 0 : -1}
           aria-label="Rotate explorer"

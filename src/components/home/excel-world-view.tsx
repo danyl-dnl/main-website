@@ -188,7 +188,7 @@ export default function ExcelWorldView({
       }}
     >
       {/* Subtle VR Visor Top-Left Return Pill & Sector HUD */}
-      <div className="pointer-events-none fixed left-3 top-4 z-40 flex items-center gap-3 sm:left-6 sm:top-6">
+      <div className="world-return pointer-events-none fixed left-3 top-4 z-40 flex items-center gap-3 sm:left-6 sm:top-6">
         <button
           type="button"
           onClick={onExit}

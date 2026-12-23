@@ -109,10 +109,37 @@ export default function Navbar({
         />
       )}
 
+      <header className="site-mobile-nav">
+        <div className="site-mobile-nav-bar">
+          <a href="#home" className="site-mobile-brand" onClick={(event) => {
+            event.preventDefault();
+            selectLink("home");
+          }}>EXCEL <span>TECH FEST</span></a>
+          <button type="button" className="site-mobile-menu-toggle" aria-expanded={open}
+            aria-controls="mobile-site-menu" aria-label={open ? "Close navigation" : "Open navigation"}
+            onClick={() => setOpen(!open)}>
+            {open ? "Close" : "Menu"}
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              {open ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+            </svg>
+          </button>
+        </div>
+        {open && (
+          <nav id="mobile-site-menu" className="site-mobile-menu" aria-label="Mobile navigation">
+            {NAV_ITEMS.filter((item) => item.section).map(({ label, section, href }) => (
+              <a key={label} href={href} aria-current={active === label ? "page" : undefined}
+                onClick={(event) => { event.preventDefault(); selectLink(section); }}>
+                <NavIcon label={label} /> {label}
+              </a>
+            ))}
+          </nav>
+        )}
+      </header>
+
       <aside
         data-layout={layout}
         aria-label="Primary navigation"
-        className="pointer-events-none fixed right-5 top-8 z-[80] sm:right-9 sm:top-12"
+        className="site-sidebar pointer-events-none fixed right-5 top-8 z-[80] sm:right-9 sm:top-12"
       >
         <nav
           data-site-navbar

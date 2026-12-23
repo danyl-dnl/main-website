@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createExplorerModel } from "./explorer-model";
+import { COMPACT_QUERY } from "@/app/scene-layout";
 
 type ExplorerControls = {
   turn: { current: number };
@@ -21,8 +22,14 @@ type Foot = {
 
 /** Mounts an articulated, grounded explorer over the illustrated outcrop. */
 export function mountExplorer(host: HTMLDivElement, anchor: HTMLSpanElement, controls: ExplorerControls, hitbox: HTMLDivElement) {
+  const compactQuery = window.matchMedia(COMPACT_QUERY);
+  let compact = compactQuery.matches;
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+  const onCompactChange = () => {
+    compact = compactQuery.matches;
+  };
+  compactQuery.addEventListener("change", onCompactChange);
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -225,6 +232,7 @@ export function mountExplorer(host: HTMLDivElement, anchor: HTMLSpanElement, con
 
   renderer.setAnimationLoop((time: number) => {
     if (document.hidden) return;
+    if (compact && lastTime && time - lastTime < 1000 / 24) return;
     const dt = Math.max(0, Math.min(0.1, (time - (lastTime || time)) / 1000));
     lastTime = time;
     const t = clamp(controls.turn.current, 0, 1);
@@ -384,6 +392,7 @@ export function mountExplorer(host: HTMLDivElement, anchor: HTMLSpanElement, con
     if (controls.beam) controls.beam.current.active = false;
     renderer.setAnimationLoop(null);
     observer.disconnect();
+    compactQuery.removeEventListener("change", onCompactChange);
     hitbox.removeEventListener("keydown", onKeyDown);
     hitbox.removeEventListener("pointerdown", down);
     hitbox.removeEventListener("pointermove", move);

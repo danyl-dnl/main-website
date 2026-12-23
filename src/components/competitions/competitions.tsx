@@ -5,6 +5,7 @@ import Image from "next/image";
 import petalWaveLeft from "@/app/assets/petals/left.webp";
 import petalWaveRight from "@/app/assets/petals/right.webp";
 import CompetitionModal from "./competitionmodal";
+import MobileCatalog from "../shared/mobile-catalog";
 import {
   COMPETITIONS_DATA,
   type CompetitionCategory,
@@ -468,11 +469,25 @@ export default function Competitions() {
       id="competitions"
       aria-label="Competitions"
       tabIndex={-1}
-      className="relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col items-center justify-evenly overflow-hidden px-3 pb-[clamp(8px,2svh,28px)] pt-[clamp(112px,14.5svh,142px)] sm:px-8 lg:pt-[clamp(128px,15svh,160px)]"
+      className="browse-section relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col items-center justify-evenly overflow-hidden px-3 pb-[clamp(8px,2svh,28px)] pt-[clamp(112px,14.5svh,142px)] sm:px-8 lg:pt-[clamp(128px,15svh,160px)]"
       style={{
         background: "#000000",
       }}
     >
+      <MobileCatalog title="Competitions" query={searchQuery} onQueryChange={(value) => {
+        setSearchQuery(value);
+        setActiveIndex(0);
+      }} filters={[{
+        label: "Category", value: selectedCategory, options: CATEGORIES,
+        onChange: (value) => {
+          const category = CATEGORIES.find((entry) => entry.value === value);
+          if (category) setSelectedCategory(category.value);
+          setActiveIndex(0);
+        },
+      }]} items={filteredCompetitions.map((item) => ({
+        id: item.id, title: item.title, meta: `${item.category} · ${item.date}`,
+        description: item.description, onOpen: () => setSelectedItem(item),
+      }))} />
 
       {/* Heading flanked by left & right petal waves */}
       <div className="relative flex w-full max-w-[1480px] shrink-0 items-center justify-center py-0 sm:py-1">

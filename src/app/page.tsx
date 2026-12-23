@@ -1,25 +1,29 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import Navbar, { type SectionId } from "../components/navbar";
 import TelescopeExplorer, {
   type ExplorerGazePhase,
 } from "@/components/home/telescope-explorer";
-import ExcelWorldView from "@/components/home/excel-world-view";
 import VortexRocks, {
   type VortexOriginState,
 } from "@/components/home/vortex-rocks";
 import { startVolcanicSequenceAudio } from "@/components/home/volcanic-audio";
-import { getSceneLayout, type SceneLayout } from "./scene-layout";
-import Competitions from "@/components/competitions/competitions";
-import Events from "@/components/events/events";
-import Schedule from "@/components/schedule/schedule";
-
+import { COMPACT_QUERY, getSceneLayout, type SceneLayout } from "./scene-layout";
+const ExcelWorldView = lazy(() => import("@/components/home/excel-world-view"));
+const Competitions = lazy(() => import("@/components/competitions/competitions"));
+const Events = lazy(() => import("@/components/events/events"));
+const Schedule = lazy(() => import("@/components/schedule/schedule"));
 
 const CONFIG = {
   exposure: 1.15,
   maxDpr: 1.5,
-  mobileMaxDpr: 1.25,
+  mobileMaxDpr: 0.85,
 };
+
+const DESKTOP_TIMING = { turn: 3600, erupt: 4000, zoom: 2200 };
+const COMPACT_TIMING = { turn: 850, erupt: 1000, zoom: 850 };
+const getSequenceTiming = () =>
+  window.matchMedia(COMPACT_QUERY).matches ? COMPACT_TIMING : DESKTOP_TIMING;
 
 const VERT = /* glsl */ `#version 300 es
 in vec2 aPos;
@@ -605,19 +609,6 @@ export default function Page() {
   const turnProgressRef = useRef(0);
   const explorerAimRef = useRef({ x: 0, y: 0, strength: 0 });
   const projectedBeamRef = useRef({ x: 1, y: 0.3, visibility: 0, active: false });
-  const interactiveExplorerRef = useRef(false);
-  const [interactiveExplorer, setInteractiveExplorer] = useState(false);
-
-  useEffect(() => {
-    const query = window.matchMedia("(min-width: 1024px) and (pointer: fine)");
-    const sync = () => {
-      interactiveExplorerRef.current = query.matches;
-      setInteractiveExplorer(query.matches);
-    };
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
   const vortexOriginRef = useRef<VortexOriginState>({
     nx: 0.32,
     ny: 0.44,
@@ -637,6 +628,10 @@ export default function Page() {
   const replayDiscovery = () => {
     sequenceRef.current = { phase: "look-right", startAt: performance.now() };
     setWorldState("look-right");
+  };
+
+  const enterExcel = () => {
+    setWorldState(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "inside" : "turning");
   };
 
   // Continuous volcanic rumble & zoom audio starting as illuminated swirl erupts rocks
@@ -668,10 +663,8 @@ export default function Page() {
   useEffect(() => {
     if (activeSection !== "home") return;
 
-    if (
-      worldState !== "inside" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+    if (worldState !== "look-right" && worldState !== "inside" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       sequenceRef.current = { phase: "inside", startAt: performance.now() };
       const tId = window.setTimeout(() => setWorldState("inside"), 0);
       return () => window.clearTimeout(tId);
@@ -680,23 +673,21 @@ export default function Page() {
     sequenceRef.current = { phase: worldState, startAt: performance.now() };
 
     if (worldState === "look-right") {
-      if (interactiveExplorer) return;
-      const id = window.setTimeout(() => setWorldState("turning"), 2100);
-      return () => window.clearTimeout(id);
+      return;
     }
     if (worldState === "turning") {
-      const id = window.setTimeout(() => setWorldState("erupting"), 3650);
+      const id = window.setTimeout(() => setWorldState("erupting"), getSequenceTiming().turn);
       return () => window.clearTimeout(id);
     }
     if (worldState === "erupting") {
-      const id = window.setTimeout(() => setWorldState("zooming"), 4000);
+      const id = window.setTimeout(() => setWorldState("zooming"), getSequenceTiming().erupt);
       return () => window.clearTimeout(id);
     }
     if (worldState === "zooming") {
-      const id = window.setTimeout(() => setWorldState("inside"), 2200);
+      const id = window.setTimeout(() => setWorldState("inside"), getSequenceTiming().zoom);
       return () => window.clearTimeout(id);
     }
-  }, [activeSection, worldState, interactiveExplorer]);
+  }, [activeSection, worldState]);
 
   useEffect(() => {
     const syncFromHash = () => {
@@ -716,11 +707,11 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
-    isHomeActiveRef.current = activeSection === "home";
-    if (activeSection === "home") {
+    isHomeActiveRef.current = activeSection === "home" && worldState !== "inside";
+    if (isHomeActiveRef.current) {
       resumeLoopRef.current?.();
     }
-  }, [activeSection]);
+  }, [activeSection, worldState]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -731,7 +722,7 @@ export default function Page() {
       alpha: false,
       depth: false,
       stencil: false,
-      powerPreference: "high-performance",
+      powerPreference: window.matchMedia(COMPACT_QUERY).matches ? "low-power" : "high-performance",
     });
     if (!gl) {
       console.warn("WebGL2 not supported");
@@ -781,6 +772,7 @@ export default function Page() {
     const forceFrozenFrame = new URLSearchParams(window.location.search).get("freeze") === "1";
     let reducedMotion = forceFrozenFrame || reducedMotionQuery.matches;
     let sceneLayout = getSceneLayout(window.innerWidth, document.documentElement.clientHeight);
+    let compactScene = window.matchMedia(COMPACT_QUERY).matches;
     setLayout(sceneLayout);
 
     let dpr = 1;
@@ -852,20 +844,20 @@ export default function Page() {
       if (seq.phase === "look-right") {
         sweepT = 0;
       } else if (seq.phase === "turning") {
-        const t = Math.min(1, Math.max(0, (now - seq.startAt) / 3600));
+        const t = Math.min(1, Math.max(0, (now - seq.startAt) / (compactScene ? COMPACT_TIMING.turn : DESKTOP_TIMING.turn)));
         // Slow unhurried sine ease matching 3600ms .kid-turn-* animation
         sweepT = 0.5 - 0.5 * Math.cos(Math.PI * t);
         flareVal = Math.pow(Math.sin(t * Math.PI), 4.0) * 0.72;
         eruptVal = sweepT > 0.72 ? ((sweepT - 0.72) / 0.28) * 0.35 : 0;
       } else if (seq.phase === "erupting") {
         sweepT = 1;
-        const eT = Math.min(1, Math.max(0, (now - seq.startAt) / 4000));
+        const eT = Math.min(1, Math.max(0, (now - seq.startAt) / (compactScene ? COMPACT_TIMING.erupt : DESKTOP_TIMING.erupt)));
         eruptVal = 0.45 + 0.22 * Math.sin(elapsed * 2.8) + 0.28 * eT;
         rocksSpawning = true;
         rocksOpacity = 1;
       } else if (seq.phase === "zooming") {
         sweepT = 1;
-        const t = Math.min(1, Math.max(0, (now - seq.startAt) / 2200));
+        const t = Math.min(1, Math.max(0, (now - seq.startAt) / (compactScene ? COMPACT_TIMING.zoom : DESKTOP_TIMING.zoom)));
         zoomT = quintic(t);
         insideMix = t > 0.56 ? quintic((t - 0.56) / 0.44) : 0;
         eruptVal = 0.68 * (1 - 0.65 * t);
@@ -880,7 +872,7 @@ export default function Page() {
 
       // Sweep illumination arc smoothly across the sky in sync with 3D turnaround
       const aim = explorerAimRef.current;
-      const aimEnabled = interactiveExplorerRef.current && seq.phase === "look-right" && !reducedMotion;
+      const aimEnabled = seq.phase === "look-right" && !reducedMotion;
       const aimTarget = aimEnabled && targetPointer.active ? 1 : 0;
       aim.strength += (aimTarget - aim.strength) * (1 - Math.exp(-4.68 * dt));
       aim.x = smoothPointer.x;
@@ -947,7 +939,8 @@ export default function Page() {
     const loop = (now: number) => {
       rafId = 0;
       if (!alive || reducedMotion || document.hidden || !isHomeActiveRef.current) return;
-      if ((sceneLayout === "tablet" || sceneLayout === "mobile") && now - lastSmallFrame < 1000 / 30) {
+      if ((compactScene || sceneLayout === "tablet" || sceneLayout === "mobile") &&
+        now - lastSmallFrame < 1000 / (compactScene ? 24 : 30)) {
         rafId = requestAnimationFrame(loop);
         return;
       }
@@ -969,10 +962,19 @@ export default function Page() {
       targetPointer.y = Math.max(-1, Math.min(1, (event.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2));
       targetPointer.active = true;
     };
-    const onPointerLeave = () => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== "touch" ||
+        (event.target instanceof Element && event.target.closest("button, a, input, nav, [role='slider']"))) return;
+      targetPointer.x = Math.max(-1, Math.min(1, (event.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2));
+      targetPointer.y = Math.max(-1, Math.min(1, (event.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2));
+      targetPointer.active = true;
+    };
+    const onPointerLeave = (event: PointerEvent) => {
+      if (event.pointerType === "touch") return;
       targetPointer.active = false;
     };
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
     window.addEventListener("pointerleave", onPointerLeave);
 
     const onMotionChange = (ev: MediaQueryListEvent) => {
@@ -982,6 +984,7 @@ export default function Page() {
       else startLoop();
     };
     const onResize = () => {
+      compactScene = window.matchMedia(COMPACT_QUERY).matches;
       const nextLayout = getSceneLayout(window.innerWidth, document.documentElement.clientHeight);
       if (nextLayout === sceneLayout) {
         resize();
@@ -1004,8 +1007,8 @@ export default function Page() {
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     const resize = () => {
-      const smallScreen = sceneLayout === "tablet" || sceneLayout === "mobile";
-      const dprCap = smallScreen ? CONFIG.mobileMaxDpr : CONFIG.maxDpr;
+      const dprCap = compactScene ? CONFIG.mobileMaxDpr
+        : sceneLayout === "tablet" || sceneLayout === "mobile" ? 1.25 : CONFIG.maxDpr;
       dpr = Math.min(window.devicePixelRatio || 1, dprCap);
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -1031,6 +1034,7 @@ export default function Page() {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("orientationchange", onResize);
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerleave", onPointerLeave);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       resumeLoopRef.current = null;
@@ -1055,7 +1059,7 @@ export default function Page() {
           position: "fixed",
           inset: 0,
           zIndex: 0,
-          background: "#000",
+          background: "radial-gradient(ellipse at 65% 25%, #302043, #0b0815 65%, #05030a)",
           overflow: "hidden",
         }}
       >
@@ -1112,21 +1116,41 @@ export default function Page() {
         )}
       </main>
 
-      {activeSection === "home" && worldState === "inside" && (
-        <ExcelWorldView onExit={replayDiscovery} onNavigate={navigateTo} />
-      )}
+      <Suspense fallback={
+        <div role="status" className="fixed inset-0 z-20 flex items-center justify-center bg-[#0d0714] text-[#ffdeee]">
+          Loading EXCEL…
+        </div>
+      }>
+        {activeSection === "home" && worldState === "inside" && (
+          <ExcelWorldView onExit={replayDiscovery} onNavigate={navigateTo} />
+        )}
+        {activeSection === "competitions" && <Competitions />}
+        {activeSection === "events" && <Events />}
+        {activeSection === "schedule" && <Schedule />}
+      </Suspense>
 
-      {activeSection === "home" && worldState === "look-right" && interactiveExplorer && (
-        <div className="fixed bottom-8 left-8 z-20 flex flex-col items-start gap-2">
+      {activeSection === "home" && worldState === "look-right" && (
+        <>
+        <div className="compact-landing">
+          <p className="compact-landing-kicker">Inspire · Innovate · Engineer</p>
+          <h1>EXCEL <span>Tech Fest</span></h1>
+          <p className="compact-landing-description">Explore the world of EXCEL.</p>
+          <button type="button" onClick={enterExcel} className="compact-landing-enter">
+            Enter EXCEL <span aria-hidden="true">→</span>
+          </button>
+          <p className="compact-landing-hint">Tap the sky to aim the explorer</p>
+        </div>
+        <div className="desktop-entry fixed bottom-8 left-8 z-20 flex flex-col items-start gap-2">
           <button
             type="button"
-            onClick={() => setWorldState("turning")}
+            onClick={enterExcel}
             className="rounded-full border border-[#f24dcc]/50 bg-[#160c20]/90 px-5 py-3 text-sm text-[#ffdeee] backdrop-blur-md transition hover:bg-[#392043] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f24dcc]"
           >
             Enter EXCEL <span aria-hidden="true">→</span>
           </button>
           <span className="text-xs text-white/65">Move to aim · drag the explorer to rotate</span>
         </div>
+        </>
       )}
       <Navbar
         layout={layout}
@@ -1142,14 +1166,11 @@ export default function Page() {
           className="pointer-events-none relative z-10"
           style={{ height: "100svh" }}
         >
-          <h1 id="home-heading" className="sr-only">
+          <h1 id="home-heading" className="desktop-home-heading sr-only">
             EXCEL Tech Fest
           </h1>
         </section>
       )}
-      {activeSection === "competitions" && <Competitions />}
-      {activeSection === "events" && <Events />}
-      {activeSection === "schedule" && <Schedule />}
     </>
   );
 }

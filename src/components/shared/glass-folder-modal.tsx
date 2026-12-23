@@ -169,7 +169,7 @@ export default function GlassFolderModal({
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#040108]/84 p-3 backdrop-blur-lg sm:p-6"
       role="dialog"
       aria-modal="true"
-      aria-labelledby={titleId}
+      aria-label={`${title} details`}
       style={{
         fontFamily: "var(--font-josefin-sans), sans-serif",
         backgroundImage: theme.backdropGlow,
@@ -180,8 +180,20 @@ export default function GlassFolderModal({
     >
       {!activeFile ? (
         /* ================= STAGE 1: TRANSLUCENT GLASS FOLDER WITH FANNED FILES ================= */
+        <>
+        <div className="mobile-file-list">
+          <p className="mobile-catalog-kicker">{folderLabel} · {category}</p>
+          <h2>{title}</h2>
+          <p>Registration fee · {fee}</p>
+          {files.map((file) => (
+            <button type="button" key={file.id} onClick={() => setOpenTab(file.id)}>
+              <span>{file.label}</span><small>{file.subtitle}</small>
+            </button>
+          ))}
+          <button type="button" className="mobile-file-close" onClick={onClose}>Close details</button>
+        </div>
         <div
-          className="glass-folder-enter relative flex w-full max-w-[540px] flex-col items-center justify-center"
+          className="desktop-file-folder glass-folder-enter relative flex w-full max-w-[540px] flex-col items-center justify-center"
           onClick={(event) => {
             if (event.target === event.currentTarget) onClose();
           }}
@@ -321,6 +333,7 @@ export default function GlassFolderModal({
             </div>
           </div>
         </div>
+        </>
       ) : (
         /* ================= STAGE 2: OPENED FILE CARD CONTENT ================= */
         <div

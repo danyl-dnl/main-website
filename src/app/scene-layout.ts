@@ -1,5 +1,8 @@
 export type SceneLayout = "ultrawide" | "desktop" | "tablet" | "mobile";
 
+// Include phones in landscape and touch-first tablets.
+export const COMPACT_QUERY = "(max-width: 1023px), (pointer: coarse) and (max-width: 1200px)";
+
 export function getSceneLayout(width: number, height: number): SceneLayout {
   const aspect = width / Math.max(height, 1);
   if (aspect > 1.9) return "ultrawide";

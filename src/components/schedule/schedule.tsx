@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import scheduleSphere from "@/app/assets/sphere/schedule.webp";
+import MobileCatalog from "../shared/mobile-catalog";
 import {
   SCHEDULE_DATA,
   type ScheduleDay,
@@ -244,6 +245,7 @@ export default function Schedule() {
     if (!sectionEl) return;
 
     const onWheel = (event: WheelEvent) => {
+      if (event.target instanceof Element && event.target.closest(".mobile-catalog")) return;
       const { index, count } = orbitStateRef.current;
       if (count <= 1 || Math.abs(event.deltaY) < 4) return;
 
@@ -376,12 +378,38 @@ export default function Schedule() {
       id="schedule"
       aria-label="Schedule"
       tabIndex={-1}
-      className="relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain pt-[clamp(92px,11.5svh,112px)] sm:pt-[clamp(96px,12svh,116px)] lg:pt-0"
+      className="browse-section relative z-10 flex h-[100svh] max-h-[100svh] snap-start flex-col justify-start overflow-hidden overscroll-contain pt-[clamp(92px,11.5svh,112px)] sm:pt-[clamp(96px,12svh,116px)] lg:pt-0"
       style={{
         background: "#000000",
         fontFamily: "var(--font-josefin-sans), sans-serif",
       }}
     >
+      <MobileCatalog title="Schedule" query={searchQuery} onQueryChange={(value) => {
+        setSearchQuery(value);
+        setOrbitIndex(0);
+      }} filters={[
+        {
+          label: "Day", value: selectedTimeline,
+          options: TIMELINES.map((day) => ({ label: day, value: day })),
+          onChange: (value) => {
+            const day = TIMELINES.find((entry) => entry === value);
+            if (day) setSelectedTimeline(day);
+            setOrbitIndex(0);
+          },
+        },
+        {
+          label: "Type", value: selectedRealm, options: REALMS,
+          onChange: (value) => {
+            const realm = REALMS.find((entry) => entry.value === value);
+            if (realm) setSelectedRealm(realm.value);
+            setOrbitIndex(0);
+          },
+        },
+      ]} items={filteredItems.map((item) => ({
+        id: item.id, title: item.title,
+        meta: `${item.day} · ${item.startTime} ${item.endTime}`,
+        description: `${item.realm} · ${item.venue}`,
+      }))} />
       {/* Mobile / Tablet Frameless Editorial Filter Header (Search on top + 2-column Timelines & Realm below) */}
       <div className="relative z-40 mx-auto flex w-full max-w-6xl shrink-0 flex-col gap-[clamp(10px,2.2svh,24px)] px-5 pb-[clamp(4px,1svh,10px)] sm:px-8 lg:hidden">
         {/* Gradient-bordered search pill button (pink-to-blue accent) */}
