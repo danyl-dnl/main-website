@@ -58,12 +58,11 @@ input[type="search"]::-webkit-search-cancel-button {
 
 .scene-wordmark {
   position: absolute;
-  left: 31.75%;
-  top: 46.7778%;
-  width: 37.8125%;
-  height: 18.7778%;
-  transform: none;
-  aspect-ratio: 605 / 169;
+  left: 32%;
+  top: 44%;
+  width: min(44vw, 590px);
+  height: auto;
+  transform: translate(-50%, -50%);
   overflow: visible;
 }
 
@@ -77,15 +76,6 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 
 .compact-crystal-asset-mobile {
-  display: none;
-}
-
-.wordmark-strings-wide,
-.wordmark-strings-compact {
-  position: absolute;
-}
-
-.wordmark-strings-compact {
   display: none;
 }
 
@@ -319,7 +309,7 @@ input[type="search"]::-webkit-search-cancel-button {
   to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 
-@media (max-aspect-ratio: 1449999 / 1000000) {
+@media (max-width: 1023px) {
   .scene-stage {
     top: 0;
     left: 0;
@@ -330,20 +320,18 @@ input[type="search"]::-webkit-search-cancel-button {
 
   .scene-wordmark {
     left: 50%;
-    top: 48%;
-    width: 78vw;
+    top: 32%;
+    width: min(82vw, 480px);
     height: auto;
     transform: translate(-50%, -50%);
   }
 
   .scene-crystals-wide,
-  .wordmark-strings-wide,
   .navbar-wide-header {
     display: none !important;
   }
 
   .scene-crystals-compact,
-  .wordmark-strings-compact,
   .navbar-compact-header {
     display: block;
   }
@@ -359,38 +347,11 @@ input[type="search"]::-webkit-search-cancel-button {
 
 }
 
-@media (max-aspect-ratio: 749999 / 1000000) {
-  .scene-wordmark {
-    top: 48%;
-    width: 78vw;
-  }
-}
-
-@media (min-aspect-ratio: 75 / 100) and (max-aspect-ratio: 80 / 100) {
-  .scene-wordmark {
-    top: calc(39.2svh + 11.733333vw);
-    width: clamp(63vw, calc(180svh - 162vw), 78vw);
-  }
-}
-
-@media (min-aspect-ratio: 80 / 100) and (max-aspect-ratio: 135 / 100) {
-  .scene-wordmark {
-    top: calc(39.2svh + 11.733333vw);
-    width: 63vw;
-  }
-}
-
-@media (min-aspect-ratio: 135 / 100) and (max-aspect-ratio: 1449999 / 1000000) {
-  .scene-wordmark {
-    left: calc(50% + 9.5156vw - 12.8461svh);
-    top: 55.04%;
-    width: clamp(37.8125vw, calc(493.425svh - 302.5vw), 63vw);
-  }
-}
-
 @media (max-width: 767px) {
   .scene-wordmark {
-    top: calc(48% + 8svh);
+    left: 50%;
+    top: 31%;
+    width: 88vw;
   }
 
   .compact-crystal-asset-wide {
@@ -672,10 +633,249 @@ input[type="search"]::-webkit-search-cancel-button {
   animation: glass-file-open 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes world-inside-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.91);
+    filter: blur(5px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.world-inside-enter {
+  animation: world-inside-enter 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes excel-discover-emerge {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+    filter: blur(12px);
+    letter-spacing: 0.22em;
+  }
+  55% {
+    opacity: 0.92;
+    filter: blur(1.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+    letter-spacing: 0.12em;
+  }
+}
+
+.excel-discover-emerge {
+  animation: excel-discover-emerge 1850ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+@keyframes headlamp-sweep-flare {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  50% {
+    opacity: 0.62;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+.headlamp-sweep-flare {
+  animation: headlamp-sweep-flare 1800ms cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card-page-unfold,
   .glass-folder-enter,
-  .glass-file-open {
-    animation: none;
+  .glass-file-open,
+  .scene-canvas-wrap,
+  .scene-stage,
+  .wordmark-letter-motion,
+  .multiverse-planet-drift-a,
+  .multiverse-planet-drift-b,
+  .multiverse-planet-drift-c,
+  .multiverse-planet-pulse,
+  .multiverse-galaxy-spin,
+  .multiverse-galaxy-spin-rev,
+  .multiverse-asteroid-float,
+  .world-inside-enter,
+  .excel-discover-emerge,
+  .headlamp-sweep-flare {
+    animation: none !important;
+    transition: none !important;
   }
+  .scene-canvas-wrap,
+  .scene-stage {
+    translate: none !important;
+    transform: none !important;
+  }
+}
+
+/* ================= 3D LIVING WORLD ENTRY & KINETIC MOTION ================= */
+@keyframes scene-fly-canvas {
+  0% {
+    transform: scale(1.24);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes wordmark-letter-float {
+  0%, 100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -7px;
+  }
+}
+
+.scene-canvas-wrap {
+  transform-origin: 50% 46%;
+  animation: scene-fly-canvas 2100ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform;
+}
+
+.scene-stage {
+  --px: 0;
+  --py: 0;
+}
+
+.scene-wordmark {
+  translate: calc(var(--px, 0) * -22px) calc(var(--py, 0) * -12px);
+  will-change: translate;
+}
+
+.wordmark-letter-motion {
+  --lprox: 0;
+  --lx: 0;
+  --ly: 0;
+  transform-origin: center center;
+  transform: perspective(600px)
+    translateY(calc(var(--lprox, 0) * -14px))
+    rotateY(calc(var(--lx, 0) * 24deg))
+    rotateX(calc(var(--ly, 0) * -18deg))
+    scale(calc(1 + var(--lprox, 0) * 0.15));
+  animation: wordmark-letter-float var(--letter-float-dur, 4.8s) ease-in-out var(--letter-float-delay, 0s) infinite;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, translate;
+}
+
+/* ================= MULTIVERSE PLANETS & PULSES ================= */
+@keyframes multiverse-planet-drift-a {
+  0%, 100% {
+    margin-top: 0;
+  }
+  50% {
+    margin-top: -12px;
+  }
+}
+
+@keyframes multiverse-planet-drift-b {
+  0%, 100% {
+    margin-top: 0;
+    margin-left: 0;
+  }
+  50% {
+    margin-top: -9px;
+    margin-left: 5px;
+  }
+}
+
+@keyframes multiverse-planet-drift-c {
+  0%, 100% {
+    margin-top: 0;
+    margin-left: 0;
+  }
+  50% {
+    margin-top: 8px;
+    margin-left: -6px;
+  }
+}
+
+@keyframes multiverse-planet-pulse {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.multiverse-planet-drift-a {
+  animation: multiverse-planet-drift-a 7.2s ease-in-out infinite;
+  will-change: translate, transform;
+}
+
+.multiverse-planet-drift-b {
+  animation: multiverse-planet-drift-b 8.6s ease-in-out -2.1s infinite;
+  will-change: translate, transform;
+}
+
+.multiverse-planet-drift-c {
+  animation: multiverse-planet-drift-c 10.4s ease-in-out -4.3s infinite;
+  will-change: translate, transform;
+}
+
+.multiverse-planet-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: multiverse-planet-pulse 850ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes multiverse-galaxy-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes multiverse-galaxy-spin-rev {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes multiverse-asteroid-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(14deg);
+  }
+}
+
+
+
+.multiverse-galaxy-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: multiverse-galaxy-spin 58s linear infinite;
+}
+
+.multiverse-galaxy-spin-rev {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: multiverse-galaxy-spin-rev 68s linear infinite;
+}
+
+.multiverse-asteroid-float {
+  animation: multiverse-asteroid-float 9.5s ease-in-out infinite;
 }
