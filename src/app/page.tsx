@@ -205,28 +205,28 @@ void main() {
   float pxAng = atan(toFragAsp.y, toFragAsp.x);
   if (pxAng < -0.55) pxAng += 6.2831853;
 
-  /* ================= 1. NATURAL VOLUMETRIC HEADLAMP BEAM MATCHING 3D HEAD GAZE ================= */
+  /* ================= 1. NATURAL VOLUMETRIC HEADLAMP BEAM (TWO-DIRECTION SWEEP) ================= */
   float beamSpotlight = 0.0;
   {
-    // Sync beam vector directly with physical 3D rotateY(PI -> 0) head orientation
-    float headYaw = 3.14159265 * (1.0 - sweepT);
-    float headX = -cos(headYaw);
-    float headZ = sin(headYaw);
-    float naturalPitch = 0.28;
-    vec2 yawDir = normalize(vec2(headX, naturalPitch));
-    vec2 wcDir = normalize((wc - uVisorUv) * vec2(aspect, 1.0));
-    float leftLock = smoothstep(0.70, 1.0, sweepT);
-    vec2 dir = normalize(mix(yawDir, wcDir, leftLock));
+    // Sweep beam directly in one continuous arc from initial right-world gaze to final left EXCEL world
+    vec2 rightDir = normalize(vec2(1.0, 0.30));
+    vec2 wcRel = (wc - uVisorUv) * vec2(aspect, 1.0);
+    vec2 wcDir = normalize(wcRel);
+    float rightAng = atan(rightDir.y, rightDir.x);
+    float wcAng = atan(wcDir.y, wcDir.x);
+    if (wcAng < rightAng) wcAng += 6.2831853;
+    float curAng = mix(rightAng, wcAng, sweepT);
+    vec2 dir = vec2(cos(curAng), sin(curAng));
     vec2 ortho = vec2(-dir.y, dir.x);
 
-    // Sideways cone naturally foreshortens & diffuses into lens bloom when head turns toward camera (headZ -> 1)
-    float lateralVis = 1.0 - smoothstep(0.32, 0.90, headZ);
+    float lateralVis = 1.0 - 0.30 * sin(sweepT * 3.14159265);
+    float leftLock = smoothstep(0.65, 1.0, sweepT);
 
     float along = dot(toFragAsp, dir);
     float perp  = dot(toFragAsp, ortho);
-    float beamLen = mix(0.42, max(length((wc - uVisorUv) * vec2(aspect, 1.0)), 0.45), leftLock);
+    float beamLen = mix(0.44, max(length(wcRel), 0.45), leftLock);
 
-    if (along > -0.008 && along < beamLen * 1.45 && lateralVis > 0.005) {
+    if (along > -0.008 && along < beamLen * 1.45) {
       float tBeam = clamp(along / beamLen, 0.0, 1.45);
       float halfW = mix(0.018, mix(0.24, 0.34, sweepT), pow(tBeam, 0.88));
       float coneEdge = exp(-pow(perp / max(halfW, 0.001), 2.0));
@@ -243,36 +243,27 @@ void main() {
       vec3 beamTint = mix(compWhite, mix(eventPeriw, compPink, 0.30 + 0.45 * sweepT), smoothstep(0.06, 0.78, tBeam));
       col += beamTint * beamLum * 0.34 * (1.0 - smoothstep(0.0, 0.48, zoomT));
     }
-
-    // Warm volumetric lens bloom when the headlamp crosses front-facing toward viewer
-    float camBloom = max(flareAmp, pow(max(0.0, headZ), 3.4) * 0.75);
-    if (camBloom > 0.005) {
-      float fCore = exp(-pxDist * pxDist / 0.007);
-      float fHalo = exp(-pxDist * 7.5) * 0.32;
-      float fStreak = exp(-abs(toFragAsp.y) * 26.0) * exp(-abs(toFragAsp.x) * 4.5);
-      col += mix(compSoft, compWhite, 0.55) * (fCore * 0.42 + fHalo + fStreak * 0.28) * camBloom;
-    }
   }
 
   /* ================= 2A. MYSTERIOUS RIGHT-HAND COSMOS (ILLUMINATED INITIALLY BEFORE TURN) ================= */
   float rightVisibility = 1.0 - smoothstep(0.14, 0.56, sweepT);
   if (rightVisibility > 0.001) {
-    vec2 rP = (uv - vec2(aspect > 1.05 ? 0.94 : 0.88, 0.58)) * vec2(aspect, 1.0);
-    float rNeb = fbm(rP * 3.1 + vec2(ct * 0.032, -ct * 0.024) * uCloudAnimate);
-    float rWisp = ridged(rP * 4.2 - vec2(ct * 0.025, ct * 0.018) * uCloudAnimate);
+    vec2 rP = (uv - vec2(aspect > 1.05 ? 0.86 : 0.82, 0.66)) * vec2(aspect, 1.0);
+    float rNeb = fbm(rP * 2.8 + vec2(ct * 0.032, -ct * 0.024) * uCloudAnimate);
+    float rWisp = ridged(rP * 4.0 - vec2(ct * 0.025, ct * 0.018) * uCloudAnimate);
 
-    // Naturally aligned with the forward-right (+17deg) headlamp axis
-    float rightConeMask = exp(-pow((pxAng - 0.32) / 0.56, 2.0)) * smoothstep(0.24, 0.46, uv.y) * smoothstep(0.72, 0.88, uv.x);
+    // Wide right & upper-right illumination cone showing the full scene cleanly ahead of the child
+    float rightConeMask = exp(-pow((pxAng - 0.58) / 0.92, 2.0)) * smoothstep(0.26, 0.48, uv.y) * smoothstep(0.60, 0.76, uv.x);
     float rightSpot = clamp(rightConeMask + beamSpotlight * 0.85, 0.0, 1.0);
 
-    vec3 rCol = mix(eventBlue, compPink, smoothstep(0.25, 0.85, rNeb) * 0.55) * smoothstep(0.22, 0.75, rNeb) * 0.62;
-    rCol += mix(eventPeriw, compSoft, rNeb) * pow(max(rWisp, 0.0), 2.2) * 0.30;
+    vec3 rCol = mix(eventBlue, compPink, smoothstep(0.24, 0.82, rNeb) * 0.58) * smoothstep(0.18, 0.74, rNeb) * 0.66;
+    rCol += mix(eventPeriw, compSoft, rNeb) * pow(max(rWisp, 0.0), 2.1) * 0.32;
 
-    // Distant mysterious moon floating in right-hand darkness along gaze line
+    // 1. Complete 3D ringed exoplanet safely inside the right sky (zero edge clipping)
     vec4 rOrb = render3DPlanet(
       rP,
-      vec2(0.0, 0.01) + uPointer * vec2(0.012, 0.008),
-      0.056,
+      vec2(0.02, -0.02) + uPointer * vec2(0.012, 0.008),
+      0.044,
       vec3(-0.75, -0.25, 0.62),
       eventPeriw,
       eventBlue,
@@ -280,16 +271,52 @@ void main() {
       ct * 0.16 * uCloudAnimate,
       true
     );
-    rCol = rCol * (1.0 - rOrb.a * 0.88) + rOrb.rgb * 0.94;
 
-    // Subtle right-hand twilight stars
-    vec2 rStarCell = rP * 28.0;
+    // 2. Rose-pink companion moon hovering upper-right
+    vec4 rMoon = render3DPlanet(
+      rP,
+      vec2(-0.11, 0.14) + uPointer * vec2(0.009, 0.006),
+      0.024,
+      vec3(0.70, -0.30, 0.65),
+      compWhite,
+      compPink,
+      eventPeriw,
+      -ct * 0.24 * uCloudAnimate,
+      false
+    );
+
+    float rOcc = clamp(rOrb.a + rMoon.a, 0.0, 1.0);
+    rCol = rCol * (1.0 - rOcc * 0.88) + (rOrb.rgb + rMoon.rgb) * 0.96;
+
+    // 3. Blazing diagonal comet streaking across the right-hand sky
+    float rcCycle = fract(ct * 0.30 * uCloudAnimate + 0.22);
+    vec2 rcHead = mix(vec2(0.20, 0.24), vec2(-0.16, -0.04), rcCycle);
+    vec2 rcDir = normalize(vec2(-0.36, -0.28));
+    vec2 rcRel = rP - rcHead;
+    float rcAlong = dot(rcRel, -rcDir);
+    float rcPerp = dot(rcRel, vec2(-rcDir.y, rcDir.x));
+    float rcFade = sin(rcCycle * 3.14159265);
+    if (rcAlong > -0.01 && rcAlong < 0.15) {
+      float rct = rcAlong / 0.15;
+      float rcm = exp(-pow(rcPerp / mix(0.0034, 0.0004, rct), 2.0)) * (1.0 - rct) * smoothstep(-0.006, 0.004, rcAlong);
+      rCol += mix(compWhite, mix(compSoft, eventPeriw, rct), smoothstep(0.0, 0.5, rct)) * (rcm * 1.15 + exp(-dot(rcRel, rcRel) / 0.000038) * 1.3) * rcFade;
+    }
+
+    // 4. Crisp 4-point beacon star + sparkling right-side starfield
+    vec2 bRel = rP - vec2(-0.15, 0.02);
+    float bCore = exp(-dot(bRel, bRel) / 0.00012);
+    float bRays = exp(-abs(bRel.x) * 48.0) * exp(-abs(bRel.y) * 10.0)
+                + exp(-abs(bRel.y) * 48.0) * exp(-abs(bRel.x) * 10.0);
+    rCol += mix(compWhite, compSoft, 0.35) * (bCore * 1.05 + bRays * 0.42);
+
+    vec2 rStarCell = rP * 24.0;
     vec2 rStarId = floor(rStarCell);
     float rRnd = hash12(rStarId + 3.1);
-    if (rRnd > 0.84) {
+    if (rRnd > 0.80) {
       vec2 rJit = vec2(hash12(rStarId + 9.2), hash12(rStarId + 21.4)) - 0.5;
       float rD = length(fract(rStarCell) - 0.5 - rJit * 0.5);
-      rCol += mix(compWhite, eventPeriw, 0.5) * exp(-rD * rD / 0.0024) * 0.85;
+      float rTw = 0.65 + 0.35 * sin(ct * (2.0 + rRnd * 3.0) + rRnd * 18.0);
+      rCol += mix(compWhite, mix(compSoft, eventPeriw, fract(rRnd * 11.3)), 0.55) * exp(-rD * rD / 0.0024) * rTw * 0.92;
     }
 
     col += rCol * rightSpot * rightVisibility * 0.95;
@@ -565,6 +592,7 @@ export default function Page() {
   });
   const cachedRestRef = useRef<{ x: number; y: number }>({ x: 0.32, y: 0.56 });
   const audioStopRef = useRef<(() => void) | null>(null);
+  const turnProgressRef = useRef(0);
   const vortexOriginRef = useRef<VortexOriginState>({
     nx: 0.32,
     ny: 0.44,
@@ -820,7 +848,8 @@ export default function Page() {
         eruptVal = 0;
       }
 
-      // Sweep illumination arc smoothly across the sky in sync with head turn
+      // Sweep illumination arc smoothly across the sky in sync with 3D turnaround
+      turnProgressRef.current = sweepT;
       const beamAng = 0.32 + (4.18 - 0.32) * sweepT;
       const worldCx = cachedRestRef.current.x;
       const worldCy = cachedRestRef.current.y;
@@ -835,27 +864,13 @@ export default function Page() {
 
       let visorX = 0.88;
       let visorY = 0.42;
-      const rightVisor = mainEl?.querySelector<HTMLElement>("[data-visor-right='true']");
-      const leftVisor = mainEl?.querySelector<HTMLElement>("[data-visor-left='true']");
-      const rr = rightVisor?.getBoundingClientRect();
-      const lr = leftVisor?.getBoundingClientRect();
-      const hasRight = Boolean(rr && (rr.top !== 0 || rr.left !== 0));
-      const hasLeft = Boolean(lr && (lr.top !== 0 || lr.left !== 0));
-      if (hasRight && hasLeft && rr && lr) {
-        const rx = rr.left / vw;
-        const ry = 1 - rr.top / vh;
-        const lx = lr.left / vw;
-        const ly = 1 - lr.top / vh;
-        const blend = Math.min(1, Math.max(0, (sweepT - 0.32) / 0.36));
-        const sb = blend * blend * (3 - 2 * blend);
-        visorX = rx + (lx - rx) * sb;
-        visorY = ry + (ly - ry) * sb;
-      } else if (hasLeft && lr) {
-        visorX = lr.left / vw;
-        visorY = 1 - lr.top / vh;
-      } else if (hasRight && rr) {
-        visorX = rr.left / vw;
-        visorY = 1 - rr.top / vh;
+      const visorEl = mainEl?.querySelector<HTMLElement>("[data-visor-anchor='true']");
+      if (visorEl) {
+        const vr = visorEl.getBoundingClientRect();
+        if (vr.top !== 0 || vr.left !== 0) {
+          visorX = vr.left / vw;
+          visorY = 1 - vr.top / vh;
+        }
       }
 
       let flyVal = 1.0;
@@ -1032,6 +1047,7 @@ export default function Page() {
           <TelescopeExplorer
             active={activeSection === "home"}
             phase={explorerPhase}
+            turnRef={turnProgressRef}
             entering={worldState === "zooming"}
           />
         )}
